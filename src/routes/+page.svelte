@@ -33,9 +33,14 @@
       } catch (err) {
         console.warn("[Landing] localStorage unavailable:", err);
       }
-      if (storageReadOk && userSetRaw !== "true") {
-        proMode.set(true);
+      // Pro Mode is permanently off; clear any old saved setting.
+      if (storageReadOk) {
+        try {
+          localStorage.removeItem("proMode");
+          localStorage.removeItem("proModeUserSet");
+        } catch {}
       }
+      proMode.set(false);
 
       let ua = "";
       let platform = "";

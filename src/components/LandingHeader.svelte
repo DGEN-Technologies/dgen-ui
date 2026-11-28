@@ -6,7 +6,6 @@
 
   import DarkToggle from "$comp/DarkToggle.svelte";
   import LocaleSelector from "$comp/LocaleSelector.svelte";
-  import ProModeToggle from "$comp/ProModeToggle.svelte";
 
   let { howItWorks, roadmap, about, user } = $props();
 
@@ -125,9 +124,6 @@
         <button onclick={() => mobileMenuButtonClick(roadmap)} class="block"
           >Roadmap</button
         >
-        {#if !isHome}
-          <ProModeToggle />
-        {/if}
         {#if !user}
           <button class="btn btn-accent" onclick={() => goto("/register")}
             >{$t("nav.register")}

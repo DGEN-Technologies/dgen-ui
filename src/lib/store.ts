@@ -106,5 +106,6 @@ export const ndef = writable();
 export const nfcEnabled = writable(false);
 export const showQr = persistLocal("showQr", true);
 export const save = writable();
-// PRO mode for animations - defaults to false for reduced animations
-export const proMode = persistLocalValue("proMode", false);
+// PRO mode (heavy animations) is permanently off. Kept as a store so existing
+// layout code keeps working; not persisted, so old saved "on" values are ignored.
+export const proMode = writable(false);
