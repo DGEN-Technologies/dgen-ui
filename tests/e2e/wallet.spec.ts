@@ -155,6 +155,8 @@ test("pro mode is off in the logged-in wallet", async () => {
   await gotoApp(page, `/${username}`);
   await expect(page.locator("main.pro-mode")).toHaveCount(0);
   await expect(page.getByText(/pro mode/i)).toHaveCount(0);
+  await gotoApp(page, "/settings/profile");
+  await expect(page.getByText(/pro mode/i)).toHaveCount(0);
 });
 
 test("buy: opens MoonPay checkout for this wallet", async () => {

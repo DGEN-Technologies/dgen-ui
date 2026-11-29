@@ -1,7 +1,6 @@
 <script>
-  import { browser } from "$app/environment";
   import { tick } from "svelte";
-  import { avatar, banner as bannerStore, proMode } from "$lib/store";
+  import { avatar, banner as bannerStore } from "$lib/store";
   import { t } from "$lib/translations";
   import { page } from "$app/stores";
   import PasswordInput from "$comp/PasswordInput.svelte";
@@ -22,17 +21,6 @@
 
   let selectAvatar = () => avatarInput.click();
   let selectBanner = () => bannerInput.click();
-
-  const markProModeUserSet = (event) => {
-    if (!browser) return;
-    const next = event?.currentTarget?.checked;
-    try {
-      localStorage?.setItem("proModeUserSet", "true");
-      sessionStorage?.setItem("proModeOverride", next ? "on" : "off");
-    } catch (err) {
-      console.debug("[Profile] Storage unavailable:", err);
-    }
-  };
 
   let copy = async (text) => {
     try {
@@ -319,37 +307,6 @@
       placeholder={$t("user.settings.aboutPlaceholder")}
       class="glass rounded-xl md:rounded-2xl border border-white/20 md:border-2 focus:border-purple-500/50 bg-white/5 w-full p-2 md:p-3 h-20 md:h-24 text-xs md:text-sm text-white placeholder-white/40"
     ></textarea>
-  </div>
-
-  <!-- PRO Mode Toggle -->
-  <div
-    class="premium-card backdrop-blur-xl bg-white/5 border border-white/10 md:border-2 hover:border-cyan-500/40 transition-all duration-500 animate-scaleIn"
-    style="animation-delay: 0.6s;"
-  >
-    <div class="flex items-center justify-between">
-      <div>
-        <label
-          for="proMode"
-          class="font-bold mb-0.5 md:mb-1 block text-xs md:text-sm gradient-text"
-        >
-          PRO Mode
-        </label>
-        <p class="text-[10px] md:text-xs text-white/60">
-          Enable all animations and visual effects (uses more processing power)
-        </p>
-      </div>
-      <label class="relative inline-flex items-center cursor-pointer">
-        <input
-          type="checkbox"
-          bind:checked={$proMode}
-          class="sr-only peer"
-          onchange={markProModeUserSet}
-        />
-        <div
-          class="w-8 h-4 md:w-10 md:h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 md:after:h-4 md:after:w-4 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-cyan-500 peer-checked:to-teal-500"
-        ></div>
-      </label>
-    </div>
   </div>
 
   <!-- Profile QR Code Section -->
