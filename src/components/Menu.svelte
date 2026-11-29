@@ -3,7 +3,6 @@
   import { onMount } from "svelte";
   import { theme } from "$lib/store";
   import DarkToggle from "$comp/DarkToggle.svelte";
-  import ProModeToggle from "$comp/ProModeToggle.svelte";
   import { OutClick } from "svelte-outclick";
   let { t, user, w, opacity } = $props();
 
@@ -87,12 +86,6 @@
         {/each}
       </ul>
       <hr class="my-4 dark:border-white/20 border-gray-300" />
-      <!-- PRO MODE toggle for all users (except Android) -->
-      {#if !isAndroid}
-        <div class="mb-4">
-          <ProModeToggle />
-        </div>
-      {/if}
       <a href="/?stay=true" class="hover:opacity-80 transition-opacity"
         ><div class="text-xl font-bold dark:text-white text-gray-800">
           Website Home Page

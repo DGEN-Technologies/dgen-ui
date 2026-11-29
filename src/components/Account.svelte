@@ -357,12 +357,6 @@
                 <span class="text-[11px] sm:text-xs sm:truncate sm:w-full"
                   >Swap</span
                 >
-                <span class="text-[11px] sm:text-xs sm:truncate sm:w-full"
-                  >or</span
-                >
-                <span class="text-[11px] sm:text-xs sm:truncate sm:w-full"
-                  >Buy</span
-                >
               </div>
             </span>
           </button>
