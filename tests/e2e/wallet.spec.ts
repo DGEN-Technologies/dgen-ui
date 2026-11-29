@@ -26,7 +26,7 @@ test.afterAll(async () => page.context().close());
 
 test("home shows balance and unit switches", async () => {
   await gotoApp(page, `/${username}`);
-  for (const name of ["Receive", "Send", "Swap or Buy", "Scan"])
+  for (const name of ["Receive", "Send", "Swap", "Buy Bitcoin", "Scan"])
     await expect(page.getByRole("button", { name }).first()).toBeVisible();
   for (const unit of ["BTC", "sats"]) {
     await page.getByRole("button", { name: unit, exact: true }).first().click();
@@ -149,6 +149,12 @@ test("swap: provider can be shown inside the app", async ({ request }) => {
     xfo,
     `swap provider blocks embedding (X-Frame-Options: ${xfo})`,
   ).not.toMatch(/sameorigin|deny/);
+});
+
+test("pro mode is off in the logged-in wallet", async () => {
+  await gotoApp(page, `/${username}`);
+  await expect(page.locator("main.pro-mode")).toHaveCount(0);
+  await expect(page.getByText(/pro mode/i)).toHaveCount(0);
 });
 
 test("buy: opens MoonPay checkout for this wallet", async () => {
