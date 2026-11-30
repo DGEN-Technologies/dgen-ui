@@ -1,12 +1,15 @@
 <script>
-  import { getContext, onMount } from "svelte";
+  import { getContext, onDestroy, onMount } from "svelte";
   import { tick } from "svelte";
   import { t } from "$lib/translations";
   import Pin from "$comp/Pin.svelte";
   import Qr from "$comp/Qr.svelte";
   import Spinner from "$comp/Spinner.svelte";
   import WalletSetup from "$comp/WalletSetup.svelte";
-  import { copy, post, success, fail, get } from "$lib/utils";
+  import { post, success, fail, get } from "$lib/utils";
+  import { copySensitive } from "$lib/clipboard";
+  import ReauthPrompt from "$comp/ReauthPrompt.svelte";
+  import { railState } from "$lib/stores/rails";
   import { save, pin as current } from "$lib/store";
   import { invalidate, invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
@@ -161,6 +164,36 @@
   };
   let verifying = $derived(pin?.length > 5);
 
+  // Recovery phrase actions (show, copy, restore over, replace) ask for the
+  // PIN or account password again every time (security review H2).
+  let reauth = $state(null);
+  const requireReauth = (opts) =>
+    new Promise((resolve) => {
+      reauth = { ...opts, resolve };
+    });
+  const endReauth = (ok) => {
+    const resolve = reauth?.resolve;
+    reauth = null;
+    resolve?.(ok);
+  };
+
+  const REPLACE_CONFIRM_TEXT = "I HAVE MY BACKUP";
+  const replaceWarning = () => {
+    const sats =
+      ($railState?.spark?.balanceSat || 0) +
+      ($railState?.liquid?.balanceSat || 0);
+    const base =
+      "The current wallet is kept (archived) on this device, but you will need its recovery phrase to use it again.";
+    return sats > 0
+      ? `This wallet holds ${sats.toLocaleString()} sats. Write down its recovery phrase before you replace it. ${base}`
+      : base;
+  };
+
+  // A revealed phrase hides itself after this long.
+  const REVEAL_TIMEOUT_MS = 2 * 60 * 1000;
+  const CLIPBOARD_CLEAR_MS = 45 * 1000;
+  let revealTimer = null;
+
   let restoreWallet = async () => {
     if (!restoreMnemonic.trim()) {
       fail("Please enter your 12-word seed phrase");
@@ -173,6 +206,13 @@
       fail("Seed phrase must be exactly 12 words");
       return;
     }
+
+    const allowed = await requireReauth({
+      title: "Replace this wallet?",
+      message: replaceWarning(),
+      confirmText: REPLACE_CONFIRM_TEXT,
+    });
+    if (!allowed) return;
 
     restoring = true;
     try {
@@ -314,6 +354,15 @@
       return;
     }
 
+    const allowed = await requireReauth({
+      title: "Show recovery phrase",
+      message: "Enter your PIN or password to show your recovery phrase.",
+    });
+    if (!allowed) {
+      confirmRevealSeed = false;
+      return;
+    }
+
     try {
       revealingSeed = true;
       confirmRevealSeed = false; // Reset for next time
@@ -373,6 +422,8 @@
       if (mnemonic) {
         revealedSeedPhrase = mnemonic;
         showSeedPhrase = true;
+        clearTimeout(revealTimer);
+        revealTimer = setTimeout(hideSeedPhrase, REVEAL_TIMEOUT_MS);
 
         // Show warning about seed security
         setTimeout(() => {
@@ -400,19 +451,25 @@
   }
 
   function hideSeedPhrase() {
+    clearTimeout(revealTimer);
+    revealTimer = null;
     showSeedPhrase = false;
     revealedSeedPhrase = "";
   }
 
   async function copySeedPhrase() {
-    if (revealedSeedPhrase) {
-      copy(revealedSeedPhrase);
+    if (!revealedSeedPhrase) return;
+    try {
+      await copySensitive(revealedSeedPhrase, CLIPBOARD_CLEAR_MS);
       // Use local notification instead of global success to avoid triggering "Settings saved"
-      localNotification = "Seed phrase copied to clipboard. Keep it safe!";
-      setTimeout(() => {
-        localNotification = "";
-      }, 3000);
+      localNotification =
+        "Copied. The clipboard will be cleared in 45 seconds. Keep it safe!";
+    } catch (e) {
+      localNotification = "Could not copy. Please write the words down.";
     }
+    setTimeout(() => {
+      localNotification = "";
+    }, 4000);
   }
 
   // Replacing the wallet goes through the same backup-confirmed flow as a
@@ -420,8 +477,14 @@
   // before the new phrase is saved, never silently deleted.
   let showReplaceSetup = $state(false);
 
-  function generateNewSeed() {
+  async function generateNewSeed() {
     if (generatingNewSeed) return;
+    const allowed = await requireReauth({
+      title: "Replace this wallet?",
+      message: replaceWarning(),
+      confirmText: REPLACE_CONFIRM_TEXT,
+    });
+    if (!allowed) return;
     showReplaceSetup = true;
   }
 
@@ -433,6 +496,11 @@
       window.location.href = user?.username ? `/${user.username}` : "/";
     }, 300);
   }
+
+  onDestroy(() => {
+    clearTimeout(revealTimer);
+    revealedSeedPhrase = "";
+  });
 
   // Auto-lock timeout state
   let lockTimeout = $state(15 * 60); // Default 15 minutes in seconds
@@ -1113,10 +1181,6 @@
                   <ul
                     class="text-white/80 text-xs lg:text-sm space-y-0.5 lg:space-y-1 ml-4 list-disc"
                   >
-                    <li>
-                      You've lost your original seed phrase and can't restore
-                      it, OR
-                    </li>
                     <li>You want to start fresh with a new wallet, OR</li>
                     <li>
                       You understand this creates a separate wallet (not linked
@@ -1626,6 +1690,17 @@
     title={$t("user.settings.setPIN")}
     {cancel}
     notify={false}
+  />
+{/if}
+
+{#if reauth}
+  <ReauthPrompt
+    {user}
+    title={reauth.title}
+    message={reauth.message}
+    confirmText={reauth.confirmText}
+    onSuccess={() => endReauth(true)}
+    onCancel={() => endReauth(false)}
   />
 {/if}
 

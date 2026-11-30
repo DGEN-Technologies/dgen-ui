@@ -54,9 +54,9 @@ test.beforeAll(async ({ browser }) => {
   pa = await (await prepContext(await browser.newContext())).newPage();
   pb = await (await prepContext(await browser.newContext())).newPage();
   await login(pa, A);
-  await importSeed(pa, A.seed);
+  await importSeed(pa, A.seed, A.password);
   await login(pb, B);
-  await importSeed(pb, B.seed);
+  await importSeed(pb, B.seed, B.password);
 });
 
 test("test wallets have enough balance", async () => {
