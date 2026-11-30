@@ -1718,38 +1718,6 @@
     </div>
   </div>
 
-  <!-- Review Refundables -->
-  <div
-    class="premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-blue-500/40 transition-all duration-500 animate-scaleIn p-3 lg:p-6"
-    style="animation-delay: 0.25s;"
-  >
-    <div class="flex flex-col sm:flex-row items-start gap-2 lg:gap-4">
-      <div
-        class="p-2 lg:p-3 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-600 shadow-lg shadow-blue-500/30 flex-shrink-0"
-      >
-        <iconify-icon
-          icon="ph:currency-btc-bold"
-          class="text-white flex-shrink-0"
-          width="20"
-          height="20"
-          style="min-width: 20px; min-height: 20px;"
-        ></iconify-icon>
-      </div>
-      <div class="flex-1 min-w-0 w-full">
-        <h3
-          class="text-base sm:text-lg lg:text-xl font-bold gradient-text mb-1 lg:mb-2"
-        >
-          Review Any Refundables
-        </h3>
-        <p class="text-white/60 mb-2 lg:mb-4 text-xs sm:text-sm">
-          Sent funds that did not get registered, or tried to top up a
-          below-limit transaction with the same address, or had anyone send you
-          funds to a stale address? Look for them here to try and recover.
-        </p>
-      </div>
-    </div>
-  </div>
-
   <!-- Display Newly Generated Seed Phrase -->
   {#if showNewSeedPhrase && newGeneratedSeed}
     <div
