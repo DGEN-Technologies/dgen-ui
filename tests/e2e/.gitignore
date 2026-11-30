@@ -3,3 +3,4 @@ report/
 artifacts/
 results.json
 low-balance.json
+package-lock.json

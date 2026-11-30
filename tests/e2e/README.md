@@ -40,4 +40,4 @@ Run artifacts in this repo are public. Runs that use the payment wallets record 
 trace, video or screenshot and upload no report. Other runs use throwaway accounts
 only; their reports are kept for 5 days. The recovery phrase test never records.
 
-Run locally: `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test`
+Run locally: `cd tests/e2e && bun install --frozen-lockfile && bunx playwright install chromium && bunx playwright test`
