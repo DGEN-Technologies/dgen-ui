@@ -979,7 +979,7 @@
 >
   <AppHeader {user} {subject} />
   <SparkStatusBanner />
-  <main class="pb-4 pro-mode-inherit">
+  <main class="pb-4">
     {#if !$loading && !isSwitchingUsers}
       {@render children?.()}
     {/if}
