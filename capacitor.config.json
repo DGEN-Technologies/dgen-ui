@@ -6,8 +6,8 @@
     "url": "https://dev.dgentech.io/start"
   },
   "android": {
-    "webContentsDebuggingEnabled": true,
-    "allowMixedContent": true,
+    "webContentsDebuggingEnabled": false,
+    "allowMixedContent": false,
     "useBrowserHistory": true,
     "immersive": false
   },
