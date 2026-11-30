@@ -5,6 +5,7 @@
   import Pin from "$comp/Pin.svelte";
   import Qr from "$comp/Qr.svelte";
   import Spinner from "$comp/Spinner.svelte";
+  import WalletSetup from "$comp/WalletSetup.svelte";
   import { copy, post, success, fail, get } from "$lib/utils";
   import { save, pin as current } from "$lib/store";
   import { invalidate, invalidateAll } from "$app/navigation";
@@ -21,8 +22,6 @@
   // State for wallet actions
   let showGenerateNew = $state(false);
   let generatingNewSeed = $state(false);
-  let newGeneratedSeed = $state("");
-  let showNewSeedPhrase = $state(false);
 
   let confirming2fa = $state(),
     disabling2fa = $state(),
@@ -199,7 +198,11 @@
       await initWallet(mnemonic, user.id || user.username);
 
       // Only save mnemonic AFTER successful connection with password encryption
-      await saveMnemonic(mnemonic, userPassword, user.id || user.username);
+      // The user confirmed "replace my wallet". The current wallet is
+      // archived on this device first (see walletVault.storeWallet).
+      await saveMnemonic(mnemonic, userPassword, user.id || user.username, {
+        replaceExisting: true,
+      });
 
       // Wait a moment for SDK to stabilize
       await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -282,18 +285,8 @@
       }, 500);
     } catch (e) {
       console.error("Restore error:", e);
-      // Clear any saved mnemonic on failure (wasm-example pattern)
-      try {
-        const { clearMnemonic, getWalletPassword } = await import(
-          "$lib/walletService"
-        );
-        const userPassword = await getWalletPassword(
-          user?.id || user?.username,
-        );
-        await clearMnemonic(userPassword, user?.id || user?.username);
-      } catch (clearError) {
-        console.error("Failed to clear mnemonic:", clearError);
-      }
+      // Never clear the stored wallet on failure: a failed restore must
+      // leave the existing wallet exactly as it was.
       fail(
         e.message || "Failed to restore wallet. Please check your seed phrase.",
       );
@@ -422,118 +415,23 @@
     }
   }
 
-  async function generateNewSeed() {
+  // Replacing the wallet goes through the same backup-confirmed flow as a
+  // new wallet (WalletSetup). The current wallet is archived on this device
+  // before the new phrase is saved, never silently deleted.
+  let showReplaceSetup = $state(false);
+
+  function generateNewSeed() {
     if (generatingNewSeed) return;
-
-    try {
-      generatingNewSeed = true;
-
-      // Generate new mnemonic
-      const bip39 = await import("bip39");
-      const newMnemonic = bip39.generateMnemonic();
-
-      // Import wallet functions
-      const { saveMnemonic, initWallet, disconnect, getWalletPassword } =
-        await import("$lib/walletService");
-      const userId = user?.id || user?.username;
-
-      // Get persistent encryption password
-      const userPassword = await getWalletPassword(userId);
-
-      // First disconnect existing wallet if any
-      await disconnect();
-
-      // Initialize wallet with new mnemonic FIRST
-      await initWallet(newMnemonic, userId);
-
-      // Only save new mnemonic AFTER successful connection with password encryption
-      await saveMnemonic(newMnemonic, userPassword, userId);
-
-      // Wait for SDK to stabilize
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // Refresh wallet store
-      const walletStoresGen = await import("$lib/stores/wallet");
-      await walletStoresGen.walletStore.refresh();
-      await walletStoresGen.transactions.refresh();
-
-      // Notify server about new wallet
-      try {
-        const { post } = await import("$lib/utils");
-        const { getWalletInfo } = await import("$lib/walletService");
-        const walletData = await getWalletInfo();
-        if (walletData) {
-          const pubkey =
-            walletData.pubkey ||
-            walletData.nodeState?.id ||
-            "breez_liquid_pubkey";
-          const fingerprint =
-            walletData.fingerprint ||
-            walletData.nodeState?.id ||
-            "breez_liquid_id";
-
-          await post("/wallet/create", {
-            pubkey,
-            fingerprint,
-            type: "liquid",
-          });
-          console.log("[Generate] Server notified of new wallet creation");
-        }
-      } catch (serverError) {
-        console.warn("[Generate] Failed to notify server:", serverError);
-      }
-
-      // Store the new seed for display
-      newGeneratedSeed = newMnemonic;
-      showNewSeedPhrase = true;
-      showGenerateNew = false;
-
-      // Clear old revealed seed phrase since we have a new wallet
-      showSeedPhrase = false;
-      revealedSeedPhrase = "";
-
-      // Wallet has been generated
-
-      success(
-        "New wallet generated! Make sure to back up your new seed phrase!",
-      );
-
-      // Show warning notification
-      setTimeout(() => {
-        const notification = document.createElement("div");
-        notification.className =
-          "fixed bottom-4 right-4 bg-red-500/90 text-white px-6 py-3 rounded-lg shadow-lg z-50";
-        notification.textContent =
-          "⚠️ IMPORTANT: Write down your new seed phrase NOW! You won't be able to see it again.";
-        document.body.appendChild(notification);
-        setTimeout(() => notification.remove(), 10000);
-      }, 100);
-    } catch (e) {
-      console.error("Generate new seed error:", e);
-      fail(e.message || "Failed to generate new seed phrase");
-    } finally {
-      generatingNewSeed = false;
-    }
+    showReplaceSetup = true;
   }
 
-  function hideNewSeedPhrase() {
-    showNewSeedPhrase = false;
-    newGeneratedSeed = "";
-
-    // Redirect to profile wallet page (same as Replace Wallet flow)
+  function finishReplaceSetup() {
+    showReplaceSetup = false;
+    confirmGenerateNew = false;
+    showGenerateNew = false;
     setTimeout(() => {
       window.location.href = user?.username ? `/${user.username}` : "/";
-    }, 500);
-  }
-
-  async function copyNewSeedPhrase() {
-    if (newGeneratedSeed) {
-      copy(newGeneratedSeed);
-      localNotification = "New seed phrase copied to clipboard. Keep it safe!";
-      setTimeout(() => {
-        localNotification = "";
-      }, 3000);
-    }
+    }, 300);
   }
 
   // Auto-lock timeout state
@@ -1717,113 +1615,6 @@
       </div>
     </div>
   </div>
-
-  <!-- Display Newly Generated Seed Phrase -->
-  {#if showNewSeedPhrase && newGeneratedSeed}
-    <div
-      class="premium-card backdrop-blur-xl bg-gradient-to-br from-purple-500/20 via-pink-500/20 to-red-500/20 border-2 border-purple-500/50 animate-scaleIn p-3 lg:p-6"
-    >
-      <div class="space-y-2 lg:space-y-4">
-        <!-- Warning -->
-        <div
-          class="bg-red-500/20 border-2 border-red-500/50 rounded-xl p-2 lg:p-4"
-        >
-          <div class="flex items-start gap-2 lg:gap-3">
-            <iconify-icon
-              noobserver
-              icon="ph:warning-circle-bold"
-              class="text-red-400 mt-1 flex-shrink-0"
-              width="20"
-            ></iconify-icon>
-            <div>
-              <p class="text-red-400 font-bold text-sm lg:text-lg mb-1 lg:mb-2">
-                ⚠️ IMPORTANT - BACKUP YOUR NEW WALLET!
-              </p>
-              <p class="text-white text-xs lg:text-sm">
-                This is your NEW recovery phrase for this device/browser. Your
-                old seed phrase still works for your previous wallet. Write
-                these words down on paper and keep them safe. You can view them
-                again later in the Recovery Phrase section above.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- New Seed Phrase Display -->
-        <div
-          class="bg-black/40 rounded-xl p-2 lg:p-4 border-2 border-purple-500/30"
-        >
-          <h4
-            class="text-white font-bold mb-2 lg:mb-3 text-center text-sm lg:text-base"
-          >
-            Your New Recovery Phrase
-          </h4>
-          <div
-            class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1 lg:gap-3 mb-2 lg:mb-4"
-          >
-            {#each newGeneratedSeed.split(" ") as word, i}
-              <div
-                class="bg-gradient-to-br from-purple-900/50 to-pink-900/50 rounded-lg p-1.5 lg:p-3 border border-purple-500/30 min-w-0"
-              >
-                <span class="text-purple-400 text-xs block">#{i + 1}</span>
-                <div
-                  class="font-mono text-white text-xs lg:text-base mt-0.5 lg:mt-1 break-all font-bold"
-                >
-                  {word}
-                </div>
-              </div>
-            {/each}
-          </div>
-
-          <!-- Action Buttons -->
-          <div class="flex flex-col sm:flex-row gap-1 lg:gap-3">
-            <button
-              type="button"
-              onclick={copyNewSeedPhrase}
-              class="flex-1 px-3 lg:px-4 py-2 lg:py-3 rounded-xl font-semibold text-xs sm:text-sm lg:text-base transition-all duration-300 transform hover:scale-105 hover:shadow-lg active:scale-95 relative overflow-hidden group inline-flex items-center justify-center gap-2"
-              style="background: linear-gradient(135deg, #A855F7 0%, #EC4899 100%); color: white;"
-            >
-              <div
-                class="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                style="background: linear-gradient(135deg, #EC4899 0%, #A855F7 100%);"
-              ></div>
-              <iconify-icon
-                noobserver
-                icon="ph:copy-bold"
-                width="16"
-                class="relative z-10 lg:w-5"
-              ></iconify-icon>
-              <span class="relative z-10">Copy New Phrase</span>
-            </button>
-
-            <button
-              type="button"
-              onclick={hideNewSeedPhrase}
-              class="flex-1 px-3 lg:px-4 py-2 lg:py-3 rounded-xl font-semibold text-xs sm:text-sm lg:text-base transition-all duration-300 transform hover:scale-105 hover:shadow-lg active:scale-95 relative overflow-hidden group inline-flex items-center justify-center gap-2"
-              style="background: linear-gradient(135deg, #10B981 0%, #059669 100%); color: white;"
-            >
-              <div
-                class="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                style="background: linear-gradient(135deg, #059669 0%, #10B981 100%);"
-              ></div>
-              <iconify-icon
-                noobserver
-                icon="ph:check-circle-bold"
-                width="16"
-                class="relative z-10 lg:w-5"
-              ></iconify-icon>
-              <span class="relative z-10">I've Written It Down</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="text-center text-white/60 text-xs lg:text-sm">
-          After closing this, you can only view your seed phrase by clicking
-          "Reveal Recovery Phrase" above.
-        </div>
-      </div>
-    </div>
-  {/if}
 </div>
 
 <!-- PIN Modals - rendered outside main container for proper z-index -->
@@ -1835,6 +1626,15 @@
     title={$t("user.settings.setPIN")}
     {cancel}
     notify={false}
+  />
+{/if}
+
+{#if showReplaceSetup}
+  <WalletSetup
+    {user}
+    status="replace"
+    onCancel={() => (showReplaceSetup = false)}
+    onComplete={finishReplaceSetup}
   />
 {/if}
 

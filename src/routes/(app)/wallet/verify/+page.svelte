@@ -180,17 +180,8 @@
       }, 500);
     } catch (e) {
       console.error(e);
-      // Clear any saved mnemonic on failure (wasm-example pattern)
-      try {
-        const walletService = await import("$lib/walletService");
-        const userId = user?.id || user?.username;
-        const password = await walletService.getWalletPassword(userId);
-        if (password) {
-          await walletService.clearMnemonic(password, userId);
-        }
-      } catch (clearError) {
-        console.error("Failed to clear mnemonic:", clearError);
-      }
+      // Never clear the stored wallet on failure. saveMnemonic refuses to
+      // replace a different existing wallet, so nothing was overwritten.
       fail(e.message || "Failed to create wallet. Please try again.");
       isVerifying = false;
     }
