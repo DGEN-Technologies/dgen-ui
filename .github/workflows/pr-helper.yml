@@ -16,7 +16,7 @@ jobs:
     name: Open pull request
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -43,6 +43,7 @@ jobs:
       - name: Run the wallet test robot on the PR preview
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
         run: |
-          gh workflow run e2e.yml --ref "${{ github.ref_name }}" \
+          gh workflow run e2e.yml --ref "$BRANCH" \
             -f target_url="https://deploy-preview-${NUM}--dgentech-dev.netlify.app"
