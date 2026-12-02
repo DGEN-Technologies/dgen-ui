@@ -6,10 +6,18 @@ import { SecureStorage } from "./secureStorage";
 import {
   archiveStoredWallet,
   loadStoredWallet,
-  mnemonicStorageKey,
+  removeStoredWalletRecords,
   storeWallet,
+  type LoadOptions,
   type LoadResult,
 } from "./walletVault";
+import { unlockKeyMaterial } from "./walletUnlock";
+export {
+  WalletLockedError,
+  isUnlocked,
+  lockSession,
+  unlockWithPin,
+} from "./walletUnlock";
 export {
   WalletExistsError,
   hasWalletMarker,
@@ -20,7 +28,6 @@ import { initBreezLogger, sdkLogger, lightningAddressLogger } from "./logger";
 import { trackPendingTx } from "./esplora/PollManager";
 import { trackOutgoingTx, waitForOutgoingSlot } from "./sendGate";
 import { sha256 } from "@noble/hashes/sha256";
-import { bytesToHex } from "@noble/hashes/utils";
 import { walletUnlockLimiter, paymentLimiter } from "./security/rateLimiter";
 import { mapTxError } from "./txErrors";
 
@@ -111,44 +118,60 @@ const summarizeOffer = (offer?: string): string => {
 };
 
 /**
- * Gets or generates a persistent encryption password for the user's wallet.
- * This key is:
- * - Generated randomly on first use (secure, unpredictable)
- * - Stored in IndexedDB (persists across sessions for good UX)
- * - User-specific (different per user)
- * - Used to encrypt/decrypt mnemonic stored locally in IndexedDB
+ * Key material for the user's recovery phrase record.
  *
- * Security model: Fully client-side storage. The mnemonic never leaves the browser.
- * Both encryption key and encrypted mnemonic are in IndexedDB, protected by browser same-origin policy.
+ * Since the H1 fix this is built from the random secret the DGEN server
+ * releases only after the right PIN (see walletUnlock.ts). It lives in memory
+ * for this page session only. Throws WalletLockedError until the user has
+ * entered their PIN in this session.
  */
 export async function getWalletPassword(userId: string): Promise<string> {
   if (typeof window === "undefined") {
     throw new Error("Secure wallet storage unavailable on server");
   }
+  return unlockKeyMaterial(userId);
+}
 
-  const storageKey = `walletEncryptionKey_${userId}`;
+const legacyKeyName = (userId: string) => `walletEncryptionKey_${userId}`;
 
+/**
+ * The random key older builds kept next to the wallet (read only, never
+ * created). Used to read the previous record during the migration.
+ */
+async function getLegacyWalletKey(userId: string): Promise<string | null> {
+  if (typeof indexedDB === "undefined") return null;
   try {
     const db = await openWalletKeysDB();
-    const existingKey = await getFromDB(db, storageKey);
-
-    if (existingKey) {
-      return existingKey;
-    }
-
-    const randomBytes = new Uint8Array(32);
-    crypto.getRandomValues(randomBytes);
-    const newKey = bytesToHex(randomBytes);
-
-    await saveToDB(db, storageKey, newKey);
-
-    sdkLogger.info("Generated new wallet encryption key");
-    return newKey;
+    return await getFromDB(db, legacyKeyName(userId));
   } catch (error) {
-    sdkLogger.error("Failed to get/generate wallet password:", error);
-    throw new Error("Secure wallet storage unavailable");
+    sdkLogger.warn("Could not read the previous wallet key");
+    return null;
   }
 }
+
+async function removeLegacyWalletKey(userId: string): Promise<void> {
+  try {
+    const db = await openWalletKeysDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(["keys"], "readwrite");
+      const req = tx.objectStore("keys").delete(legacyKeyName(userId));
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+    sdkLogger.info("[Migration] Previous wallet key removed");
+  } catch {
+    // Best effort. The previous record is already gone, so the key alone
+    // decrypts nothing.
+  }
+}
+
+const vaultOptions = async (userId: string): Promise<LoadOptions> => {
+  const legacy = await getLegacyWalletKey(userId);
+  return {
+    legacyPasswords: legacy ? [legacy] : [],
+    onLegacyRetired: () => removeLegacyWalletKey(userId),
+  };
+};
 
 async function openWalletKeysDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -173,21 +196,6 @@ async function getFromDB(db: IDBDatabase, key: string): Promise<string | null> {
     const request = store.get(key);
 
     request.onsuccess = () => resolve(request.result || null);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function saveToDB(
-  db: IDBDatabase,
-  key: string,
-  value: string,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(["keys"], "readwrite");
-    const store = transaction.objectStore("keys");
-    const request = store.put(value, key);
-
-    request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
   });
 }
@@ -403,7 +411,14 @@ export const saveMnemonic = async (
   options: { replaceExisting?: boolean } = {},
 ): Promise<void> => {
   const effectiveUserId = userId || currentUserId || "default";
-  await storeWallet(mnemonic, userPassword, effectiveUserId, options);
+  await storeWallet(
+    mnemonic,
+    userPassword,
+    effectiveUserId,
+    options,
+    undefined,
+    await vaultOptions(effectiveUserId),
+  );
 
   // Clear from memory immediately after storing (MyAlgo vulnerability mitigation)
   mnemonic = "";
@@ -417,9 +432,14 @@ export const loadWallet = async (
   userId?: string,
 ): Promise<LoadResult> => {
   const effectiveUserId = userId || currentUserId || "default";
-  const result = await loadStoredWallet(userPassword, effectiveUserId);
+  const result = await loadStoredWallet(
+    userPassword,
+    effectiveUserId,
+    undefined,
+    await vaultOptions(effectiveUserId),
+  );
   if (result.status === "ready" && result.migrated) {
-    sdkLogger.info("[Migration] Wallet re-encrypted with the current key");
+    sdkLogger.info("[Migration] Wallet re-encrypted with the PIN unlock key");
   } else if (result.status !== "ready") {
     sdkLogger.warn(`[loadWallet] Stored wallet status: ${result.status}`);
   }
@@ -453,7 +473,7 @@ export const clearMnemonic = async (
     const effectiveUserId = userId || currentUserId || "default";
     const archived = await archiveStoredWallet(effectiveUserId, "cleared");
     if (archived) {
-      await secureStorage.remove(mnemonicStorageKey(effectiveUserId));
+      await removeStoredWalletRecords(effectiveUserId);
     }
   } catch (error) {
     console.error("Failed to clear mnemonic:", error);

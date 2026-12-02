@@ -28,8 +28,8 @@
   import PaymentToast from "$comp/PaymentToast.svelte";
   import TabLockBanner from "$comp/TabLockBanner.svelte";
   import WalletSetup from "$comp/WalletSetup.svelte";
+  import WalletUnlock from "$comp/WalletUnlock.svelte";
   import { warning } from "$lib/utils";
-  import Cookies from "js-cookie";
   import { t, locale, loading } from "$lib/translations";
   import { goto, afterNavigate, preloadData } from "$app/navigation";
   import { PUBLIC_DOMAIN } from "$env/static/public";
@@ -62,6 +62,8 @@
   // Set when the stored wallet is not usable (none, missing, unreadable,
   // unavailable). Shows the WalletSetup screen instead of creating a wallet.
   let walletSetup = $state(null);
+  // Set while the wallet waits for the PIN (security review H1).
+  let needsUnlock = $state(false);
   let walletInitialized = $state(false); // Track if wallet has been initialized
   let railsUnsubscribe = null;
   let syncDebounceTimer = null;
@@ -212,6 +214,16 @@
       // Import wallet service and cross-device sync
       const walletService = await import("$lib/walletService");
       const userId = user.id || user.username;
+
+      // The wallet key needs the secret the server releases after the PIN.
+      // Until then show the PIN screen. walletInitialized stays true so the
+      // effect above does not loop; the PIN screen resets it when done.
+      if (!walletService.isUnlocked(userId)) {
+        walletService.lockSession();
+        needsUnlock = true;
+        return;
+      }
+      needsUnlock = false;
 
       // Ask the browser not to evict wallet storage (best effort).
       void walletService.requestPersistentStorage();
@@ -603,7 +615,6 @@
       // to handle both initial load and user switching
 
       checkSocket();
-      $pin = Cookies.get("pin");
       document.addEventListener("visibilitychange", handleVisibilityForSdk);
 
       // Enable NFC scanning for mobile devices
@@ -864,6 +875,17 @@
 
 {#if browser}
   <!-- <Nostr /> --> <!-- NOSTR DISABLED -->
+{/if}
+
+{#if browser && user && needsUnlock}
+  <WalletUnlock
+    {user}
+    onUnlocked={() => {
+      needsUnlock = false;
+      // The effect above sees this and opens the wallet.
+      walletInitialized = false;
+    }}
+  />
 {/if}
 
 {#if browser && user && walletSetup}

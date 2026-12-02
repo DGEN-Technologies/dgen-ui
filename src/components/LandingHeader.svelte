@@ -38,7 +38,7 @@
   >
     <div class="flex justify-start items-center">
       {#if isRestyled}
-        <a href="/" aria-label="DGEN home" class="hidden lg:block">
+        <a href="/" aria-label="DGEN home" class="block">
           <img
             src="/images/dgen-logo-white.svg"
             alt="DGEN Technologies"
@@ -100,7 +100,7 @@
     <!-- Mobile menu button -->
     <button
       aria-label="Menu"
-      class="block lg:hidden z flex items-center justify-center p-2"
+      class="block lg:hidden z flex items-center justify-center w-11 h-11"
       onclick={() => (showMobileMenu = !showMobileMenu)}
     >
       <iconify-icon

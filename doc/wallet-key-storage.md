@@ -1,51 +1,79 @@
 # Wallet key storage (security review finding H1)
 
-## How it works today
+## How it works now: server-assisted unlock with a required PIN
 
-- The recovery phrase is encrypted with AES-GCM and stored in IndexedDB
-  (`dgen_secure`, record `walletMnemonic_<userId>`).
-- The AES key is derived (PBKDF2) from a random 32-byte value that is stored
-  unencrypted in a second IndexedDB database (`dgen_wallet_keys`).
-- Anything that can run code on the wallet origin (XSS, a malicious browser
-  extension, someone using DevTools on an unlocked computer) or read the
-  browser's storage files can read both and decrypt the phrase.
+- Every account must have a 6-digit PIN. Accounts without one are asked to
+  set it the next time the wallet opens. Nothing else changes for them.
+- When the wallet opens, the user enters the PIN. The app sends it to
+  `POST /wallet/unlock` on dgen-server, which checks it and returns a random
+  32-byte secret for that account. The secret is kept in memory for this page
+  session only (never in storage, cookies or logs).
+- The recovery phrase is encrypted with AES-GCM in IndexedDB (`dgen_secure`,
+  record `walletMnemonicV2_<userId>`). The AES key is derived (PBKDF2, with
+  the per-user random salt stored on the device) from that server secret.
+- So a copy of the device storage (malware, a stolen laptop, a backup) is not
+  enough to read the phrase: it also needs the PIN, and the server allows
+  only 5 wrong PINs per account before a wait that doubles from 30 seconds up
+  to 1 hour (finding M2). That wait is per account and enforced on the
+  server.
+- The PIN is not stored on the device either (it used to be kept in
+  localStorage and a script-readable cookie). Payment pages that need it on
+  the server get a short-lived httpOnly cookie after a correct check.
 
-## Why this is not fully fixed in code yet
+Server side (dgen-server `lib/security/pin.ts`): PINs are stored as argon2id
+hashes; old plain PINs are upgraded on the next correct check. The unlock
+secret is created on first unlock (`unlocksecret:<userId>` in Redis) and is
+never logged.
 
-Every real fix needs something the attacker does not have, and each option is
-a product decision with side effects:
+## Forgot PIN
 
-| Option                                                                                                               | What it protects against                                                 | What it costs                                                                                                                                                                               |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Derive the key from the account password                                                                             | Storage theft, offline copies                                            | The password is not available when the app opens with a saved session, so users would type it on every app start. Password resets would lock users out unless they restore with the phrase. |
-| Derive the key from the PIN                                                                                          | Same, weaker                                                             | PIN is optional and only 6 digits, so an offline copy can be brute forced in hours even with 600k PBKDF2 rounds. Needs a mandatory PIN.                                                     |
-| Server-assisted unlock: a per-user random secret released by the server only after a correct PIN, mixed into the key | Storage theft and offline brute force (the server rate limits PIN tries) | Needs dgen-server work: hashed PIN, per-account lockout (finding M2), a new endpoint. Needs an unlock prompt per session.                                                                   |
-| Non-extractable WebCrypto key                                                                                        | Very little                                                              | Browsers still write the raw key bytes to disk, and XSS can still call decrypt with it. Not worth the migration risk on its own.                                                            |
-| Android Keystore / iOS Keychain via a secure storage plugin                                                          | Storage theft on phones                                                  | New native plugin, device testing, and it only helps the app, not the web wallet. Also depends on the app origin change in doc/mobile-app-origin.md.                                        |
+The user confirms the account password (and 2FA code when 2FA is on) and
+chooses a new PIN (`POST /pin/reset`). The unlock secret does not change, so
+the wallet keeps opening with the new PIN and no restore is needed. A
+password reset by email also clears the PIN; the user sets a new one on the
+next open and the wallet opens as before. Only if the device storage itself
+was lost or cleared does the user need the 12-word recovery phrase.
 
-None of these is safe to ship without that decision, because a mistake in the
-key migration locks users out of their funds.
+## Migration from the old key (how existing wallets move over)
 
-## What is already done
+The old key was a random value stored unencrypted next to the phrase
+(`dgen_wallet_keys`, `walletEncryptionKey_<userId>`), with the phrase in
+`walletMnemonic_<userId>`. On the first unlock with the new code:
 
-- C1 fix (walletVault.ts): an unreadable wallet is never replaced or deleted,
-  so any future key migration that goes wrong fails safe (the user sees a
-  recovery screen and the encrypted record is kept).
+1. Read the phrase from the old record with the old key, encrypt it under the
+   new key into the NEW record (`walletMnemonicV2_<userId>`), read it back to
+   check. The old record is kept.
+2. Only after the new record has been read successfully on a LATER app start
+   are the old record and the old random key removed.
+3. If the new record ever fails, the old record is used (and the new record
+   is written again, the broken one archived). If both fail, the C1 recovery
+   screen is shown. A new phrase is never generated.
+
+Code: `src/lib/walletVault.ts` (records and migration),
+`src/lib/walletUnlock.ts` (PIN and secret), `src/components/WalletUnlock.svelte`
+(PIN screen), tests in `src/lib/walletUnlockMigration.test.ts`.
+
+## What it does not protect against
+
+- Code running on the wallet page while the user types the PIN (an XSS or a
+  malicious extension) can still capture the PIN or the decrypted phrase.
+  Keep the CSP and XSS hardening in place.
+- Someone who knows the PIN and has the device and a logged-in session.
+- A server operator with the Redis data AND a copy of the device storage.
+
+## Other options considered
+
+| Option                                                      | Why not now                                                                                           |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Derive the key from the account password                    | Password not available when the app opens with a saved session; password resets would lock users out. |
+| Derive the key from the PIN alone                           | A 6-digit PIN can be brute forced offline in hours.                                                   |
+| Non-extractable WebCrypto key                               | Browsers still write the key to disk, and XSS can still call decrypt.                                 |
+| Android Keystore / iOS Keychain via a secure storage plugin | Only helps the app, not the web wallet. Could be added later on top.                                  |
+
+## Already done before this change
+
+- C1 fix (walletVault.ts): an unreadable wallet is never replaced or deleted.
 - H2 fix: showing, copying, restoring over or replacing the phrase asks for
   the PIN or password again, and a copied phrase is cleared from the
   clipboard after 45 seconds.
-- H3 fix: Android WebView debugging and backups are off, which closes two of
-  the ways to read the storage named above.
-
-## Recommended next step
-
-Server-assisted unlock (row 3), after M2 (hashed PIN plus lockout) lands on
-the server. Migration plan for it:
-
-1. On the next unlock with the new code, read the phrase with the current
-   random key, encrypt it again under the new key, read it back to check, and
-   write it to a NEW record. Keep the old record.
-2. Only after the new record has been read successfully on a later app start,
-   remove the old record and the old random key.
-3. If the new record ever fails, fall back to the old record; if both fail,
-   show the C1 recovery screen. Never generate a new phrase.
+- H3 fix: Android WebView debugging and backups are off.

@@ -2,36 +2,40 @@
 
 The Android app (Capacitor) is a thin shell. `capacitor.config.json`
 `server.url` makes it load a live website instead of web files bundled in the
-app. Today that is the dev site, `https://dev.dgentech.io/start`.
+app. It loads the live wallet, `https://wallet.dgentech.io/start`
+(`server.hostname` is `wallet.dgentech.io`).
 
-That is a security risk (finding H3 in the Nov 30 2026 security review):
-anything merged to `dev`, or anyone who controls the dev deploy or its DNS,
-controls the app that holds users' recovery phrases.
+This app was never released (not on the Play Store or handed out), so the
+switch from the dev site needed no migration: there are no existing app users
+whose wallet lives under the old origin.
 
-## Why this release does not change the URL yet
+## Why it changed (security review H3)
 
-The wallet (encrypted recovery phrase and its key) lives in the WebView's
-IndexedDB, and browser storage is per origin. If the app switched to
-`https://wallet.dgentech.io`, every existing app user would open to an empty
-origin: their wallet would still be on the phone, but under the dev origin,
-and the app would ask them to restore it. Anyone who has not written down
-their recovery phrase would think their funds were gone.
+It used to load the dev site, `https://dev.dgentech.io/start`. That meant
+anything merged to `dev`, or anyone who controlled the dev deploy or its DNS,
+controlled the app that holds users' recovery phrases. Now only a release to
+`main` (which needs an approving review) changes what the app runs.
 
-Bundling the web files into the app (removing `server.url`) has the same
-problem, and also does not work yet because the app depends on server routes
-(`/api/backend`, `/api/lnurl`, `/api/esplora`).
+The NFC handler (`MainActivity.java`) and the https deep link
+(`AndroidManifest.xml`) use the same origin, so tapped links stay inside the
+wallet instead of opening another site.
 
-## Safe way to switch (needs a product decision)
+## If the app is ever released
 
-1. Ship a dev build that requires every app user to confirm their recovery
-   phrase backup (Settings, Security) before continuing.
-2. Release an app version that loads `https://wallet.dgentech.io/start` (set
-   `server.hostname` and `server.url`), and tell users they will be asked to
-   restore with their recovery phrase once.
-3. Longer term, bundle the web assets in the app and point the server routes
-   at an absolute API origin, so a website deploy cannot change the app.
+- Browser storage is per origin. Changing `server.url` or `server.hostname`
+  after release would open every existing user's app to an empty wallet
+  (their recovery phrase would still be on the phone, but under the old
+  origin) and they would have to restore with their 12-word phrase. Do not
+  change them after release without a plan that first makes every user
+  confirm their recovery phrase backup.
+- The https deep link uses `android:autoVerify`. For Android to open links
+  straight in the app, `https://wallet.dgentech.io/.well-known/assetlinks.json`
+  must list the app's signing certificate.
+- Longer term, bundle the web assets in the app and point the server routes
+  (`/api/backend`, `/api/lnurl`, `/api/esplora`) at an absolute API origin,
+  so a website deploy cannot change the app.
 
-## What this release already changes
+## Other hardening already in place
 
 - `android.webContentsDebuggingEnabled` is `false`, so release builds cannot
   be inspected over USB or adb (no dumping IndexedDB with DevTools).

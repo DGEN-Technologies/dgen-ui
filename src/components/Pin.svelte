@@ -1,6 +1,6 @@
 <script>
   import { t } from "$lib/translations";
-  import { post, success, fail, focus, setCookie } from "$lib/utils";
+  import { success, fail } from "$lib/utils";
   import Pinpad from "$comp/Pinpad.svelte";
   import { pin } from "$lib/store";
   import { onMount } from "svelte";
@@ -46,21 +46,33 @@
     lastChecked = pinToCheck;
     let result;
 
+    let message = "Invalid pin";
     try {
-      result = await post("/pin", { pin: pinToCheck });
+      // Checked by the server, which also sets a short-lived httpOnly cookie
+      // for server-side payment pages. The PIN is not stored on the device.
+      const r = await fetch("/pin", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pin: pinToCheck, locktime }),
+      });
+      const body = await r.json().catch(() => ({}));
+      result = r.ok && body?.ok === true;
+      if (!result && body?.message) message = body.message;
     } catch (e) {
-      console.log("Pin check failed", e);
+      message = "Could not check your PIN. Check your connection.";
     }
 
     if (result) {
       if (notify) success("Pin confirmed");
       if (locktime) {
-        setCookie("pin", pinToCheck, locktime);
-        setTimeout(() => ($pin = undefined), locktime * 1000);
+        setTimeout(
+          () => pin.update((v) => (v === pinToCheck ? undefined : v)),
+          locktime * 1000,
+        );
       }
       $pin = pinToCheck;
     } else {
-      fail("Invalid pin");
+      fail(message);
       value = "";
       p = "";
       lastChecked = "";

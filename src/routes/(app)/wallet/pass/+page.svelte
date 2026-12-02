@@ -66,15 +66,18 @@
     try {
       const userId = user.id || user.username;
 
-      // Save mnemonic to secure storage with password encryption
-      await saveMnemonic(mnemonic, password, userId);
+      // Save under the PIN-unlocked wallet key (the typed password is not
+      // a storage key: a record saved with it could not be opened later).
+      const { getWalletPassword } = await import("$lib/walletService");
+      const walletKey = await getWalletPassword(userId);
+      await saveMnemonic(mnemonic, walletKey, userId);
 
       // Initialize wallet with mnemonic
       await initWallet(mnemonic, userId);
 
       // Initialize wallet store
       const { walletStore } = await import("$lib/stores/wallet");
-      await walletStore.init(password, userId);
+      await walletStore.init(walletKey, userId);
 
       // Send to server to create watch-only wallet (NO seed storage)
       // We only send public key info, not the seed

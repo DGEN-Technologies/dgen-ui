@@ -126,10 +126,12 @@ test("settings: security tools open", async () => {
     page.getByRole("button", { name: "Confirm Setup" }),
   ).toBeVisible();
   await gotoApp(page, "/settings/security");
-  await page.getByRole("button", { name: "Enable PIN" }).click();
+  // Every account has a PIN now: it can be changed, not turned off.
+  await page.getByRole("button", { name: "Change PIN" }).click();
   await expect(
-    page.getByRole("button", { name: "C", exact: true }),
+    page.getByRole("heading", { name: "Change your PIN" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
 });
 
 test("swap: provider can be shown inside the app", async ({ request }) => {
