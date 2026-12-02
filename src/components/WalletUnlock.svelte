@@ -188,7 +188,7 @@
 </script>
 
 <div
-  class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xl overflow-y-auto flex items-start sm:items-center justify-center p-3 sm:p-6"
+  class="fixed inset-0 z-[70] bg-black/80 backdrop-blur-xl overflow-y-auto flex items-start sm:items-center justify-center p-3 sm:p-6"
   role="dialog"
   aria-modal="true"
   aria-labelledby="wallet-unlock-title"

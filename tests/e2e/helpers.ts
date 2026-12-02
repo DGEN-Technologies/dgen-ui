@@ -208,7 +208,10 @@ export const login = async (page: Page, creds: Creds) => {
     if (!known.pin) known.pinUnknown = true;
     pageCreds.set(page, known);
   }
-  await page.goto("/login", { waitUntil: "domcontentloaded" });
+  // Wait for the page to finish loading: typing before it is ready can be
+  // wiped when the form takes over, which sends an empty password.
+  await page.goto("/login", { waitUntil: "load" });
+  await page.waitForTimeout(1_500);
   await page.fill("input[name=username]", creds.username);
   await page.fill("#password", creds.password);
   await page.click("button[type=submit]");
