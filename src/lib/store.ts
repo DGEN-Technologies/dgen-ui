@@ -95,7 +95,17 @@ export const pubkey = persistLocal("pubkey");
 export const signer = persistLocal("signer");
 export const camera = persistLocal("camera");
 export const selectSigner = writable();
-export const pin = persistLocal("pin");
+// The PIN is kept in memory only (security review M2): never in
+// localStorage or a script-readable cookie. Old builds stored it there.
+export const pin = writable(undefined);
+if (browser) {
+  try {
+    localStorage.removeItem("pin");
+    document.cookie = "pin=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
+  } catch {
+    // ignore
+  }
+}
 export const rate = writable();
 export const request = writable();
 export const requestRedirect = writable();

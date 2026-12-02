@@ -40,11 +40,69 @@ export const prepContext = async (ctx: BrowserContext) => {
 export const MODE = process.env.E2E_MODE || "full"; // "full" (dev) or "smoke" (live)
 export const isFull = MODE === "full";
 
+/** A random 6-digit PIN. */
+export const newPin = () =>
+  String(100000 + (randomBytes(4).readUInt32BE(0) % 900000));
+
 /** Throwaway credentials, generated fresh for each run. Never reused. */
 export const newCreds = () => ({
   username: "qa" + randomBytes(5).toString("hex"),
   password: randomBytes(18).toString("base64url"),
+  pin: newPin(),
 });
+
+type Creds = {
+  username: string;
+  password: string;
+  pin?: string;
+  pinUnknown?: boolean;
+};
+
+/** The PIN and password each test page is signed in with. */
+const pageCreds = new WeakMap<Page, Creds>();
+export const pinFor = (page: Page) => pageCreds.get(page)?.pin;
+
+/**
+ * The wallet asks for the PIN every time it opens (server-assisted unlock).
+ * Answers whichever PIN screen is shown: "Set a PIN" for accounts without
+ * one, "Enter your PIN" otherwise. An account whose PIN this run does not
+ * know (an existing test wallet) gets a new one through "Forgot PIN?" with
+ * its password. Returns true when a PIN screen was answered.
+ */
+export const unlockIfAsked = async (page: Page, timeout = 20_000) => {
+  const gate = page.getByTestId("wallet-unlock");
+  const shown = await gate
+    .waitFor({ state: "visible", timeout })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) return false;
+  const creds = pageCreds.get(page);
+  if (!creds) throw new Error("PIN screen shown but no test credentials set");
+
+  if (
+    await page
+      .getByTestId("create-pin")
+      .isVisible()
+      .catch(() => false)
+  ) {
+    creds.pin ||= newPin();
+    await page.getByTestId("create-pin").fill(creds.pin);
+    await page.getByTestId("create-pin-confirm").fill(creds.pin);
+    await page.getByTestId("create-pin-submit").click();
+  } else if (creds.pin && !creds.pinUnknown) {
+    await page.getByTestId("unlock-pin").fill(creds.pin);
+  } else {
+    creds.pin = newPin();
+    await page.getByTestId("forgot-pin").click();
+    await page.getByTestId("forgot-password").fill(creds.password);
+    await page.getByTestId("forgot-new-pin").fill(creds.pin);
+    await page.getByTestId("forgot-new-pin-confirm").fill(creds.pin);
+    await page.getByTestId("forgot-submit").click();
+  }
+  creds.pinUnknown = false;
+  await gate.waitFor({ state: "detached", timeout: 30_000 });
+  return true;
+};
 
 /** Collect uncaught page errors so every test can assert none happened. */
 export const watchErrors = (page: Page) => {
@@ -68,8 +126,10 @@ export const takeTab = async (page: Page) => {
 
 export const gotoApp = async (page: Page, path: string) => {
   await page.goto(path, { waitUntil: "domcontentloaded" });
+  await unlockIfAsked(page, 8_000);
   await page.waitForTimeout(6_000); // wallet SDK start-up
   await takeTab(page);
+  await unlockIfAsked(page, 1_000);
 };
 
 /** The wallet setup screen shows whenever this browser has no usable wallet
@@ -105,6 +165,8 @@ export const createWalletWithBackup = async (page: Page) => {
   }
   await page.getByRole("button", { name: "Confirm and finish" }).click();
   await setup.waitFor({ state: "detached", timeout: 90_000 });
+  // Finishing setup reloads the app, which asks for the PIN again.
+  await unlockIfAsked(page);
 };
 
 /** If the setup screen asks for a restore (account wallet not in this
@@ -119,11 +181,13 @@ export const restoreFromSetupScreen = async (page: Page, phrase: string) => {
   await page.fill("textarea[name=recovery-phrase]", phrase.trim());
   await page.getByRole("button", { name: "Restore my wallet" }).click();
   await setup.waitFor({ state: "detached", timeout: 90_000 });
+  await unlockIfAsked(page);
   await page.waitForTimeout(25_000); // SDK sync
   return true;
 };
 
-export const register = async (page: Page, creds = newCreds()) => {
+export const register = async (page: Page, creds: Creds = newCreds()) => {
+  pageCreds.set(page, creds);
   await page.goto("/register", { waitUntil: "domcontentloaded" });
   await page.fill("input[name=username]", creds.username);
   await page.fill("#password", creds.password);
@@ -131,19 +195,28 @@ export const register = async (page: Page, creds = newCreds()) => {
   await page.check("#termsAcceptedCheckbox");
   await page.click("button[type=submit]");
   await page.waitForURL(new RegExp(`/${creds.username}$`), { timeout: 90_000 });
+  // New accounts set their PIN before the wallet opens.
+  await unlockIfAsked(page, 60_000);
   await createWalletWithBackup(page);
   return creds;
 };
 
-export const login = async (
-  page: Page,
-  creds: { username: string; password: string },
-) => {
-  await page.goto("/login", { waitUntil: "domcontentloaded" });
+export const login = async (page: Page, creds: Creds) => {
+  // Accounts this run did not create may have a PIN it does not know.
+  if (!pageCreds.has(page)) {
+    const known = { ...creds };
+    if (!known.pin) known.pinUnknown = true;
+    pageCreds.set(page, known);
+  }
+  // Wait for the page to finish loading: typing before it is ready can be
+  // wiped when the form takes over, which sends an empty password.
+  await page.goto("/login", { waitUntil: "load" });
+  await page.waitForTimeout(1_500);
   await page.fill("input[name=username]", creds.username);
   await page.fill("#password", creds.password);
   await page.click("button[type=submit]");
   await page.waitForURL(new RegExp(`/${creds.username}$`), { timeout: 90_000 });
+  await unlockIfAsked(page, 60_000);
 };
 
 /** Type a number on the in-app keypad (digits and "."), then press Ok. */
@@ -174,7 +247,8 @@ export const createInvoice = async (
 
 /** Replace the browser's wallet with the one from a recovery phrase. */
 /** Answer the "Confirm it's you" prompt shown before recovery phrase
- * actions. Test accounts have a password and no PIN. */
+ * actions. Every account has a PIN now, so it asks for the PIN; the
+ * password is used if a password field is shown instead. */
 export const confirmReauth = async (
   page: Page,
   password: string,
@@ -182,7 +256,14 @@ export const confirmReauth = async (
 ) => {
   const prompt = page.getByTestId("reauth-prompt");
   await prompt.waitFor({ state: "visible", timeout: 15_000 });
-  await prompt.locator("input[name=reauth-password]").fill(password);
+  const pwd = prompt.locator("input[name=reauth-password]");
+  if (await pwd.isVisible().catch(() => false)) {
+    await pwd.fill(password);
+  } else {
+    const pin = pinFor(page);
+    if (!pin) throw new Error("No PIN known for this test page");
+    await prompt.locator("input[placeholder='_ _ _ _ _ _']").fill(pin);
+  }
   if (confirmText)
     await prompt.locator("input[name=reauth-confirm]").fill(confirmText);
   await prompt.getByRole("button", { name: "Confirm" }).click();

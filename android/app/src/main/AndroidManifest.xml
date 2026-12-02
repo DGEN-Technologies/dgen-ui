@@ -74,12 +74,12 @@
                 <data android:scheme="nostr" />
             </intent-filter>
 
-            <!-- Deep linking to https://dgentech.io -->
+            <!-- Deep linking to the wallet (https://wallet.dgentech.io) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="dgentech.io" />
+                <data android:scheme="https" android:host="wallet.dgentech.io" />
             </intent-filter>
         </activity>
 

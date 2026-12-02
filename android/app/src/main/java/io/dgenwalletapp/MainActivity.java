@@ -98,7 +98,8 @@ public class MainActivity extends BridgeActivity {
             Bridge bridge = getBridge();
             if (bridge != null) {
                 String encodedUrl = Uri.encode(url);
-                String destinationUrl = "https://dgentech.io/send/" + encodedUrl;
+                // Same origin the app loads (capacitor.config.json server.url).
+                String destinationUrl = "https://wallet.dgentech.io/send/" + encodedUrl;
 
                 bridge.getWebView().post(() -> {
                     bridge.getWebView().loadUrl(destinationUrl);

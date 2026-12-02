@@ -6,6 +6,7 @@
   import Qr from "$comp/Qr.svelte";
   import Spinner from "$comp/Spinner.svelte";
   import WalletSetup from "$comp/WalletSetup.svelte";
+  import WalletUnlock from "$comp/WalletUnlock.svelte";
   import { post, success, fail, get } from "$lib/utils";
   import { copySensitive } from "$lib/clipboard";
   import ReauthPrompt from "$comp/ReauthPrompt.svelte";
@@ -91,21 +92,14 @@
     return true;
   };
 
-  let disablingPin = $state(false);
-
+  // A PIN is required to open the wallet (security review H1), so it can be
+  // changed but not turned off.
+  let changingPin = $state(false);
   let togglePin = async () => {
     if (haspin) {
-      try {
-        disablingPin = true;
-        await tick();
-        $save.click();
-      } catch (e) {
-        console.log(e);
-        fail("Failed to disable pin");
-      }
+      changingPin = true;
     } else {
       settingPin = true;
-      disablingPin = false;
     }
   };
 
@@ -579,7 +573,7 @@
   $effect(() => disabling2fa && disable2fa(twoFaToken));
 </script>
 
-<input type="hidden" name="newpin" value={disablingPin ? "delete" : pin} />
+<input type="hidden" name="newpin" value={pin} />
 
 <div class="space-y-3 lg:space-y-8">
   <!-- ============================================================ -->
@@ -644,14 +638,12 @@
             ></div>
             <iconify-icon
               noobserver
-              icon={haspin ? "ph:lock-key-open-bold" : "ph:lock-key-bold"}
+              icon={haspin ? "ph:key-bold" : "ph:lock-key-bold"}
               width="16"
               class="relative z-10 group-hover:rotate-12 transition-transform duration-300 lg:w-6"
             ></iconify-icon>
             <span class="relative z-10">
-              {haspin
-                ? $t("user.settings.disablePIN")
-                : $t("user.settings.enablePIN")}
+              {haspin ? "Change PIN" : $t("user.settings.enablePIN")}
             </span>
           </button>
         </div>
@@ -1701,6 +1693,18 @@
     confirmText={reauth.confirmText}
     onSuccess={() => endReauth(true)}
     onCancel={() => endReauth(false)}
+  />
+{/if}
+
+{#if changingPin}
+  <WalletUnlock
+    {user}
+    initialMode="forgot"
+    onCancel={() => (changingPin = false)}
+    onUnlocked={() => {
+      changingPin = false;
+      success("PIN changed");
+    }}
   />
 {/if}
 

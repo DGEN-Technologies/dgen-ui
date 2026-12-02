@@ -2,8 +2,8 @@
   "appId": "io.dgen",
   "appName": "DGEN Wallet",
   "server": {
-    "hostname": "dev.dgentech.io",
-    "url": "https://dev.dgentech.io/start"
+    "hostname": "wallet.dgentech.io",
+    "url": "https://wallet.dgentech.io/start"
   },
   "android": {
     "webContentsDebuggingEnabled": false,

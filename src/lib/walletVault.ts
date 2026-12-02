@@ -51,8 +51,21 @@ type Storage = Pick<
 
 const defaultStorage = (): Storage => SecureStorage.getInstance();
 
+/**
+ * Current record: encrypted with the PIN-unlocked key (see walletUnlock.ts,
+ * security review H1).
+ */
 export const mnemonicStorageKey = (userId: string) =>
+  `walletMnemonicV2_${userId}`;
+/**
+ * Previous record: encrypted with a random key kept next to it on the device
+ * (or, in very old builds, a key made from the user id). Read only as a
+ * fallback, and removed once the current record has been read on a later
+ * app start.
+ */
+export const legacyMnemonicStorageKey = (userId: string) =>
   `walletMnemonic_${userId}`;
+const migrationMetaKey = (userId: string) => `walletMnemonicV2Meta_${userId}`;
 export const archiveStoragePrefix = (userId: string) =>
   `walletMnemonicArchive_${userId}_`;
 const markerKey = (userId: string) => `dgen_wallet_marker_${userId}`;
@@ -131,55 +144,129 @@ export const requestPersistentStorage = async (): Promise<boolean> => {
   }
 };
 
-const decryptWith = async (
+export type LoadOptions = {
+  /** Keys the previous record may be encrypted with (old random key). */
+  legacyPasswords?: string[];
+  /** Id of this app start. The previous record is only removed once the
+   * current one has been read in a DIFFERENT app start than the one that
+   * wrote it. */
+  sessionId?: string;
+  /** Called after the previous record is removed (drop the old key). */
+  onLegacyRetired?: () => Promise<void> | void;
+};
+
+const decryptRecord = async (
   storage: Storage,
   password: string,
   userId: string,
+  key: string,
 ): Promise<string | null> => {
-  await storage.unlock(password, userId);
-  return storage.retrieve(mnemonicStorageKey(userId));
+  try {
+    await storage.unlock(password, userId);
+    return await storage.retrieve(key);
+  } catch {
+    return null;
+  }
 };
 
 /**
- * Re-encrypt a phrase that was read with a legacy key under the current key.
- * The original record is kept until the new one is proven readable; if the
- * read back does not match, the original is written back untouched.
+ * Encrypt the phrase under the current key into the current record, read it
+ * back, and only keep it if it matches. Never touches the previous record.
+ * A current record that exists but could not be read is archived first,
+ * never overwritten.
  */
-const migrateRecord = async (
+const writeCurrentRecord = async (
   storage: Storage,
   phrase: string,
   password: string,
   userId: string,
+  sessionId: string,
 ): Promise<boolean> => {
   const key = mnemonicStorageKey(userId);
-  const original = await storage.readRaw(key);
+  const before = await storage.readRaw(key);
+  if (before !== undefined && before !== null) {
+    await archiveRecord(storage, key, userId, "unreadable-new-record");
+  }
   try {
     await storage.unlock(password, userId);
     await storage.store(key, phrase);
     const check = await storage.retrieve(key);
-    if (check !== null && normalizePhrase(check) === phrase) return true;
+    if (check !== null && normalizePhrase(check) === phrase) {
+      await storage.writeRaw(migrationMetaKey(userId), {
+        writtenSession: sessionId,
+        writtenAt: new Date().toISOString(),
+      });
+      return true;
+    }
   } catch {
     // fall through to roll back
   }
-  await storage.writeRaw(key, original);
+  if (before !== undefined && before !== null) {
+    await storage.writeRaw(key, before).catch(() => {});
+  } else {
+    await storage.remove(key).catch(() => {});
+  }
   return false;
 };
 
 /**
- * Read the stored wallet. Never creates, replaces or deletes anything except
- * re-encrypting a legacy record (with verified roll back).
+ * Remove the previous record once the current one has been read on a later
+ * app start than the one that wrote it.
+ */
+const maybeRetireLegacy = async (
+  storage: Storage,
+  userId: string,
+  sessionId: string,
+  options: LoadOptions,
+) => {
+  try {
+    if (!(await storage.hasRecord(legacyMnemonicStorageKey(userId)))) return;
+    const meta = (await storage.readRaw(migrationMetaKey(userId))) as {
+      writtenSession?: string;
+    } | null;
+    if (!meta?.writtenSession || meta.writtenSession === sessionId) return;
+    await storage.remove(legacyMnemonicStorageKey(userId));
+    await options.onLegacyRetired?.();
+  } catch {
+    // Best effort: keeping the previous record a little longer is safe.
+  }
+};
+
+const defaultSessionId = (() => {
+  const bytes = new Uint8Array(8);
+  globalThis.crypto?.getRandomValues?.(bytes);
+  return `${Date.now().toString(36)}-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+})();
+
+/**
+ * Read the stored wallet. Never creates, replaces or deletes a wallet.
+ *
+ * Order (doc/wallet-key-storage.md, migration plan):
+ * 1. The current record with the current (PIN-unlocked) key.
+ * 2. If that is missing or cannot be read: the previous record with the
+ *    previous keys. When that works, the phrase is written to the current
+ *    record (read back to check) and the previous record is KEPT.
+ * 3. If both fail: "unreadable", so the recovery screen shows. Never a new
+ *    phrase.
+ * The previous record is removed only after the current record has been
+ * read on a later app start.
  */
 export const loadStoredWallet = async (
   password: string,
   userId: string,
   storage: Storage = defaultStorage(),
+  options: LoadOptions = {},
 ): Promise<LoadResult> => {
   const key = mnemonicStorageKey(userId);
+  const legacyKey = legacyMnemonicStorageKey(userId);
+  const sessionId = options.sessionId || defaultSessionId;
 
-  let exists: boolean;
+  let hasCurrent: boolean;
+  let hasLegacy: boolean;
   try {
     await storage.init();
-    exists = await storage.hasRecord(key);
+    hasCurrent = await storage.hasRecord(key);
+    hasLegacy = await storage.hasRecord(legacyKey);
   } catch (error) {
     return {
       status: "unavailable",
@@ -187,45 +274,85 @@ export const loadStoredWallet = async (
     };
   }
 
-  if (!exists) {
+  if (!hasCurrent && !hasLegacy) {
     return {
       status: (await hasWalletMarker(userId, storage)) ? "missing" : "none",
     };
   }
 
-  // Current key first, then the two legacy keys older builds used.
-  const candidates: Array<{ password: string; legacy: boolean }> = [
-    { password, legacy: false },
-    { password: userId, legacy: true },
-    { password: `wallet-key-${userId}`, legacy: true },
-  ];
+  let invalidPhrase = false;
 
-  for (const candidate of candidates) {
-    let value: string | null = null;
-    try {
-      value = await decryptWith(storage, candidate.password, userId);
-    } catch {
-      value = null;
+  if (hasCurrent) {
+    const value = await decryptRecord(storage, password, userId, key);
+    if (value !== null) {
+      const phrase = normalizePhrase(value);
+      if (bip39.validateMnemonic(phrase)) {
+        await maybeRetireLegacy(storage, userId, sessionId, options);
+        await storage.unlock(password, userId).catch(() => {});
+        await setWalletMarker(userId, storage);
+        return { status: "ready", mnemonic: phrase, migrated: false };
+      }
+      invalidPhrase = true;
     }
-    if (value === null) continue;
+  }
 
-    const phrase = normalizePhrase(value);
-    if (!bip39.validateMnemonic(phrase)) {
+  if (hasLegacy) {
+    const candidates = [
+      ...(options.legacyPasswords || []).filter(Boolean),
+      userId,
+      `wallet-key-${userId}`,
+    ];
+    for (const candidate of candidates) {
+      const value = await decryptRecord(storage, candidate, userId, legacyKey);
+      if (value === null) continue;
+      const phrase = normalizePhrase(value);
+      if (!bip39.validateMnemonic(phrase)) {
+        invalidPhrase = true;
+        break;
+      }
+      const migrated = await writeCurrentRecord(
+        storage,
+        phrase,
+        password,
+        userId,
+        sessionId,
+      );
       await storage.unlock(password, userId).catch(() => {});
-      return { status: "unreadable", reason: "invalid-phrase" };
+      await setWalletMarker(userId, storage);
+      return { status: "ready", mnemonic: phrase, migrated };
     }
-
-    let migrated = false;
-    if (candidate.legacy) {
-      migrated = await migrateRecord(storage, phrase, password, userId);
-    }
-    await storage.unlock(password, userId).catch(() => {});
-    await setWalletMarker(userId, storage);
-    return { status: "ready", mnemonic: phrase, migrated };
   }
 
   await storage.unlock(password, userId).catch(() => {});
-  return { status: "unreadable", reason: "decrypt-failed" };
+  return {
+    status: "unreadable",
+    reason: invalidPhrase ? "invalid-phrase" : "decrypt-failed",
+  };
+};
+
+const archiveRecord = async (
+  storage: Storage,
+  key: string,
+  userId: string,
+  reason: string,
+): Promise<string | null> => {
+  const raw = await storage.readRaw(key);
+  if (raw === undefined || raw === null) return null;
+  const archiveKey = `${archiveStoragePrefix(userId)}${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const record =
+    typeof raw === "object"
+      ? {
+          ...(raw as object),
+          archivedAt: new Date().toISOString(),
+          reason,
+          from: key,
+        }
+      : { value: raw, archivedAt: new Date().toISOString(), reason, from: key };
+  await storage.writeRaw(archiveKey, record);
+  if (!(await storage.hasRecord(archiveKey))) {
+    throw new Error("Could not archive the existing wallet. Nothing changed.");
+  }
+  return archiveKey;
 };
 
 /**
@@ -238,21 +365,30 @@ export const archiveStoredWallet = async (
   storage: Storage = defaultStorage(),
 ): Promise<string | null> => {
   await storage.init();
-  const key = mnemonicStorageKey(userId);
-  const raw = await storage.readRaw(key);
-  if (raw === undefined || raw === null) return null;
+  const legacy = await archiveRecord(
+    storage,
+    legacyMnemonicStorageKey(userId),
+    userId,
+    reason,
+  );
+  const current = await archiveRecord(
+    storage,
+    mnemonicStorageKey(userId),
+    userId,
+    reason,
+  );
+  return current || legacy;
+};
 
-  const archiveKey = `${archiveStoragePrefix(userId)}${Date.now()}`;
-  const record =
-    typeof raw === "object"
-      ? { ...(raw as object), archivedAt: new Date().toISOString(), reason }
-      : { value: raw, archivedAt: new Date().toISOString(), reason };
-  await storage.writeRaw(archiveKey, record);
-
-  if (!(await storage.hasRecord(archiveKey))) {
-    throw new Error("Could not archive the existing wallet. Nothing changed.");
-  }
-  return archiveKey;
+/** Remove both wallet records. Only call after archiveStoredWallet. */
+export const removeStoredWalletRecords = async (
+  userId: string,
+  storage: Storage = defaultStorage(),
+) => {
+  await storage.init();
+  await storage.remove(mnemonicStorageKey(userId));
+  await storage.remove(legacyMnemonicStorageKey(userId));
+  await storage.remove(migrationMetaKey(userId)).catch(() => {});
 };
 
 /** Number of archived (replaced or unreadable) wallet records kept. */
@@ -279,6 +415,7 @@ export const storeWallet = async (
   userId: string,
   options: { replaceExisting?: boolean } = {},
   storage: Storage = defaultStorage(),
+  loadOptions: LoadOptions = {},
 ): Promise<void> => {
   const phrase = normalizePhrase(mnemonic || "");
   if (!bip39.validateMnemonic(phrase)) {
@@ -287,10 +424,19 @@ export const storeWallet = async (
 
   await storage.init();
   const key = mnemonicStorageKey(userId);
+  const legacyKey = legacyMnemonicStorageKey(userId);
   let previous: unknown = undefined;
+  let previousLegacy: unknown = undefined;
 
-  if (await storage.hasRecord(key)) {
-    const current = await loadStoredWallet(password, userId, storage);
+  const hasCurrent = await storage.hasRecord(key);
+  const hasLegacy = await storage.hasRecord(legacyKey);
+  if (hasCurrent || hasLegacy) {
+    const current = await loadStoredWallet(
+      password,
+      userId,
+      storage,
+      loadOptions,
+    );
     if (current.status === "ready" && current.mnemonic === phrase) {
       await setWalletMarker(userId, storage);
       return;
@@ -299,6 +445,7 @@ export const storeWallet = async (
       throw new WalletExistsError();
     }
     previous = await storage.readRaw(key);
+    previousLegacy = await storage.readRaw(legacyKey);
     await archiveStoredWallet(
       userId,
       current.status === "ready" ? "replaced" : "unreadable",
@@ -315,13 +462,20 @@ export const storeWallet = async (
     }
   } catch (error) {
     // Put the previous record back (it is also in the archive).
-    if (previous !== undefined) {
+    if (previous !== undefined && previous !== null) {
       await storage.writeRaw(key, previous).catch(() => {});
     } else {
       await storage.remove(key).catch(() => {});
     }
     throw error;
   }
+
+  // The replaced wallet's previous record must not come back as a fallback.
+  // It is in the archive.
+  if (previousLegacy !== undefined && previousLegacy !== null) {
+    await storage.remove(legacyKey).catch(() => {});
+  }
+  await storage.remove(migrationMetaKey(userId)).catch(() => {});
 
   await setWalletMarker(userId, storage);
 };

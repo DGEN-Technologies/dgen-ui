@@ -6,6 +6,7 @@ import {
   archiveStoragePrefix,
   countArchivedWallets,
   hasWalletMarker,
+  legacyMnemonicStorageKey,
   loadStoredWallet,
   mnemonicStorageKey,
   storeWallet,
@@ -142,7 +143,7 @@ describe("walletVault (fail-safe recovery phrase storage)", () => {
   it("migrates a wallet saved with a legacy key to the current key", async () => {
     const phrase = newPhrase();
     await storage.unlock(userId, userId); // legacy: userId used as the key
-    await storage.store(mnemonicStorageKey(userId), phrase);
+    await storage.store(legacyMnemonicStorageKey(userId), phrase);
 
     const first = await loadStoredWallet(PASSWORD, userId);
     expect(first.status === "ready" && first.migrated).toBe(true);
