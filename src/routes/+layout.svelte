@@ -18,6 +18,20 @@
 
   // Fallback to ensure app renders even if translations are slow/stuck
   let forceRender = $state(false);
+  let appReady = $derived(!$loading || forceRender);
+
+  function hideBootSplash() {
+    if (!browser) return;
+    const el = document.getElementById("dgen-boot-splash");
+    if (!el || el.hasAttribute("hidden")) return;
+    el.setAttribute("hidden", "");
+    el.setAttribute("aria-hidden", "true");
+    window.setTimeout(() => el.remove(), 200);
+  }
+
+  $effect(() => {
+    if (appReady) hideBootSplash();
+  });
 
   // Chat widget state
   let showChatWidget = $state(false);
@@ -141,7 +155,7 @@
   <meta name="twitter:creator" content="@dgenwalletapp" />
 </svelte:head>
 
-{#if !$loading || forceRender}
+{#if appReady}
   <main data-theme={theme} class:pro-mode={$proMode}>
     {@render children?.()}
   </main>
