@@ -18,6 +18,7 @@
    * - "replace": started from Settings to replace the current wallet.
    */
   import { onDestroy } from "svelte";
+  import { phraseWords, wrongBackupWords } from "$lib/backupCheck";
 
   let {
     user,
@@ -34,6 +35,9 @@
   let backedUp = $state(false);
   let checks = $state([]);
   let answers = $state({});
+  // Positions that failed the last check, highlighted so the user fixes
+  // only those instead of guessing which one was off.
+  let wrongChecks = $state([]);
   let restoreInput = $state("");
   let startOverText = $state("");
   let busy = $state(false);
@@ -41,7 +45,7 @@
   // True when the save may replace a stored record (it is archived first).
   let replaceExisting = $state(status === "replace");
 
-  let words = $derived(phrase ? phrase.split(" ") : []);
+  let words = $derived(phraseWords(phrase));
 
   const userId = () => user?.id || user?.username;
 
@@ -74,6 +78,7 @@
     if (!backedUp) return;
     checks = pickChecks(3);
     answers = {};
+    wrongChecks = [];
     errorText = "";
     step = "create-verify";
   };
@@ -89,9 +94,8 @@
 
   const finishCreate = async () => {
     errorText = "";
-    const wrong = checks.filter(
-      (i) => (answers[i] || "").trim().toLowerCase() !== words[i],
-    );
+    const wrong = wrongBackupWords(words, checks, answers);
+    wrongChecks = wrong;
     if (wrong.length) {
       errorText =
         wrong.length === 1
@@ -357,7 +361,11 @@
               name={`verify-word-${i + 1}`}
               autocomplete="off"
               autocapitalize="off"
+              autocorrect="off"
               spellcheck="false"
+              aria-invalid={wrongChecks.includes(i)}
+              class:border-red-500={wrongChecks.includes(i)}
+              oninput={() => (wrongChecks = wrongChecks.filter((w) => w !== i))}
               bind:value={answers[i]}
             />
           </label>

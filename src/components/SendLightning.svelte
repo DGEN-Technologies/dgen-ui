@@ -1,7 +1,10 @@
 <script>
   import { onDestroy, onMount } from "svelte";
   import { parseInput, isConnected } from "$lib/walletService";
-  import { prepareSend, sendPayment } from "$lib/rails";
+  import { prepareSend, prepareLnurlSend, sendPayment } from "$lib/rails";
+  import { sendableRangeSat } from "$lib/lnurlPay";
+  import { sendAmountProblem, isInsufficientFundsError } from "$lib/sendAmount";
+  import { railState } from "$lib/stores/rails";
   import { fail, loc, sats } from "$lib/utils";
   import { goto } from "$app/navigation";
   import Spinner from "./Spinner.svelte";
@@ -51,6 +54,19 @@
   let minSendable = $state(1);
   let maxSendable = $state(Infinity);
   let gateWaiting = $derived($sendGateStore.status === "waiting");
+  // The balance is only trustworthy once the Spark rail has reported one;
+  // before that it reads 0, which must not show as "Not enough funds".
+  let knownBalanceSat = $derived(
+    $railState.spark.state === "connected" ? $walletBalance : null,
+  );
+  let amountProblem = $derived(
+    sendAmountProblem({
+      amountSat,
+      balanceSat: knownBalanceSat,
+      minSat: minSendable,
+      maxSat: maxSendable,
+    }),
+  );
   let lnUrlData = $derived(
     parsed?.type === "lnUrlPay" ? parsed.data : parsed?.lnUrlPay?.data,
   );
@@ -122,6 +138,20 @@
         // Handle regular Lightning invoice
         isLightningAddress = false;
 
+        const invoiceSat = Math.ceil((parsed.invoice.amountMsat || 0) / 1000);
+        if (
+          invoiceSat > 0 &&
+          knownBalanceSat !== null &&
+          invoiceSat > knownBalanceSat
+        ) {
+          error = sendAmountProblem({
+            amountSat: invoiceSat,
+            balanceSat: knownBalanceSat,
+          });
+          loading = false;
+          return;
+        }
+
         if (!parsed.invoice.amountMsat) {
           isAmountlessInvoice = true;
           amountSat = 1000;
@@ -148,11 +178,12 @@
         // Sendable range comes from the LNURL data itself; Spark enforces
         // its own network limits at prepare time rather than a standing
         // limits call.
-        minSendable = Math.floor(lnUrlData.minSendable / 1000);
-        maxSendable = Math.floor(lnUrlData.maxSendable / 1000);
+        ({ minSat: minSendable, maxSat: maxSendable } =
+          sendableRangeSat(lnUrlData));
 
-        // Set default amount to minimum
-        amountSat = minSendable;
+        // Start at the minimum, or 1,000 sats when that is allowed, so the
+        // keypad never opens on a value the user cannot send.
+        amountSat = Math.min(Math.max(minSendable, 1000), maxSendable);
 
         devLog(
           "[SendLightning] LNURL-Pay detected, amount range:",
@@ -189,7 +220,7 @@
           "Network is experiencing high traffic. Please wait a moment and try again.";
       } else if (e.message?.includes("unreachable")) {
         error =
-          "Network error occurred. This is often temporary - please try again in a moment.";
+          "Network error occurred. This is often temporary. Please try again in a moment.";
       } else {
         error = e.message || "Failed to parse payment request";
       }
@@ -211,9 +242,15 @@
       error = "";
       const safeAmountSat = Math.trunc(amountSat);
 
-      // Validate amount
-      if (safeAmountSat < minSendable || safeAmountSat > maxSendable) {
-        error = `Amount must be between ${formatSats(minSendable)} and ${formatSats(maxSendable)} sats`;
+      // Validate amount, including the balance, before asking the network
+      const problem = sendAmountProblem({
+        amountSat: safeAmountSat,
+        balanceSat: knownBalanceSat,
+        minSat: minSendable,
+        maxSat: maxSendable,
+      });
+      if (problem) {
+        error = problem;
         loading = false;
         return;
       }
@@ -222,10 +259,15 @@
         if (!lnUrlData) {
           throw new Error("Missing LNURL pay data");
         }
-        // Prepare LNURL payment. Spark's prepareSendPayment accepts a
-        // Lightning address or LNURL directly as `{ type: "input" }`, so
-        // the original `payreq` string is passed straight through.
-        preparedPayment = await prepareSend(payreq, safeAmountSat);
+        // Spark's prepareSendPayment rejects Lightning addresses and LNURLs
+        // ("Unsupported payment method"), so these use Spark's LNURL-pay
+        // calls with the pay request resolved when the screen opened.
+        preparedPayment = await prepareLnurlSend(
+          payreq,
+          lnUrlData,
+          safeAmountSat,
+          comment,
+        );
         preparedForAmountSat = safeAmountSat;
         devLog("[SendLightning] LNURL payment prepared");
       } else if (isAmountlessInvoice && parsed?.invoice) {
@@ -249,7 +291,10 @@
           "Network is experiencing high traffic. Please wait a moment and try again.";
       } else if (e.message?.includes("unreachable")) {
         error =
-          "Network error occurred. This is often temporary - please try again in a moment.";
+          "Network error occurred. This is often temporary. Please try again in a moment.";
+      } else if (isInsufficientFundsError(e.message)) {
+        error =
+          "Not enough funds to cover this amount plus the network fee. Try a smaller amount.";
       } else {
         error = e.message || "Failed to prepare payment";
       }
@@ -400,8 +445,19 @@
                 skipBalanceCheck={true}
               />
               <p class="text-xs text-white/40 mt-2 text-center">
-                Min: {formatSats(minSendable)} | Max: {formatSats(maxSendable)}
+                Min: {formatSats(minSendable)} sats | Max: {maxSendable ===
+                Infinity
+                  ? "no limit"
+                  : `${formatSats(maxSendable)} sats`}
               </p>
+              {#if amountProblem && amountSat > 0}
+                <p
+                  class="text-sm text-red-400 mt-2 text-center"
+                  data-testid="send-amount-problem"
+                >
+                  {amountProblem}
+                </p>
+              {/if}
             </div>
 
             {#if lnUrlData?.commentAllowed > 0}
@@ -443,8 +499,19 @@
                 skipBalanceCheck={true}
               />
               <p class="text-xs text-white/40 mt-2 text-center">
-                Min: {formatSats(minSendable)} | Max: {formatSats(maxSendable)}
+                Min: {formatSats(minSendable)} sats | Max: {maxSendable ===
+                Infinity
+                  ? "no limit"
+                  : `${formatSats(maxSendable)} sats`}
               </p>
+              {#if amountProblem && amountSat > 0}
+                <p
+                  class="text-sm text-red-400 mt-2 text-center"
+                  data-testid="send-amount-problem"
+                >
+                  {amountProblem}
+                </p>
+              {/if}
             </div>
 
             {#if parsed.invoice?.description}
@@ -496,10 +563,7 @@
           <button
             class="btn btn-primary w-full"
             onclick={prepareLightningAddressPayment}
-            disabled={loading ||
-              !amountSat ||
-              amountSat < minSendable ||
-              amountSat > maxSendable}
+            disabled={loading || !!amountProblem}
           >
             {#if loading}
               <Spinner />
