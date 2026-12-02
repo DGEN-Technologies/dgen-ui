@@ -6,6 +6,7 @@
   import { page } from "$app/stores";
   import { onMount } from "svelte";
   import { mnemonic as mnemonicStore } from "$lib/store";
+  import { backupWordMatches, phraseWords } from "$lib/backupCheck";
 
   let { data } = $props();
   let { user } = data;
@@ -39,7 +40,7 @@
   function setupVerification() {
     if (!mnemonic) return;
 
-    const words = mnemonic.split(" ");
+    const words = phraseWords(mnemonic);
     // Pick 3-6 random words to verify
     const numWords = Math.min(6, Math.max(3, Math.floor(words.length / 4)));
     const indices = [];
@@ -74,8 +75,7 @@
     let allCorrect = true;
     let incorrectCount = 0;
     for (const wordData of verificationWords) {
-      const userWord = userInputs[wordData.index]?.trim().toLowerCase();
-      if (userWord !== wordData.word.toLowerCase()) {
+      if (!backupWordMatches(userInputs[wordData.index], wordData.word)) {
         allCorrect = false;
         incorrectCount++;
       }
@@ -189,11 +189,8 @@
 
   function isWordCorrect(index) {
     if (!showError) return true;
-    const userWord = userInputs[index]?.trim().toLowerCase();
-    const correctWord = verificationWords
-      .find((w) => w.index === index)
-      ?.word.toLowerCase();
-    return userWord === correctWord;
+    const correctWord = verificationWords.find((w) => w.index === index)?.word;
+    return backupWordMatches(userInputs[index], correctWord ?? "");
   }
 </script>
 
@@ -231,6 +228,7 @@
               : ''}"
             autocomplete="off"
             autocapitalize="off"
+            autocorrect="off"
             spellcheck="false"
             disabled={isVerifying}
           />
