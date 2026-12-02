@@ -6,9 +6,9 @@
   import Account from "$comp/Account.svelte";
   import Balance from "$comp/Balance.svelte";
   import BuyBitcoin from "$comp/BuyBitcoin.svelte";
-  import InstallInstructionsModal from "$comp/InstallInstructionsModal.svelte";
   import { t } from "$lib/translations";
   import { installPrompt, password } from "$lib/store";
+  import { detectInstallEnv, installSheet, sheetKindFor } from "$lib/install";
   import { afterNavigate, preloadData } from "$app/navigation";
   import { page } from "$app/stores";
   import { walletInfo, walletBalance, transactions } from "$lib/stores/wallet";
@@ -192,8 +192,6 @@
   let isIOS = $state(false);
   let isAndroid = $state(false);
   let isStandalone = $state(false);
-  let showIOSInstructions = $state(false);
-  let showAndroidInstructions = $state(false);
 
   onMount(() => {
     if (browser) {
@@ -219,22 +217,9 @@
     }
   });
 
-  let showIOSInstallGuide = () => {
-    showIOSInstructions = true;
-  };
-
-  let showAndroidInstallGuide = () => {
-    showAndroidInstructions = true;
-  };
-
-  const closeIOSInstructions = () => {
-    showIOSInstructions = false;
-    recordInstallDismissal();
-  };
-
-  const closeAndroidInstructions = () => {
-    showAndroidInstructions = false;
-    recordInstallDismissal();
+  // The steps now live in one shared sheet (see InstallApp.svelte).
+  let showInstallGuide = () => {
+    $installSheet = sheetKindFor(detectInstallEnv());
   };
 
   let pubkey = $state();
@@ -265,10 +250,8 @@
             onclick={() => {
               if ($installPrompt) {
                 install();
-              } else if (isIOS) {
-                showIOSInstallGuide();
-              } else if (isAndroid) {
-                showAndroidInstallGuide();
+              } else {
+                showInstallGuide();
               }
             }}
           >
@@ -559,44 +542,6 @@
 
 <!-- Buy Bitcoin Modal - Rendered at page level -->
 <BuyBitcoin bind:show={showBuyBitcoin} />
-
-<InstallInstructionsModal
-  open={showIOSInstructions}
-  title="Add Shortcut to Homescreen"
-  onClose={closeIOSInstructions}
->
-  <p class="text-sm">
-    This is not needed to use the app, but if you want to add it as a button to
-    your home screen, do the following:
-  </p>
-
-  <ol class="space-y-2 text-sm">
-    <li>1 - Tap the menu button on your browser's taskbar.</li>
-    <li>2 - Then tap "Add to Home Screen" or "Install App"</li>
-    <li>
-      3 - The app should show up on your home screen beside your other apps.
-    </li>
-  </ol>
-</InstallInstructionsModal>
-
-<InstallInstructionsModal
-  open={showAndroidInstructions}
-  title="Add Shortcut to Homescreen"
-  onClose={closeAndroidInstructions}
->
-  <p class="text-sm">
-    This is not needed to use the app, but if you want to add it as a button to
-    your home screen, do the following:
-  </p>
-
-  <ol class="space-y-2 text-sm">
-    <li>1 - Tap the menu button on your browser's taskbar.</li>
-    <li>2 - Then tap "Add to Home Screen" or "Install App"</li>
-    <li>
-      3 - The app should show up on your home screen beside your other apps.
-    </li>
-  </ol>
-</InstallInstructionsModal>
 
 <style>
   @keyframes pulse-soft {

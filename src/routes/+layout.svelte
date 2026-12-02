@@ -9,6 +9,7 @@
   import { installPrompt, theme as themeStore, proMode } from "$lib/store";
   import { domSecurityMonitor } from "$lib/security/domMonitor";
   import ChatWidget from "$comp/ChatWidget.svelte";
+  import InstallApp from "$comp/InstallApp.svelte";
 
   let { data, children } = $props();
   let { pathname, theme } = $state(data);
@@ -151,6 +152,9 @@
     {@render children?.()}
   </main>
 {/if}
+
+<!-- Install to home screen: banner on public pages, sheet with steps -->
+<InstallApp />
 
 <!-- Chat Widget - loads after initial render -->
 {#if showChatWidget && publicEnv.PUBLIC_WIDGET_API_BASE}
