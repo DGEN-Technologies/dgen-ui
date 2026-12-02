@@ -5,6 +5,11 @@
   import { format } from "date-fns";
   import locales from "$lib/locales";
   import { PUBLIC_EXPLORER, PUBLIC_LIQUID_EXPLORER } from "$env/static/public";
+  import {
+    mempoolTxUrl,
+    shortOnchainTxId,
+    sparkOnchainTxId,
+  } from "$lib/onchainTxId";
 
   let { payment, user } = $props();
   let locale = $derived(user ? locales[user.language] : locales["en"]);
@@ -36,6 +41,11 @@
 
   // Top-level transaction ID from Payment object (Liquid tx)
   let txId = $derived(payment?.txId || "");
+
+  // Spark on-chain Bitcoin send (withdraw) or receive (deposit). The txid
+  // lives on details.txId, not on the payment itself. Empty until Spark has
+  // one, so the extra row stays hidden in the meantime.
+  let onchainTxId = $derived(sparkOnchainTxId(payment) ?? "");
 
   // Bitcoin on-chain specific fields
   let lockupTxId = $derived(isBitcoinPayment ? details?.lockupTxId || "" : "");
@@ -442,6 +452,47 @@
           >
             <iconify-icon icon="ph:copy" width="16"></iconify-icon>
           </button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  <!-- Spark on-chain Bitcoin send or receive: short, copyable txid and a
+       mempool.space link. Hidden until Spark reports the txid. -->
+  {#if onchainTxId}
+    <div class="card bg-base-200/50 border border-white/10">
+      <div class="card-body p-4">
+        <h3 class="text-lg font-semibold mb-3 flex items-center gap-2">
+          <img src="/images/bitcoin.svg" class="w-5 h-5" alt="Bitcoin" />
+          On-chain transaction
+        </h3>
+
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+          <button
+            type="button"
+            class="font-mono text-sm bg-base-300/50 px-3 py-2 rounded-lg hover:bg-base-300 transition-all"
+            onclick={() => copyWithToast(onchainTxId, "Transaction ID")}
+            title={onchainTxId}
+          >
+            {shortOnchainTxId(onchainTxId)}
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            onclick={() => copyWithToast(onchainTxId, "Transaction ID")}
+            title="Copy transaction ID"
+          >
+            <iconify-icon icon="ph:copy" width="16"></iconify-icon>
+          </button>
+          <a
+            href={mempoolTxUrl(onchainTxId)}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-sm btn-primary gap-2"
+          >
+            <iconify-icon icon="ph:arrow-square-out" width="16"></iconify-icon>
+            View on mempool.space
+          </a>
         </div>
       </div>
     </div>
