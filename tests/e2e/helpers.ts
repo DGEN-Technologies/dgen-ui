@@ -72,6 +72,57 @@ export const gotoApp = async (page: Page, path: string) => {
   await takeTab(page);
 };
 
+/** The wallet setup screen shows whenever this browser has no usable wallet
+ * for the account. Nothing is created automatically any more. */
+const setupScreen = (page: Page) => page.getByTestId("wallet-setup");
+
+/** On a fresh account: create a new wallet and pass the backup check by
+ * typing back the requested words. Throwaway wallets only. */
+export const createWalletWithBackup = async (page: Page) => {
+  const setup = setupScreen(page);
+  await setup.waitFor({ state: "visible", timeout: 90_000 });
+  await page.getByRole("button", { name: "Create a new wallet" }).click();
+  const list = page.getByTestId("new-recovery-phrase");
+  await expect(list.locator("li")).toHaveCount(12, { timeout: 30_000 });
+  const words: string[] = [];
+  for (let i = 1; i <= 12; i++) {
+    words.push(
+      (
+        await list.locator(`li[data-word-index="${i}"] span`).nth(1).innerText()
+      ).trim(),
+    );
+  }
+  await page.check("input[name=backed-up]");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const inputs = page.locator("input[name^=verify-word-]");
+  await expect(inputs.first()).toBeVisible();
+  for (const input of await inputs.all()) {
+    const n = parseInt(
+      ((await input.getAttribute("name")) || "").replace("verify-word-", ""),
+      10,
+    );
+    await input.fill(words[n - 1]);
+  }
+  await page.getByRole("button", { name: "Confirm and finish" }).click();
+  await setup.waitFor({ state: "detached", timeout: 90_000 });
+};
+
+/** If the setup screen asks for a restore (account wallet not in this
+ * browser), restore from the phrase there. Returns true when it did. */
+export const restoreFromSetupScreen = async (page: Page, phrase: string) => {
+  const setup = setupScreen(page);
+  if (!(await setup.isVisible().catch(() => false))) return false;
+  const restore = page.getByRole("button", {
+    name: /Restore with recovery phrase|I have a recovery phrase/,
+  });
+  await restore.click();
+  await page.fill("textarea[name=recovery-phrase]", phrase.trim());
+  await page.getByRole("button", { name: "Restore my wallet" }).click();
+  await setup.waitFor({ state: "detached", timeout: 90_000 });
+  await page.waitForTimeout(25_000); // SDK sync
+  return true;
+};
+
 export const register = async (page: Page, creds = newCreds()) => {
   await page.goto("/register", { waitUntil: "domcontentloaded" });
   await page.fill("input[name=username]", creds.username);
@@ -80,6 +131,7 @@ export const register = async (page: Page, creds = newCreds()) => {
   await page.check("#termsAcceptedCheckbox");
   await page.click("button[type=submit]");
   await page.waitForURL(new RegExp(`/${creds.username}$`), { timeout: 90_000 });
+  await createWalletWithBackup(page);
   return creds;
 };
 
@@ -121,12 +173,44 @@ export const createInvoice = async (
 };
 
 /** Replace the browser's wallet with the one from a recovery phrase. */
-export const importSeed = async (page: Page, phrase: string) => {
+/** Answer the "Confirm it's you" prompt shown before recovery phrase
+ * actions. Test accounts have a password and no PIN. */
+export const confirmReauth = async (
+  page: Page,
+  password: string,
+  confirmText?: string,
+) => {
+  const prompt = page.getByTestId("reauth-prompt");
+  await prompt.waitFor({ state: "visible", timeout: 15_000 });
+  await prompt.locator("input[name=reauth-password]").fill(password);
+  if (confirmText)
+    await prompt.locator("input[name=reauth-confirm]").fill(confirmText);
+  await prompt.getByRole("button", { name: "Confirm" }).click();
+  await prompt.waitFor({ state: "detached", timeout: 30_000 });
+};
+
+export const importSeed = async (
+  page: Page,
+  phrase: string,
+  password: string,
+) => {
+  await page.goto("/settings/security", { waitUntil: "domcontentloaded" });
+  // A fresh browser for an existing account lands on the restore screen.
+  if (
+    await setupScreen(page)
+      .waitFor({ state: "visible", timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false)
+  ) {
+    await restoreFromSetupScreen(page, phrase);
+    return;
+  }
   await gotoApp(page, "/settings/security");
   await page.getByRole("button", { name: "Import from Seed Phrase" }).click();
   await page.locator("textarea[placeholder*='12 words']").fill(phrase.trim());
   await page.getByRole("button", { name: "Restore Wallet" }).click();
   await page.getByRole("button", { name: "YES, REPLACE MY WALLET" }).click();
+  await confirmReauth(page, password, "I HAVE MY BACKUP");
   await page.waitForTimeout(25_000); // SDK sync
 };
 

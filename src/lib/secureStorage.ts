@@ -236,6 +236,63 @@ export class SecureStorage {
     });
   }
 
+  /**
+   * True when ANY record is stored under `key`, whether or not it can be
+   * decrypted. Used to tell "no wallet here" apart from "a wallet is here
+   * but we could not open it", which must never be treated the same way.
+   */
+  async hasRecord(key: string): Promise<boolean> {
+    const raw = await this.readRaw(key);
+    return raw !== undefined && raw !== null;
+  }
+
+  /** Read the stored (still encrypted) record without decrypting it. */
+  async readRaw(key: string): Promise<unknown> {
+    if (!this.db) throw new Error("Database not initialized");
+
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction([this.STORE_NAME], "readonly");
+      const store = transaction.objectStore(this.STORE_NAME);
+      const request = store.get(key);
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(new Error("Failed to read data"));
+    });
+  }
+
+  /** Write an already encrypted record as is (used to archive or roll back). */
+  async writeRaw(key: string, value: unknown): Promise<void> {
+    if (!this.db) throw new Error("Database not initialized");
+
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction([this.STORE_NAME], "readwrite");
+      const store = transaction.objectStore(this.STORE_NAME);
+      const request = store.put(value, key);
+
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(new Error("Failed to write data"));
+    });
+  }
+
+  /** List stored record keys that start with `prefix`. */
+  async listKeys(prefix: string): Promise<string[]> {
+    if (!this.db) throw new Error("Database not initialized");
+
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction([this.STORE_NAME], "readonly");
+      const store = transaction.objectStore(this.STORE_NAME);
+      const request = store.getAllKeys();
+
+      request.onsuccess = () =>
+        resolve(
+          (request.result as IDBValidKey[])
+            .map((k) => String(k))
+            .filter((k) => k.startsWith(prefix)),
+        );
+      request.onerror = () => reject(new Error("Failed to list keys"));
+    });
+  }
+
   async remove(key: string): Promise<void> {
     if (!this.db) throw new Error("Database not initialized");
 
