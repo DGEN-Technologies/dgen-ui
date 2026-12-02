@@ -3,6 +3,19 @@ import init from "@breeztech/breez-sdk-liquid/web";
 import { env as publicEnv } from "$env/dynamic/public";
 import * as bip39 from "bip39";
 import { SecureStorage } from "./secureStorage";
+import {
+  archiveStoredWallet,
+  loadStoredWallet,
+  mnemonicStorageKey,
+  storeWallet,
+  type LoadResult,
+} from "./walletVault";
+export {
+  WalletExistsError,
+  hasWalletMarker,
+  requestPersistentStorage,
+} from "./walletVault";
+export type { LoadResult } from "./walletVault";
 import { initBreezLogger, sdkLogger, lightningAddressLogger } from "./logger";
 import { trackPendingTx } from "./esplora/PollManager";
 import { trackOutgoingTx, waitForOutgoingSlot } from "./sendGate";
@@ -377,107 +390,60 @@ export const validateMnemonic = (mnemonic: string): boolean => {
   return bip39.validateMnemonic(mnemonic);
 };
 
-// Save mnemonic to secure storage with user password
+// Save mnemonic to secure storage.
+//
+// Never silently replaces a different (or unreadable) stored wallet: that
+// throws WalletExistsError unless `options.replaceExisting` is set by an
+// explicit, user-confirmed restore or replace flow. Even then the old
+// encrypted record is archived first. See walletVault.ts.
 export const saveMnemonic = async (
   mnemonic: string,
   userPassword: string,
   userId?: string,
+  options: { replaceExisting?: boolean } = {},
 ): Promise<void> => {
-  await secureStorage.init();
   const effectiveUserId = userId || currentUserId || "default";
-  await secureStorage.unlock(userPassword, effectiveUserId);
-
-  const storageKey = `walletMnemonic_${effectiveUserId}`;
-  await secureStorage.store(storageKey, mnemonic);
+  await storeWallet(mnemonic, userPassword, effectiveUserId, options);
 
   // Clear from memory immediately after storing (MyAlgo vulnerability mitigation)
   mnemonic = "";
 };
 
-// Get saved mnemonic from secure storage with user password
+// Read the stored wallet and say exactly what state it is in. Callers must
+// handle every status; none of them may lead to generating a new phrase
+// without the user asking for it.
+export const loadWallet = async (
+  userPassword: string,
+  userId?: string,
+): Promise<LoadResult> => {
+  const effectiveUserId = userId || currentUserId || "default";
+  const result = await loadStoredWallet(userPassword, effectiveUserId);
+  if (result.status === "ready" && result.migrated) {
+    sdkLogger.info("[Migration] Wallet re-encrypted with the current key");
+  } else if (result.status !== "ready") {
+    sdkLogger.warn(`[loadWallet] Stored wallet status: ${result.status}`);
+  }
+  return result;
+};
+
+// Get saved mnemonic, or null when it is not available for ANY reason.
+// Kept for read-only callers (reveal, unlock). Never use a null from here as
+// a reason to create a wallet: use loadWallet() and check its status.
 export const getSavedMnemonic = async (
   userPassword: string,
   userId?: string,
 ): Promise<string | null> => {
   try {
-    await secureStorage.init();
-    const effectiveUserId = userId || currentUserId || "default";
-    const storageKey = `walletMnemonic_${effectiveUserId}`;
-
-    // Try with new random key first
-    try {
-      await secureStorage.unlock(userPassword, effectiveUserId);
-      const mnemonic = await secureStorage.retrieve(storageKey);
-
-      if (mnemonic) {
-        sdkLogger.info(
-          `[Migration] Successfully retrieved wallet with new random key`,
-        );
-        return mnemonic;
-      }
-    } catch (error) {
-      sdkLogger.info(`[Migration] New key failed, trying legacy keys...`);
-    }
-
-    // Fallback 1: Try with userId directly (for wallets created with the layout bug)
-    try {
-      await secureStorage.unlock(effectiveUserId, effectiveUserId);
-      const mnemonic = await secureStorage.retrieve(storageKey);
-
-      if (mnemonic) {
-        sdkLogger.info(
-          `[Migration] Found wallet encrypted with userId (bug migration) - migrating to new random key`,
-        );
-
-        // Re-encrypt with new random key
-        await secureStorage.unlock(userPassword, effectiveUserId);
-        await secureStorage.store(storageKey, mnemonic);
-
-        sdkLogger.info(
-          `[Migration] Successfully migrated wallet from buggy encryption to new random key`,
-        );
-        return mnemonic;
-      }
-    } catch (migrationError) {
-      sdkLogger.info(
-        `[Migration] userId key also failed, trying old static key...`,
-      );
-    }
-
-    // Fallback 2: Try with old static key for migration
-    const oldStaticPassword = `wallet-key-${effectiveUserId}`;
-    try {
-      await secureStorage.unlock(oldStaticPassword, effectiveUserId);
-      const mnemonic = await secureStorage.retrieve(storageKey);
-
-      if (mnemonic) {
-        sdkLogger.info(
-          `[Migration] Found wallet encrypted with old static key - migrating to new random key`,
-        );
-
-        // Re-encrypt with new random key
-        await secureStorage.unlock(userPassword, effectiveUserId);
-        await secureStorage.store(storageKey, mnemonic);
-
-        sdkLogger.info(
-          `[Migration] Successfully migrated wallet to new random key`,
-        );
-        return mnemonic;
-      }
-    } catch (migrationError) {
-      sdkLogger.info(
-        `[Migration] Old static key also failed - no wallet found`,
-      );
-    }
-
-    return null;
+    const result = await loadWallet(userPassword, userId);
+    return result.status === "ready" ? result.mnemonic : null;
   } catch (error) {
     sdkLogger.error("[getSavedMnemonic] Error:", error);
     return null;
   }
 };
 
-// Clear mnemonic from secure storage
+// Move the stored wallet aside. The encrypted record is archived on this
+// device (never destroyed) so it can still be recovered later.
 export const clearMnemonic = async (
   userPassword: string,
   userId?: string,
@@ -485,10 +451,10 @@ export const clearMnemonic = async (
   try {
     await secureStorage.init();
     const effectiveUserId = userId || currentUserId || "default";
-    await secureStorage.unlock(userPassword, effectiveUserId);
-
-    const storageKey = `walletMnemonic_${effectiveUserId}`;
-    await secureStorage.remove(storageKey);
+    const archived = await archiveStoredWallet(effectiveUserId, "cleared");
+    if (archived) {
+      await secureStorage.remove(mnemonicStorageKey(effectiveUserId));
+    }
   } catch (error) {
     console.error("Failed to clear mnemonic:", error);
   }

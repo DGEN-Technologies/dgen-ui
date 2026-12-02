@@ -27,6 +27,7 @@
   import Password from "$comp/Password.svelte";
   import PaymentToast from "$comp/PaymentToast.svelte";
   import TabLockBanner from "$comp/TabLockBanner.svelte";
+  import WalletSetup from "$comp/WalletSetup.svelte";
   import { warning } from "$lib/utils";
   import Cookies from "js-cookie";
   import { t, locale, loading } from "$lib/translations";
@@ -58,6 +59,9 @@
 
   let browserCompatible = $state(false);
   let walletInitError = $state(null);
+  // Set when the stored wallet is not usable (none, missing, unreadable,
+  // unavailable). Shows the WalletSetup screen instead of creating a wallet.
+  let walletSetup = $state(null);
   let walletInitialized = $state(false); // Track if wallet has been initialized
   let railsUnsubscribe = null;
   let syncDebounceTimer = null;
@@ -209,53 +213,37 @@
       const walletService = await import("$lib/walletService");
       const userId = user.id || user.username;
 
+      // Ask the browser not to evict wallet storage (best effort).
+      void walletService.requestPersistentStorage();
+
       // Get persistent encryption password
       const userPassword = await walletService.getWalletPassword(userId);
 
-      // Check local storage for existing wallet
-      let mnemonic = await walletService.getSavedMnemonic(userPassword, userId);
+      // Read the stored wallet. Anything other than "ready" stops here and
+      // shows the wallet setup / recovery screen. A new phrase is ONLY ever
+      // generated when the user explicitly asks for one on that screen;
+      // an unreadable or missing wallet is never replaced automatically.
+      const stored = await walletService.loadWallet(userPassword, userId);
 
-      if (!mnemonic) {
-        // Auto-generate wallet for new users
-        mnemonic = walletService.generateMnemonic();
-
-        // Initialize and save the new wallet
-        await connectRails(mnemonic, userId);
-        setRailState(
-          "spark",
-          adapters.spark.isConnected() ? "connected" : "unavailable",
-        );
-        setRailState(
-          "liquid",
-          adapters.liquid.isConnected() ? "connected" : "unavailable",
-        );
-        await refreshBalances();
-        await walletService.saveMnemonic(mnemonic, userPassword, userId);
-
-        // Notify server about new wallet
-        try {
-          const { post } = await import("$lib/utils");
-          const info = await walletService.getWalletInfo();
-          if (info) {
-            const pubkey =
-              info.pubkey || info.nodeState?.id || "breez_liquid_pubkey";
-            const fingerprint =
-              info.fingerprint || info.nodeState?.id || "breez_liquid_id";
-            await post("/wallet/create", {
-              pubkey,
-              fingerprint,
-              type: "liquid",
-            });
+      if (stored.status !== "ready") {
+        let status = stored.status;
+        if (status === "none") {
+          // No local record and no local marker. If the server knows this
+          // account already set up a wallet, it lives on another device or
+          // browser: ask for a restore instead of offering a fresh start.
+          try {
+            const { get: getApi } = await import("$lib/utils");
+            const info = await getApi("/wallet/info");
+            if (info?.initialized) status = "missing";
+          } catch (e) {
+            console.warn("[Layout] Could not check server wallet status:", e);
           }
-        } catch (e) {
-          console.warn(
-            "[Layout] Failed to notify server about auto-generated wallet:",
-            e,
-          );
         }
-
-        mnemonic = await walletService.getSavedMnemonic(userPassword, userId);
+        walletSetup = { status, userId };
+        return;
       }
+
+      let mnemonic = stored.mnemonic;
 
       // Initialize wallet with mnemonic
       await connectRails(mnemonic, userId);
@@ -279,6 +267,30 @@
       // the UI reads to explain a partial outage.
       if (!adapters.spark.isConnected() && !adapters.liquid.isConnected()) {
         throw new Error("Failed to connect to any payment rail");
+      }
+
+      // A wallet that was just created or restored on the setup screen is
+      // registered with the server (public info only) once it is connected.
+      const pendingKey = `dgen_wallet_register_pending_${userId}`;
+      if (localStorage.getItem(pendingKey)) {
+        try {
+          const { post } = await import("$lib/utils");
+          const info = await walletService.getWalletInfo();
+          if (info) {
+            const pubkey =
+              info.pubkey || info.nodeState?.id || "breez_liquid_pubkey";
+            const fingerprint =
+              info.fingerprint || info.nodeState?.id || "breez_liquid_id";
+            await post("/wallet/create", {
+              pubkey,
+              fingerprint,
+              type: "liquid",
+            });
+          }
+          localStorage.removeItem(pendingKey);
+        } catch (e) {
+          console.warn("[Layout] Failed to register wallet with server:", e);
+        }
       }
 
       // Initialize transaction event handling FIRST to catch dataSynced events
@@ -852,6 +864,26 @@
 
 {#if browser}
   <!-- <Nostr /> --> <!-- NOSTR DISABLED -->
+{/if}
+
+{#if browser && user && walletSetup}
+  <WalletSetup
+    {user}
+    status={walletSetup.status}
+    onRetry={() => {
+      walletSetup = null;
+      walletInitialized = false;
+    }}
+    onComplete={() => {
+      try {
+        localStorage.setItem(
+          `dgen_wallet_register_pending_${walletSetup?.userId}`,
+          "1",
+        );
+      } catch {}
+      window.location.reload();
+    }}
+  />
 {/if}
 
 {#if walletInitError}
