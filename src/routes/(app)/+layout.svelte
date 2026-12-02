@@ -66,6 +66,9 @@
   let needsUnlock = $state(false);
   let walletInitialized = $state(false); // Track if wallet has been initialized
   let railsUnsubscribe = null;
+  // Announces receives the live event stream missed (see receiveWatch.ts).
+  let receiveWatch = null;
+  let receiveCatchUpTimer = null;
   let syncDebounceTimer = null;
   let currentUserId = null; // Track current user to detect changes
   let isSecondaryTab = $state(false); // Track if this is a secondary tab (no SDK instance)
@@ -320,6 +323,30 @@
 
       // Subscribe to rail events (balances, payments, deposits needing claim)
       // AFTER connection (only if not already registered)
+      const { createReceiveWatch } = await import("$lib/receiveWatch");
+      // Recreated per connect so an account switch never mixes users; the
+      // last-seen time lives in storage, so nothing is announced twice.
+      receiveWatch = createReceiveWatch(localStorage, String(userId));
+      const catchUpReceives = async () => {
+        if (!receiveWatch || !adapters.spark.isConnected()) return;
+        try {
+          const payments = await adapters.spark.listPayments(20);
+          const missed = receiveWatch.catchUp(
+            payments,
+            Math.floor(Date.now() / 1000),
+          );
+          for (const payment of missed) {
+            notifyPaymentReceived(toLegacyPayment(payment), "confirmed");
+          }
+        } catch (e) {
+          console.warn("[Layout] Receive catch-up failed:", e);
+        }
+      };
+      // Synced fires in bursts; one catch-up after the burst is enough.
+      const scheduleReceiveCatchUp = () => {
+        clearTimeout(receiveCatchUpTimer);
+        receiveCatchUpTimer = setTimeout(() => void catchUpReceives(), 1500);
+      };
       try {
         if (!railsUnsubscribe) {
           railsUnsubscribe = await subscribeRails((event) => {
@@ -329,6 +356,7 @@
             }
             if (event.type === "balanceChanged" || event.type === "synced") {
               void refreshAndBroadcast();
+              if (event.type === "synced") scheduleReceiveCatchUp();
               return;
             }
             if (
@@ -361,7 +389,13 @@
               // A failed payment also has to report "failed", not "pending":
               // paymentEvents only auto-clears confirmed/complete, so a failed
               // send previously sat on screen as "Payment Pending" forever.
-              if (event.payment.direction === "receive") {
+              const alreadyShown =
+                event.type === "paymentSucceeded" &&
+                receiveWatch?.isAnnounced(event.payment);
+              if (event.type === "paymentSucceeded") {
+                receiveWatch?.markAnnounced(event.payment);
+              }
+              if (event.payment.direction === "receive" && !alreadyShown) {
                 notifyPaymentReceived(
                   toLegacyPayment(event.payment),
                   event.type === "paymentSucceeded"
@@ -377,6 +411,8 @@
       } catch (e) {
         console.error("[Layout] Failed to subscribe to rails:", e);
       }
+      // Anything that arrived while this tab was hidden or reconnecting.
+      scheduleReceiveCatchUp();
 
       // walletStore and transactions are imported at module scope. Re-declaring
       // them here with `const` shadowed those bindings for this entire block —

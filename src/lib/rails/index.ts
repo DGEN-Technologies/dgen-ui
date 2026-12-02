@@ -10,6 +10,7 @@ import { sdkLogger } from "$lib/logger";
 import { waitForOutgoingSlot, trackOutgoingTx } from "$lib/sendGate";
 import { toAssetUnits } from "$lib/assets";
 import type { Rail, RailAdapter, RailEvent, RailPayment } from "./types";
+import { toSparkPayRequest, type ResolvedPayRequest } from "$lib/lnurlPay";
 
 export * from "./types";
 export { railForDestination, railForReceiveMethod } from "./router";
@@ -146,8 +147,49 @@ export interface PreparedSend {
    * gate for passing a speed back to `sendPayment`.
    */
   onchainFees?: Record<OnchainSpeed, number>;
+  /**
+   * "lnurl" for a Lightning address or LNURL-pay quote. Those are prepared
+   * with Spark's prepareLnurlPay and must be paid with lnurlPay, never
+   * sendPayment.
+   */
+  kind?: "lnurl";
   /** Rail-specific prepare response, passed straight back to sendPayment. */
   raw: unknown;
+}
+
+/**
+ * Prepare a payment to a Lightning address or LNURL-pay link.
+ *
+ * Spark's prepareSendPayment rejects these with "Unsupported payment
+ * method", so they use Spark's LNURL-pay pair. `resolved` is the pay request
+ * from /api/lnurl/resolve (millisat limits, same-origin callback proxy).
+ */
+export async function prepareLnurlSend(
+  input: string,
+  resolved: ResolvedPayRequest,
+  amountSat: number,
+  comment?: string,
+): Promise<PreparedSend> {
+  const sdk = getSparkSdk();
+  if (!sdk) throw new Error("Spark rail unavailable");
+  const payRequest = toSparkPayRequest(resolved, input);
+  const trimmedComment = comment?.trim();
+  const prepared = await sdk.prepareLnurlPay({
+    amount: BigInt(Math.trunc(amountSat)),
+    payRequest,
+    ...(trimmedComment && payRequest.commentAllowed > 0
+      ? { comment: trimmedComment.slice(0, payRequest.commentAllowed) }
+      : {}),
+    validateSuccessActionUrl: true,
+  });
+  return {
+    rail: "spark",
+    kind: "lnurl",
+    amountSat: Number(prepared.amountSats ?? amountSat),
+    feeSat: Number(prepared.feeSats ?? 0),
+    destination: input,
+    raw: prepared,
+  };
 }
 
 /**
@@ -214,6 +256,12 @@ export async function sendPayment(
   if (prepared.rail === "spark") {
     const sdk = getSparkSdk();
     if (!sdk) throw new Error("Spark rail unavailable");
+    if (prepared.kind === "lnurl") {
+      const response = await sdk.lnurlPay({
+        prepareResponse: prepared.raw as any,
+      });
+      return toSparkPayment(response.payment);
+    }
     // SendPaymentOptions is a tagged union, so handing the bitcoinAddress
     // variant to a Lightning send is rejected outright. `onchainFees` is set
     // only by an on-chain prepare, which makes it the correct gate — checking

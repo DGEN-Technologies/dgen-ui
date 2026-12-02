@@ -29,6 +29,13 @@ export const mapTxError = (
   if (lower.includes("depositclaiminprogress")) {
     return "This deposit is already being added. It should appear shortly.";
   }
+  if (
+    lower.includes("insufficient") ||
+    lower.includes("not enough funds") ||
+    lower.includes("not enough balance")
+  ) {
+    return "Not enough funds to cover this amount plus the network fee. Try a smaller amount.";
+  }
   if (lower.includes("spark rail unavailable")) {
     return "Bitcoin and Lightning payments are temporarily unavailable. Your money is safe.";
   }

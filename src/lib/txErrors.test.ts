@@ -36,4 +36,10 @@ describe("mapTxError — Spark cases", () => {
   it("falls back when there is no message", () => {
     expect(mapTxError("", "Payment failed")).toBe("Payment failed");
   });
+
+  it("maps insufficient funds to a plain message", () => {
+    expect(mapTxError("InsufficientFunds: balance too low")).toMatch(
+      /^Not enough funds/,
+    );
+  });
 });

@@ -55,6 +55,28 @@
     position = info.position;
   });
 
+  // The unit the big number is in, spelled out. The symbol alone was not
+  // enough: a lightning bolt for sats and a coin for BTC looked alike, and
+  // "1" meaning one whole bitcoin caught people out.
+  let unitLabel = $derived(
+    fiat
+      ? currency
+      : isUSDT
+        ? "USDT"
+        : $unitPreference === "btc"
+          ? "BTC"
+          : "sats",
+  );
+  let nextUnitLabel = $derived(
+    fiat
+      ? isUSDT
+        ? "USDT"
+        : "sats"
+      : !isUSDT && $unitPreference === "sats"
+        ? "BTC"
+        : currency,
+  );
+
   // Convert display value to satoshis
   function displayToSats(display) {
     const numeric = parseFloat(display.replace(decimalChar, ".")) || 0;
@@ -420,6 +442,10 @@
         ></div>
 
         {#if fiat && position === "after"}{symbol}{/if}
+        <span
+          class="my-auto ml-2 text-base sm:text-lg font-semibold text-white/60"
+          data-testid="numpad-unit">{unitLabel}</span
+        >
       </div>
 
       <!-- Currency toggle -->
@@ -478,7 +504,7 @@
                 class="text-yellow-300"
                 width="12"
               ></iconify-icon>
-              {isFinite(amount) ? s(amount, locale) : "0"}
+              {isFinite(amount) ? s(amount, locale) : "0"} sats
             </span>
             <span class="text-white/20">•</span>
             <span
@@ -492,7 +518,7 @@
                 class="text-orange-400"
                 width="12"
               ></iconify-icon>
-              {isFinite(amount) ? btc(amount) : "0.00000000"}
+              {isFinite(amount) ? btc(amount) : "0.00000000"} BTC
             </span>
           </div>
         {/if}
@@ -501,7 +527,7 @@
         >
           <iconify-icon noobserver icon="ph:hand-tap-bold" width="10"
           ></iconify-icon>
-          Tap to switch
+          Amount in {unitLabel}. Tap to switch to {nextUnitLabel}
         </div>
       </button>
     </div>

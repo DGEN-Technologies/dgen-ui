@@ -5,6 +5,8 @@
   import { rate } from "$lib/store";
   import { loc, focus } from "$lib/utils";
   import { walletBalance } from "$lib/stores/wallet";
+  import { railState } from "$lib/stores/rails";
+  import { sendAmountProblem } from "$lib/sendAmount";
   import { goto } from "$app/navigation";
   import {
     isValidAddressFormat,
@@ -36,6 +38,14 @@
     fiat = $state();
   $effect(() => ($rate = data.rate));
   $effect(() => (amount = a));
+
+  // Only the balance check here; the 28,000 sat minimum already has its own
+  // notice on the keypad. Unknown balances (rail still connecting) skip it.
+  let fundsProblem = $derived(
+    a > 0 && $railState.spark.state === "connected"
+      ? sendAmountProblem({ amountSat: a, balanceSat: $walletBalance })
+      : null,
+  );
 </script>
 
 <div class="container px-4 max-w-xl mx-auto space-y-5 text-center">
@@ -71,6 +81,12 @@
     compactClear
   />
 
+  {#if fundsProblem}
+    <div class="text-sm text-red-400" data-testid="send-amount-problem">
+      {fundsProblem}
+    </div>
+  {/if}
+
   <div class="flex justify-center gap-2">
     <form
       action={`/send/bitcoin/${encodeURIComponent(address)}/${amount}/`}
@@ -81,7 +97,7 @@
         bind:this={submit}
         type="submit"
         class="btn !w-auto grow btn-accent"
-        disabled={!a || a <= 0 || !!addressError}
+        disabled={!a || a <= 0 || !!addressError || !!fundsProblem}
       >
         {$t("payments.next")}
       </button>
