@@ -31,6 +31,7 @@
     isSafari: false,
     isStandalone: false,
     isIPad: false,
+    iosMajor: 0,
   });
   let state: InstallState = $state({
     installed: true,
@@ -47,6 +48,26 @@
       : $page.route.id === HOME_ROUTE
         ? "home"
         : null,
+  );
+  // Where Safari keeps its Share button, so the arrow can point at it.
+  // iPad: top right. iPhone with Safari 26 (compact bar): under the ••• button
+  // at the bottom right. Older iPhone Safari: bottom center, even if the
+  // address bar is set to the top.
+  let pointer: "top-right" | "bottom-right" | "bottom-center" | null = $derived(
+    $installSheet !== "ios-safari"
+      ? null
+      : env.isIPad
+        ? "top-right"
+        : env.iosMajor >= 26
+          ? "bottom-right"
+          : "bottom-center",
+  );
+  let pointerHint = $derived(
+    pointer === "top-right"
+      ? "(top right)"
+      : pointer === "bottom-right"
+        ? "(bottom right)"
+        : "(bottom center)",
   );
   let canOneTap = $derived(!!$installPrompt);
   let supported = $derived(env.isIOS || env.isAndroid || canOneTap);
@@ -186,7 +207,8 @@
 {#if browser && $installSheet}
   <div
     class="dg-sheet-backdrop"
-    class:dg-top={env.isIPad && $installSheet !== "android"}
+    class:dg-top={pointer === "top-right"}
+    class:dg-bottom={pointer === "bottom-center" || pointer === "bottom-right"}
     role="presentation"
     onclick={closeSheet}
     transition:fade={{ duration: 180 }}
@@ -200,21 +222,6 @@
       onclick={(e) => e.stopPropagation()}
       transition:fly={{ y: 300, duration: 260 }}
     >
-      {#if $installSheet === "ios-safari" && env.isIPad}
-        <!-- iPad Safari has Share at the top right, above the page -->
-        <div class="dg-arrow dg-arrow-up" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="30" height="30">
-            <path
-              d="M12 20V5M6 11l6-6 6 6"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </div>
-      {/if}
       <h2 id="dg-sheet-title">Add DGEN to your home screen</h2>
 
       {#if $installSheet === "ios-other"}
@@ -252,7 +259,7 @@
           <li>
             <span class="dg-step-n">1</span>
             <span class="dg-step-t">
-              Tap Share
+              {pointer === "bottom-right" ? "Tap ••• then Share" : "Tap Share"}
               <svg viewBox="0 0 24 24" width="24" height="24" class="dg-glyph">
                 <path
                   d="M12 3v12M8 7l4-4 4 4M6 11H5.5A1.5 1.5 0 0 0 4 12.5v7A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H18"
@@ -263,11 +270,7 @@
                   stroke-linejoin="round"
                 />
               </svg>
-              <span class="dg-step-hint">
-                {env.isIPad
-                  ? "(top right of Safari)"
-                  : "(bottom bar, or the ••• button)"}
-              </span>
+              <span class="dg-step-hint">{pointerHint}</span>
             </span>
           </li>
           <li>
@@ -302,23 +305,26 @@
       <button class="dg-sheet-added" onclick={alreadyAdded}>
         I already added it
       </button>
-
-      {#if $installSheet === "ios-safari" && !env.isIPad}
-        <!-- Points down at Safari's toolbar, just below the page -->
-        <div class="dg-arrow" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="30" height="30">
-            <path
-              d="M12 4v15M6 13l6 6 6-6"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </div>
-      {/if}
     </div>
+
+    {#if pointer}
+      <!-- Big blue arrow aimed at Safari's Share button -->
+      <div class="dg-pointer dg-pointer-{pointer}" aria-hidden="true">
+        {#if pointer === "top-right"}
+          <svg viewBox="0 0 24 24" class="dg-big-arrow dg-big-arrow-up">
+            <path d="M12 2L22 14H16V22H8V14H2Z" />
+          </svg>
+          <span class="dg-pointer-label">Share</span>
+        {:else}
+          <span class="dg-pointer-label">
+            {pointer === "bottom-right" ? "Tap ••• then Share" : "Tap Share"}
+          </span>
+          <svg viewBox="0 0 24 24" class="dg-big-arrow">
+            <path d="M12 22L2 10H8V2H16V10H22Z" />
+          </svg>
+        {/if}
+      </div>
+    {/if}
   </div>
 {/if}
 
@@ -505,35 +511,78 @@
     color: rgba(245, 247, 250, 0.6);
     text-decoration: underline;
   }
-  .dg-arrow {
-    display: flex;
-    justify-content: center;
-    margin-top: 2px;
-    color: #7de3cf;
-    animation: dg-bounce 1.1s ease-in-out infinite;
-  }
-  @keyframes dg-bounce {
-    50% {
-      transform: translateY(6px);
-    }
-  }
-  .dg-arrow-up {
-    justify-content: flex-end;
-    margin: -6px 8px 6px 0;
-    animation-name: dg-bounce-up;
-  }
-  @keyframes dg-bounce-up {
-    50% {
-      transform: translateY(-6px);
-    }
-  }
   .dg-sheet-backdrop.dg-top {
     align-items: flex-start;
   }
-  .dg-top .dg-sheet {
-    border-radius: 0 0 24px 24px;
-    border-top: 0;
+  .dg-sheet-backdrop.dg-bottom .dg-sheet {
+    margin: 0 12px 116px;
+    width: calc(100% - 24px);
+    border-radius: 24px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 20px;
+  }
+  .dg-sheet-backdrop.dg-top .dg-sheet {
+    margin: 96px 12px 0;
+    width: calc(100% - 24px);
+    border-radius: 24px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .dg-pointer {
+    position: fixed;
+    z-index: 1000003;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: #fff;
+  }
+  .dg-pointer-bottom-center {
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    margin-left: -60px;
+    width: 120px;
+    animation: dg-point-down 0.9s ease-in-out infinite;
+  }
+  .dg-pointer-bottom-right {
+    right: 6px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    width: 120px;
+    animation: dg-point-down 0.9s ease-in-out infinite;
+  }
+  .dg-pointer-top-right {
+    right: 8px;
+    top: 2px;
+    width: 80px;
+    animation: dg-point-up 0.9s ease-in-out infinite;
+  }
+  .dg-big-arrow {
+    width: 56px;
+    height: 56px;
+    fill: #0a84ff;
+    stroke: #fff;
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 10px #0a84ff) drop-shadow(0 0 22px #0a84ff);
+  }
+  .dg-pointer-label {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    background: #0a84ff;
+    box-shadow: 0 0 12px rgba(10, 132, 255, 0.8);
+  }
+  @keyframes dg-point-down {
+    50% {
+      transform: translateY(8px);
+    }
+  }
+  @keyframes dg-point-up {
+    50% {
+      transform: translateY(-10px);
+    }
   }
   .dg-sheet-done {
     width: 100%;

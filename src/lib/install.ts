@@ -13,6 +13,8 @@ export type InstallEnv = {
   isSafari: boolean;
   isStandalone: boolean;
   isIPad: boolean;
+  // iOS version number (Safari 26 is iOS 26). 0 when not iOS or unknown.
+  iosMajor: number;
 };
 
 export const detectInstallEnv = (): InstallEnv => {
@@ -23,6 +25,7 @@ export const detectInstallEnv = (): InstallEnv => {
       isSafari: false,
       isStandalone: false,
       isIPad: false,
+      iosMajor: 0,
     };
   }
   const ua = navigator.userAgent || "";
@@ -40,7 +43,13 @@ export const detectInstallEnv = (): InstallEnv => {
   const isStandalone =
     window.matchMedia?.("(display-mode: standalone)").matches ||
     (navigator as any).standalone === true;
-  return { isIOS, isAndroid, isSafari, isStandalone, isIPad };
+  // Safari's version matches the iOS version (Safari 26 is iOS 26), and its
+  // "OS 18_6" token stays frozen on newer iOS, so read Version/ first.
+  const match = isIOS
+    ? ua.match(/Version\/(\d+)/) || ua.match(/OS (\d+)[_.]/)
+    : null;
+  const iosMajor = match ? Number.parseInt(match[1], 10) : 0;
+  return { isIOS, isAndroid, isSafari, isStandalone, isIPad, iosMajor };
 };
 
 export const sheetKindFor = (env: InstallEnv): InstallSheetKind => {
