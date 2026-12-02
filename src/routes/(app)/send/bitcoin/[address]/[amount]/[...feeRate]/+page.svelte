@@ -8,6 +8,7 @@
   import { rate } from "$lib/store";
   import { walletBalance } from "$lib/stores/wallet";
   import { prepareSend, sendPayment } from "$lib/rails";
+  import { onchainSendErrorMessage } from "$lib/onchainSendError";
 
   import Amount from "$comp/Amount.svelte";
 
@@ -103,7 +104,9 @@
         return prepareOnchainPayment(retryCount + 1);
       }
 
-      error = errorMsg + (isRetryable ? ". Please try again in a moment." : "");
+      error = isRetryable
+        ? errorMsg + ". Please try again in a moment."
+        : onchainSendErrorMessage(errorMsg, amount);
     } finally {
       loading = false;
     }
@@ -135,7 +138,7 @@
       }
     } catch (e) {
       console.error("Problem sending onchain Bitcoin:", e);
-      error = e.message || "Payment failed";
+      error = onchainSendErrorMessage(e.message, amount);
     } finally {
       submitting = false;
     }
