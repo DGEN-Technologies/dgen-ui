@@ -6,7 +6,7 @@
   import "../app-modern.css";
   import { loading, t } from "$lib/translations";
   import { onMount } from "svelte";
-  import { installPrompt, theme as themeStore, proMode } from "$lib/store";
+  import { theme as themeStore, proMode } from "$lib/store";
   import { domSecurityMonitor } from "$lib/security/domMonitor";
   import ChatWidget from "$comp/ChatWidget.svelte";
   import InstallApp from "$comp/InstallApp.svelte";
@@ -74,12 +74,6 @@
 
     // Start security monitoring for suspicious DOM access
     domSecurityMonitor.startMonitoring();
-
-    // Handle install prompt
-    window.addEventListener("beforeinstallprompt", (event) => {
-      event.preventDefault();
-      $installPrompt = event;
-    });
 
     clearBadge(); // first load
     document.addEventListener("visibilitychange", () => {

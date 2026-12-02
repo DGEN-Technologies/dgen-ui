@@ -7,8 +7,7 @@
   import Balance from "$comp/Balance.svelte";
   import BuyBitcoin from "$comp/BuyBitcoin.svelte";
   import { t } from "$lib/translations";
-  import { installPrompt, password } from "$lib/store";
-  import { detectInstallEnv, installSheet, sheetKindFor } from "$lib/install";
+  import { password } from "$lib/store";
   import { afterNavigate, preloadData } from "$app/navigation";
   import { page } from "$app/stores";
   import { walletInfo, walletBalance, transactions } from "$lib/stores/wallet";
@@ -89,150 +88,11 @@
 
   // Wallet status flags - all removed, browser manages everything
 
-  const INSTALL_DISMISS_LIMIT = 2;
-  const INSTALL_HIDE_MS = 7 * 24 * 60 * 60 * 1000;
-
-  let showInstallButton = $state(false);
-  let installDismissals = $state(0);
-  let installHiddenUntil = $state(0);
-
-  const getInstallStorageKey = (suffix) => {
-    const base = user?.id || user?.username || "anon";
-    return `install-prompt-${suffix}-${base}`;
-  };
-
-  const safeGetInstallValue = (key, fallback = null) => {
-    if (!browser || typeof localStorage === "undefined") return fallback;
-    try {
-      const value = localStorage.getItem(key);
-      return value === null ? fallback : value;
-    } catch (error) {
-      console.warn("[Install] Storage unavailable:", error);
-      return fallback;
-    }
-  };
-
-  const safeSetInstallValue = (key, value) => {
-    if (!browser || typeof localStorage === "undefined") return false;
-    try {
-      localStorage.setItem(key, value);
-      return true;
-    } catch (error) {
-      console.warn("[Install] Storage unavailable:", error);
-      return false;
-    }
-  };
-
-  const syncInstallVisibility = () => {
-    if (!browser || !user) return;
-    const dismissedKey = getInstallStorageKey("dismissals");
-    const hiddenKey = getInstallStorageKey("hidden-until");
-    const installedKey = getInstallStorageKey("installed");
-    const storedDismissals = Number.parseInt(
-      safeGetInstallValue(dismissedKey, "0"),
-      10,
-    );
-    const storedHiddenUntil = Number.parseInt(
-      safeGetInstallValue(hiddenKey, "0"),
-      10,
-    );
-    const isInstalled = safeGetInstallValue(installedKey, "false") === "true";
-    installDismissals = Number.isNaN(storedDismissals) ? 0 : storedDismissals;
-    installHiddenUntil = Number.isNaN(storedHiddenUntil)
-      ? 0
-      : storedHiddenUntil;
-    showInstallButton =
-      !isInstalled &&
-      (installHiddenUntil === 0 || Date.now() > installHiddenUntil);
-  };
-
-  const recordInstallDismissal = () => {
-    if (!browser || !user) return;
-    const dismissedKey = getInstallStorageKey("dismissals");
-    const hiddenKey = getInstallStorageKey("hidden-until");
-    const nextDismissals = installDismissals + 1;
-    installDismissals = nextDismissals;
-    safeSetInstallValue(dismissedKey, String(nextDismissals));
-    if (nextDismissals >= INSTALL_DISMISS_LIMIT) {
-      const hideUntil = Date.now() + INSTALL_HIDE_MS;
-      installHiddenUntil = hideUntil;
-      safeSetInstallValue(hiddenKey, String(hideUntil));
-      showInstallButton = false;
-    }
-  };
-
-  const markInstallAccepted = () => {
-    if (!browser || !user) return;
-    const installedKey = getInstallStorageKey("installed");
-    safeSetInstallValue(installedKey, "true");
-    showInstallButton = false;
-  };
-
-  let install = async () => {
-    if (!$installPrompt) return;
-    const promptEvent = $installPrompt;
-    $installPrompt = null;
-    try {
-      await promptEvent.prompt();
-      if ("userChoice" in promptEvent) {
-        const choice = await promptEvent.userChoice;
-        if (choice?.outcome === "accepted") {
-          markInstallAccepted();
-        } else {
-          recordInstallDismissal();
-        }
-      }
-    } catch (error) {
-      console.warn("[Install] prompt failed:", error);
-      recordInstallDismissal();
-    }
-  };
-
-  // iOS and Android detection
-  let isIOS = $state(false);
-  let isAndroid = $state(false);
-  let isStandalone = $state(false);
-
-  onMount(() => {
-    if (browser) {
-      // @ts-ignore - MSStream is IE-specific
-      isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-      const ua = navigator.userAgent || "";
-      const platform =
-        navigator.userAgentData?.platform || navigator.platform || "";
-      isAndroid = /Android/i.test(ua) || /Android/i.test(platform);
-      // @ts-ignore - standalone is iOS-specific
-      isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches ||
-        window.navigator.standalone === true;
-
-      const handleInstalled = () => {
-        markInstallAccepted();
-        $installPrompt = null;
-      };
-      window.addEventListener("appinstalled", handleInstalled);
-      return () => {
-        window.removeEventListener("appinstalled", handleInstalled);
-      };
-    }
-  });
-
-  // The steps now live in one shared sheet (see InstallApp.svelte).
-  let showInstallGuide = () => {
-    $installSheet = sheetKindFor(detectInstallEnv());
-  };
-
   let pubkey = $state();
   $effect(() => {
     if (user) user.savings = 0;
   });
   let { host } = $derived($page.url);
-
-  $effect(() => {
-    if (browser && user) {
-      syncInstallVisibility();
-    }
-  });
 </script>
 
 <div class="relative min-h-screen force-dark">
@@ -242,33 +102,6 @@
   >
     <div class="max-w-4xl mx-auto space-y-6">
       {#if user?.id && user.id === subject.id}
-        <!-- Install App Button - Top Position (Android or iOS) -->
-        {#if showInstallButton && !isStandalone && ($installPrompt || isIOS || isAndroid)}
-          <button
-            class="w-full max-w-md mx-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-base rounded-2xl font-bold transition-all duration-300 transform hover:scale-105 hover:shadow-xl active:scale-95 relative overflow-hidden group flex items-center justify-center gap-2 animate-pulse-soft"
-            style="background: linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%); color: white;"
-            onclick={() => {
-              if ($installPrompt) {
-                install();
-              } else {
-                showInstallGuide();
-              }
-            }}
-          >
-            <div
-              class="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-              style="background: linear-gradient(135deg, #3B82F6 0%, #60A5FA 100%);"
-            ></div>
-            <iconify-icon
-              noobserver
-              icon="ph:floppy-disk-bold"
-              width="24"
-              class="relative z-10 group-hover:rotate-12 transition-transform duration-300"
-            ></iconify-icon>
-            <span class="relative z-10 font-bold">{$t("user.install")}</span>
-          </button>
-        {/if}
-
         <!-- Disclaimer -->
         <div class="mb-6 space-y-3">
           <div

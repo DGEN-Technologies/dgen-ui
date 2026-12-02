@@ -1,21 +1,18 @@
 import { browser } from "$app/environment";
 import { writable } from "svelte/store";
+import { installPrompt } from "$lib/store";
 
 // What the install sheet should explain. null means the sheet is closed.
 export type InstallSheetKind = "ios-safari" | "ios-other" | "android" | null;
 
 export const installSheet = writable<InstallSheetKind>(null);
 
-const INSTALLED_KEY = "dgen-install-installed";
-const HIDDEN_UNTIL_KEY = "dgen-install-hidden-until";
-// How long the install banner stays away after "Not now".
-export const INSTALL_SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
-
 export type InstallEnv = {
   isIOS: boolean;
   isAndroid: boolean;
   isSafari: boolean;
   isStandalone: boolean;
+  isIPad: boolean;
 };
 
 export const detectInstallEnv = (): InstallEnv => {
@@ -25,12 +22,16 @@ export const detectInstallEnv = (): InstallEnv => {
       isAndroid: false,
       isSafari: false,
       isStandalone: false,
+      isIPad: false,
     };
   }
   const ua = navigator.userAgent || "";
   // iPadOS 13+ reports itself as a Mac, so look for a touch screen too.
   const isIOS =
     /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isIPad =
+    /iPad/.test(ua) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(ua);
   // Chrome, Firefox, Edge, Opera and others on iOS carry their own tokens.
@@ -39,7 +40,7 @@ export const detectInstallEnv = (): InstallEnv => {
   const isStandalone =
     window.matchMedia?.("(display-mode: standalone)").matches ||
     (navigator as any).standalone === true;
-  return { isIOS, isAndroid, isSafari, isStandalone };
+  return { isIOS, isAndroid, isSafari, isStandalone, isIPad };
 };
 
 export const sheetKindFor = (env: InstallEnv): InstallSheetKind => {
@@ -48,31 +49,22 @@ export const sheetKindFor = (env: InstallEnv): InstallSheetKind => {
   return null;
 };
 
-const read = (key: string): string | null => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const write = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {}
-};
-
-export const isInstallSnoozed = (): boolean => {
-  if (!browser) return true;
-  if (read(INSTALLED_KEY) === "true") return true;
-  const until = Number.parseInt(read(HIDDEN_UNTIL_KEY) || "0", 10);
-  return !Number.isNaN(until) && Date.now() < until;
-};
-
-export const snoozeInstall = () => {
-  write(HIDDEN_UNTIL_KEY, String(Date.now() + INSTALL_SNOOZE_MS));
-};
-
-export const markInstalled = () => {
-  write(INSTALLED_KEY, "true");
+// Chrome, Edge and Samsung Internet fire this once, often before the page has
+// finished loading. Catch it at app start (see hooks.client.ts) and keep it,
+// so the Install button can show the native one-tap prompt later.
+export const captureInstallPrompt = () => {
+  if (!browser) return;
+  const w = window as any;
+  if (w.__dgenInstallCapture) return;
+  w.__dgenInstallCapture = true;
+  // The offer may already have fired before the app started.
+  if (w.__dgenInstallEvent) installPrompt.set(w.__dgenInstallEvent);
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    installPrompt.set(event);
+  });
+  window.addEventListener("appinstalled", () => {
+    w.__dgenInstallEvent = null;
+    installPrompt.set(null);
+  });
 };

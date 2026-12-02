@@ -47,5 +47,12 @@
       "protocol": "bitcoin",
       "url": "/send/%s"
     }
+  ],
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://wallet.dgentech.io/manifest.webmanifest"
+    }
   ]
 }
