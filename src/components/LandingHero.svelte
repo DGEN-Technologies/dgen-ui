@@ -22,12 +22,13 @@
   });
 </script>
 
-<div class="relative sm:min-h-screen" class:reduceFx>
+<div class="relative min-h-[100svh] sm:min-h-screen" class:reduceFx>
   <!-- Liquid light network background (pure SVG + CSS, no JS, decorative only) -->
   <div class="dg-hero-bg" aria-hidden="true">
     <div class="dg-hero-mask">
       <div class="dg-fl dg-hero-float">
         <svg
+          class="dg-art-desktop"
           viewBox="0 0 1440 1000"
           preserveAspectRatio="xMidYMid slice"
           width="100%"
@@ -57,105 +58,131 @@
               /></radialGradient
             >
           </defs>
-          <g
-            fill="#FFFFFF"
-            fill-opacity=".05"
-            font-family="Inter,sans-serif"
-            font-weight="600"
-            font-size="190"
-            ><text x="40" y="790">₿</text><text x="1180" y="810">₮</text></g
-          >
-          <g
-            stroke="url(#dgLine)"
-            stroke-width="1"
-            stroke-opacity=".34"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path
-              d="M90 180L210 120L330 230L290 400L380 560L220 540L70 470L150 330L90 180M150 330L330 230M150 330L290 400M290 400L220 540"
-            />
-            <path
-              d="M1360 160L1230 110L1110 250L1140 420L1070 580L1230 560L1380 480L1290 330L1360 160M1290 330L1110 250M1290 330L1140 420M1140 420L1230 560"
-            />
-            <path
-              stroke-opacity=".16"
-              d="M210 120L560 70L720 40L880 80L1230 110"
-            />
+          <g id="dgArt">
+            <g
+              fill="#FFFFFF"
+              fill-opacity=".05"
+              font-family="Inter,sans-serif"
+              font-weight="600"
+              font-size="190"
+              ><text x="40" y="790">₿</text><text x="1180" y="810">₮</text></g
+            >
+            <g
+              stroke="url(#dgLine)"
+              stroke-width="1"
+              stroke-opacity=".34"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M90 180L210 120L330 230L290 400L380 560L220 540L70 470L150 330L90 180M150 330L330 230M150 330L290 400M290 400L220 540"
+              />
+              <path
+                d="M1360 160L1230 110L1110 250L1140 420L1070 580L1230 560L1380 480L1290 330L1360 160M1290 330L1110 250M1290 330L1140 420M1140 420L1230 560"
+              />
+              <path
+                stroke-opacity=".16"
+                d="M210 120L560 70L720 40L880 80L1230 110"
+              />
+            </g>
+            <g fill="url(#dgGlow)"
+              ><circle cx="210" cy="120" r="16" /><circle
+                cx="290"
+                cy="400"
+                r="16"
+              /><circle cx="70" cy="470" r="16" /><circle
+                cx="1230"
+                cy="110"
+                r="16"
+              /><circle cx="1140" cy="420" r="16" /><circle
+                cx="1380"
+                cy="480"
+                r="16"
+              /><circle cx="720" cy="40" r="16" /></g
+            >
+            <g fill="#7DE3CF" fill-opacity=".85"
+              ><circle cx="90" cy="180" r="2.6" /><circle
+                cx="330"
+                cy="230"
+                r="2.6"
+              /><circle cx="290" cy="400" r="2.6" /><circle
+                cx="220"
+                cy="540"
+                r="2.6"
+              /><circle cx="1360" cy="160" r="2.6" /><circle
+                cx="1110"
+                cy="250"
+                r="2.6"
+              /><circle cx="1230" cy="560" r="2.6" /><circle
+                cx="1290"
+                cy="330"
+                r="2.6"
+              /><circle cx="720" cy="40" r="2.6" /></g
+            >
+            <g fill="#A79CE6" fill-opacity=".85"
+              ><circle cx="210" cy="120" r="2.6" /><circle
+                cx="150"
+                cy="330"
+                r="2.6"
+              /><circle cx="70" cy="470" r="2.6" /><circle
+                cx="380"
+                cy="560"
+                r="2.6"
+              /><circle cx="1230" cy="110" r="2.6" /><circle
+                cx="1140"
+                cy="420"
+                r="2.6"
+              /><circle cx="1380" cy="480" r="2.6" /><circle
+                cx="1070"
+                cy="580"
+                r="2.6"
+              /><circle cx="560" cy="70" r="2.6" /><circle
+                cx="880"
+                cy="80"
+                r="2.6"
+              /></g
+            >
+            <g stroke-width="1.2" stroke-linejoin="round">
+              <polygon
+                points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"
+                transform="translate(1190 640) scale(11)"
+                vector-effect="non-scaling-stroke"
+                stroke="#7DE3CF"
+                stroke-opacity=".26"
+              />
+              <polygon
+                points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"
+                transform="translate(70 600) scale(7)"
+                vector-effect="non-scaling-stroke"
+                stroke="#A79CE6"
+                stroke-opacity=".26"
+              />
+            </g>
           </g>
-          <g fill="url(#dgGlow)"
-            ><circle cx="210" cy="120" r="16" /><circle
-              cx="290"
-              cy="400"
-              r="16"
-            /><circle cx="70" cy="470" r="16" /><circle
-              cx="1230"
-              cy="110"
-              r="16"
-            /><circle cx="1140" cy="420" r="16" /><circle
-              cx="1380"
-              cy="480"
-              r="16"
-            /><circle cx="720" cy="40" r="16" /></g
+        </svg>
+        <!-- Phone layout: the same network art, one cluster per side, staggered -->
+        <svg
+          class="dg-art-mobile"
+          viewBox="0 0 390 844"
+          preserveAspectRatio="xMidYMin slice"
+          width="100%"
+          height="100%"
+          fill="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <svg x="-40" y="70" width="240" height="600" viewBox="0 0 400 1000">
+            <use href="#dgArt" />
+          </svg>
+          <svg
+            x="190"
+            y="330"
+            width="240"
+            height="600"
+            viewBox="1040 0 400 1000"
           >
-          <g fill="#7DE3CF" fill-opacity=".85"
-            ><circle cx="90" cy="180" r="2.6" /><circle
-              cx="330"
-              cy="230"
-              r="2.6"
-            /><circle cx="290" cy="400" r="2.6" /><circle
-              cx="220"
-              cy="540"
-              r="2.6"
-            /><circle cx="1360" cy="160" r="2.6" /><circle
-              cx="1110"
-              cy="250"
-              r="2.6"
-            /><circle cx="1230" cy="560" r="2.6" /><circle
-              cx="1290"
-              cy="330"
-              r="2.6"
-            /><circle cx="720" cy="40" r="2.6" /></g
-          >
-          <g fill="#A79CE6" fill-opacity=".85"
-            ><circle cx="210" cy="120" r="2.6" /><circle
-              cx="150"
-              cy="330"
-              r="2.6"
-            /><circle cx="70" cy="470" r="2.6" /><circle
-              cx="380"
-              cy="560"
-              r="2.6"
-            /><circle cx="1230" cy="110" r="2.6" /><circle
-              cx="1140"
-              cy="420"
-              r="2.6"
-            /><circle cx="1380" cy="480" r="2.6" /><circle
-              cx="1070"
-              cy="580"
-              r="2.6"
-            /><circle cx="560" cy="70" r="2.6" /><circle
-              cx="880"
-              cy="80"
-              r="2.6"
-            /></g
-          >
-          <g stroke-width="1.2" stroke-linejoin="round">
-            <polygon
-              points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"
-              transform="translate(1190 640) scale(11)"
-              vector-effect="non-scaling-stroke"
-              stroke="#7DE3CF"
-              stroke-opacity=".26"
-            />
-            <polygon
-              points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"
-              transform="translate(70 600) scale(7)"
-              vector-effect="non-scaling-stroke"
-              stroke="#A79CE6"
-              stroke-opacity=".26"
-            />
-          </g>
+            <use href="#dgArt" />
+          </svg>
         </svg>
       </div>
     </div>
@@ -250,7 +277,7 @@
           <img
             src="/images/dgen-logo-white.svg"
             alt="DGEN Logo"
-            class="relative w-48 h-48 sm:w-64 sm:h-64 md:w-80 md:h-80 floating pointer-events-auto"
+            class="relative w-56 h-56 sm:w-64 sm:h-64 md:w-80 md:h-80 floating pointer-events-auto"
           />
         </div>
         <!-- Lightning bolt positioned close under logo -->
@@ -284,39 +311,45 @@
         class="flex flex-col sm:flex-row gap-4 sm:gap-6 mb-8 items-center justify-center w-full px-4 sm:px-0"
         in:fly={{ y: 20, duration: 800, delay: 700 }}
       >
-        <a href="/register" class="group">
+        <a
+          href="/register"
+          class="group w-full max-w-[320px] sm:w-auto sm:max-w-none"
+        >
           <button
             class="dg-cta-primary px-2 py-1 sm:px-8 sm:py-3 text-xs sm:text-lg font-bold relative overflow-hidden transition-all duration-300 w-full sm:w-auto"
           >
-            <span class="relative z-10 flex items-center gap-1 sm:gap-3">
+            <span class="relative z-10 flex items-center gap-2 sm:gap-3">
               <iconify-icon
                 icon="ph:lightning-bold"
-                width="12"
+                width="18"
                 class="animate-pulse sm:w-7"
               ></iconify-icon>
               Create Account
               <iconify-icon
                 icon="ph:arrow-right-bold"
-                width="10"
+                width="16"
                 class="group-hover:translate-x-1 sm:group-hover:translate-x-2 transition-transform sm:w-6"
               ></iconify-icon>
             </span>
           </button>
         </a>
-        <a href="/login" class="group">
+        <a
+          href="/login"
+          class="group w-full max-w-[320px] sm:w-auto sm:max-w-none"
+        >
           <button
             class="dg-cta-ghost px-2 py-1 sm:px-8 sm:py-3 text-xs sm:text-lg font-bold transition-all duration-300 w-full sm:w-auto"
           >
-            <span class="flex items-center gap-1 sm:gap-3 whitespace-nowrap">
+            <span class="flex items-center gap-2 sm:gap-3 whitespace-nowrap">
               <iconify-icon
                 icon="ph:sign-in-bold"
-                width="12"
+                width="18"
                 class="flex-shrink-0 sm:w-6"
               ></iconify-icon>
               Sign In
               <iconify-icon
                 icon="ph:arrow-right-bold"
-                width="10"
+                width="16"
                 class="group-hover:translate-x-1 sm:group-hover:translate-x-2 transition-transform flex-shrink-0 sm:w-5"
               ></iconify-icon>
             </span>
@@ -346,6 +379,25 @@
 </div>
 
 <style>
+  /* Phone art is hidden on larger screens. The desktop art stays in the page
+     (zero size) on phones so the phone art can reuse its shapes. */
+  .dg-art-mobile {
+    display: none;
+  }
+  @media (max-width: 639px) {
+    .dg-art-desktop {
+      position: absolute;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+    }
+    .dg-art-mobile {
+      display: block;
+      position: absolute;
+      inset: 0;
+    }
+  }
+
   @keyframes float {
     0%,
     100% {

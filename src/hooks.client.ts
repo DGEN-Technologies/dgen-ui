@@ -1,5 +1,10 @@
 import type { HandleClientError, HandleFetch } from "@sveltejs/kit";
 
+import { captureInstallPrompt } from "$lib/install";
+
+// Listen for the browser's install offer as early as possible.
+captureInstallPrompt();
+
 let browserSDKEnabled = false;
 
 export const initBrowserSDK = () => {
