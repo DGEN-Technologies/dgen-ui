@@ -26,12 +26,6 @@
   let { currency, username } = user;
   let locale = loc(user);
 
-  /**
-   * Minimum sats for on-chain Bitcoin send.
-   * Below this threshold, network fees make the transaction uneconomical.
-   */
-  const MIN_ONCHAIN_SATS = 28000;
-
   let amount = $state(0);
   let a = $state(0);
   let submit = $state(),
@@ -39,8 +33,9 @@
   $effect(() => ($rate = data.rate));
   $effect(() => (amount = a));
 
-  // Only the balance check here; the 28,000 sat minimum already has its own
-  // notice on the keypad. Unknown balances (rail still connecting) skip it.
+  // Only the balance check here. There is no fixed on-chain minimum: Spark
+  // quotes the real fee on the next step and says so if the amount is too
+  // small. Unknown balances (rail still connecting) skip the check.
   let fundsProblem = $derived(
     a > 0 && $railState.spark.state === "connected"
       ? sendAmountProblem({ amountSat: a, balanceSat: $walletBalance })
@@ -77,7 +72,6 @@
     bind:rate={$rate}
     {locale}
     skipBalanceCheck={true}
-    minAmount={MIN_ONCHAIN_SATS}
     compactClear
   />
 
