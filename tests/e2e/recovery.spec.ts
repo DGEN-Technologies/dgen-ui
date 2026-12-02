@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import {
+  confirmReauth,
   gotoApp,
   importSeed,
   isFull,
@@ -15,10 +16,11 @@ test.skip(!isFull, "creates accounts: dev only");
 // are public, so record nothing here (no trace, video or screenshot).
 test.use({ trace: "off", video: "off", screenshot: "off" });
 
-const readPhrase = async (page) => {
+const readPhrase = async (page, password: string) => {
   await gotoApp(page, "/settings/security");
   await page.getByRole("button", { name: "Reveal Recovery Phrase" }).click();
   await page.getByRole("button", { name: /Private Place/ }).click();
+  await confirmReauth(page, password);
   await page.waitForTimeout(3_000);
   const words = [
     ...(await page.locator("body").innerText()).matchAll(
@@ -33,15 +35,15 @@ test("recovery phrase shows 12 words and restores on another account", async ({
 }) => {
   const a = await prepContext(await browser.newContext());
   const pa = await a.newPage();
-  await register(pa);
-  const words = await readPhrase(pa);
+  const credsA = await register(pa);
+  const words = await readPhrase(pa, credsA.password);
   expect(words).toHaveLength(12);
   await a.close();
 
   const b = await prepContext(await browser.newContext());
   const pb = await b.newPage();
-  await register(pb);
-  await importSeed(pb, words.join(" "));
-  expect(await readPhrase(pb)).toEqual(words);
+  const credsB = await register(pb);
+  await importSeed(pb, words.join(" "), credsB.password);
+  expect(await readPhrase(pb, credsB.password)).toEqual(words);
   await b.close();
 });

@@ -173,7 +173,27 @@ export const createInvoice = async (
 };
 
 /** Replace the browser's wallet with the one from a recovery phrase. */
-export const importSeed = async (page: Page, phrase: string) => {
+/** Answer the "Confirm it's you" prompt shown before recovery phrase
+ * actions. Test accounts have a password and no PIN. */
+export const confirmReauth = async (
+  page: Page,
+  password: string,
+  confirmText?: string,
+) => {
+  const prompt = page.getByTestId("reauth-prompt");
+  await prompt.waitFor({ state: "visible", timeout: 15_000 });
+  await prompt.locator("input[name=reauth-password]").fill(password);
+  if (confirmText)
+    await prompt.locator("input[name=reauth-confirm]").fill(confirmText);
+  await prompt.getByRole("button", { name: "Confirm" }).click();
+  await prompt.waitFor({ state: "detached", timeout: 30_000 });
+};
+
+export const importSeed = async (
+  page: Page,
+  phrase: string,
+  password: string,
+) => {
   await page.goto("/settings/security", { waitUntil: "domcontentloaded" });
   // A fresh browser for an existing account lands on the restore screen.
   if (
@@ -190,6 +210,7 @@ export const importSeed = async (page: Page, phrase: string) => {
   await page.locator("textarea[placeholder*='12 words']").fill(phrase.trim());
   await page.getByRole("button", { name: "Restore Wallet" }).click();
   await page.getByRole("button", { name: "YES, REPLACE MY WALLET" }).click();
+  await confirmReauth(page, password, "I HAVE MY BACKUP");
   await page.waitForTimeout(25_000); // SDK sync
 };
 
