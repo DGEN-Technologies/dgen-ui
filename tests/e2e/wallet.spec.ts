@@ -1,10 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import {
-  confirmReauth,
   createInvoice,
   gotoApp,
   isFull,
-  passBackupCheck,
   register,
   skipBackupPrompt,
   watchErrors,
@@ -18,13 +16,12 @@ test.skip(!isFull, "creates accounts: dev only");
 
 let page: Page;
 let username = "";
-let password = "";
 let errors: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
   page = await (await prepContext(await browser.newContext())).newPage();
   errors = watchErrors(page);
-  ({ username, password } = await register(page));
+  username = (await register(page)).username;
 });
 test.afterAll(async () => page.context().close());
 
@@ -77,16 +74,6 @@ test("receive: merchant mode shows the invoice flow and is remembered", async ()
   await expect(page.getByTestId("merchant-mode")).toBeChecked();
   await page.getByTestId("merchant-mode").uncheck();
   await expect(page.getByTestId("receive-simple")).toBeVisible();
-});
-
-test("backup: banner until the 12 word check is passed", async () => {
-  await gotoApp(page, `/${username}`);
-  await expect(page.getByTestId("backup-banner")).toBeVisible();
-  await page.getByRole("link", { name: "Back up now" }).click();
-  await confirmReauth(page, password);
-  await passBackupCheck(page);
-  await gotoApp(page, `/${username}`);
-  await expect(page.getByTestId("backup-banner")).toHaveCount(0);
 });
 
 test("send: reads an invoice and stops at the confirm screen", async () => {

@@ -4,6 +4,7 @@ import {
   gotoApp,
   importSeed,
   isFull,
+  passBackupCheck,
   register,
   prepContext,
   test,
@@ -46,4 +47,22 @@ test("recovery phrase shows 12 words and restores on another account", async ({
   await importSeed(pb, words.join(" "), credsB.password);
   expect(await readPhrase(pb, credsB.password)).toEqual(words);
   await b.close();
+});
+
+// The words are on screen here too, so this lives in the no-recording file.
+test("backup banner stays until the 12 word check is passed", async ({
+  browser,
+}) => {
+  const ctx = await prepContext(await browser.newContext());
+  const page = await ctx.newPage();
+  const creds = await register(page);
+  await gotoApp(page, `/${creds.username}`);
+  await expect(page.getByTestId("backup-banner")).toBeVisible();
+  await page.getByRole("link", { name: "Back up now" }).click();
+  await confirmReauth(page, creds.password);
+  await passBackupCheck(page);
+  await expect(page.getByTestId("backup-status")).toContainText("Backed up");
+  await gotoApp(page, `/${creds.username}`);
+  await expect(page.getByTestId("backup-banner")).toHaveCount(0);
+  await ctx.close();
 });
