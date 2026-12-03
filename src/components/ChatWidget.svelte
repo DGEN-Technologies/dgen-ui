@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { renderSafeMarkdown } from "$lib/safeMarkdown";
+  import {
+    chatErrorCodeForStatus,
+    chatErrorMessage,
+  } from "$lib/chatWidgetErrors";
 
   // Types
   type ChatRole = "user" | "assistant";
@@ -51,6 +55,10 @@
   let disclaimerAgreed = $state(false);
   let isApiBaseValid = $state(true);
   let sendingLabel = $state(LABEL_THINKING);
+  // On phones the on-screen keyboard shrinks the visual viewport; these keep
+  // the panel (and its input) above it.
+  let keyboardInset = $state(0);
+  let viewportHeight = $state(0);
 
   // Ref
   let bottomRef = $state<HTMLDivElement>();
@@ -155,12 +163,12 @@
       });
 
       if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
+        const code = chatErrorCodeForStatus(res.status);
+        if (code === "AUTH_EXPIRED") {
           sessionToken = "";
           sessionUserId = undefined;
-          throw new Error("AUTH_EXPIRED");
         }
-        throw new Error(`HTTP_${res.status}`);
+        throw new Error(code);
       }
 
       let data: ChatResponse;
@@ -265,33 +273,13 @@
         return; // Silent cleanup on unmount
       }
 
-      let message =
-        "Something unexpected went wrong. Please try asking your question again.";
-      if (
-        err instanceof Error &&
-        (err.name === "AbortError" || err.message === "TIMEOUT")
-      ) {
-        message =
-          "The request is taking longer than usual. Please try again later.";
-      } else if (err instanceof Error && err.message === "INVALID_JSON") {
-        message =
-          "Unexpected response from the server. Please try again later.";
-      } else if (err instanceof Error && err.message === "AUTH_EXPIRED") {
+      if (err instanceof Error && err.message === "AUTH_EXPIRED") {
         window.sessionStorage.removeItem(userKeyFor(sessionUserId));
         window.sessionStorage.removeItem(tokenKeyFor(sessionUserId));
         sessionToken = "";
         sessionUserId = undefined;
-        message = "Session expired. Please send your message again.";
-      } else if (err instanceof TypeError) {
-        message =
-          "Unable to reach the server. Please check your connection and try again.";
-      } else if (err instanceof Error && err.message.startsWith("HTTP_5")) {
-        message =
-          "Our server had a problem processing your request. Please try again in a moment.";
-      } else if (err instanceof Error && err.message.startsWith("HTTP_4")) {
-        message =
-          "There was a problem with this request. Please double-check and try again.";
       }
+      const message = chatErrorMessage(err);
 
       appendMessage({
         id: `assistant-error-${Date.now()}`,
@@ -396,9 +384,24 @@
       showPrompt = false;
     }, 3000);
     window.addEventListener("keydown", handleGlobalKeydown);
+
+    const vv = window.visualViewport;
+    const updateViewport = () => {
+      if (!vv) return;
+      viewportHeight = Math.round(vv.height);
+      // Space at the bottom of the layout viewport hidden by the keyboard.
+      const hidden = window.innerHeight - vv.height - vv.offsetTop;
+      keyboardInset = hidden > 80 ? Math.round(hidden) : 0;
+    };
+    updateViewport();
+    vv?.addEventListener("resize", updateViewport);
+    vv?.addEventListener("scroll", updateViewport);
+
     return () => {
       mounted = false;
       window.removeEventListener("keydown", handleGlobalKeydown);
+      vv?.removeEventListener("resize", updateViewport);
+      vv?.removeEventListener("scroll", updateViewport);
 
       // Abort any in-flight requests on unmount
       if (abortController) {
@@ -406,6 +409,12 @@
       }
       window.clearTimeout(promptTimer);
     };
+  });
+
+  // Let other fixed bars (the install banner) step aside while chat is open.
+  $effect(() => {
+    document.body.classList.toggle("dgen-chat-open", isOpen);
+    return () => document.body.classList.remove("dgen-chat-open");
   });
 
   // Auto-scroll to bottom
@@ -479,6 +488,11 @@
 {#if isOpen}
   <div
     class="widget-container"
+    class:keyboard-open={keyboardInset > 0}
+    style:--widget-keyboard-inset={`${keyboardInset}px`}
+    style:--widget-viewport-height={viewportHeight
+      ? `${viewportHeight}px`
+      : undefined}
     id="dgen-chat-widget"
     role="dialog"
     aria-modal="true"
@@ -652,14 +666,23 @@
 
 <style>
   :root {
-    --widget-floating-bottom: 60px;
+    /* Clears the wallet's fixed bottom price bar (about 57px tall) plus the
+       phone's home indicator / Android nav inset. */
+    --widget-safe-bottom: max(
+      env(safe-area-inset-bottom, 0px),
+      var(--safe-area-inset-bottom, 0px)
+    );
+    --widget-bottom-bar-clearance: 72px;
+    --widget-floating-bottom: calc(
+      var(--widget-bottom-bar-clearance) + var(--widget-safe-bottom)
+    );
     --widget-floating-right: 27px;
     --widget-floating-size: 78px;
 
     --widget-container-width: 320px;
     --widget-container-height: 500px;
     --widget-container-mobile-gap: 24px;
-    --widget-container-mobile-height: 65vh;
+    --widget-container-mobile-height: 65dvh;
 
     --widget-bg: #111827;
     --widget-bg-assistant: #1f2937;
@@ -726,7 +749,9 @@
   @media (max-width: 600px) {
     .prompt-bubble {
       right: calc(16px + var(--widget-floating-size) + 8px);
-      bottom: calc(16px + (var(--widget-floating-size) / 2) - 12px);
+      bottom: calc(
+        var(--widget-floating-bottom) + (var(--widget-floating-size) / 2) - 12px
+      );
       max-width: 70vw;
       white-space: normal;
     }
@@ -744,6 +769,10 @@
     right: var(--widget-floating-right);
     width: var(--widget-container-width);
     height: var(--widget-container-height);
+    max-height: calc(
+      var(--widget-viewport-height, 100dvh) - var(--widget-floating-bottom) -
+        var(--widget-floating-size) - 24px
+    );
     background: var(--widget-bg);
     color: var(--widget-text-color);
     border-radius: 16px;
@@ -869,7 +898,8 @@
     padding: 8px 12px;
     border: none;
     outline: none;
-    font-size: 14px;
+    /* 16px stops iOS Safari zooming in when the input is focused. */
+    font-size: 16px;
     background: var(--widget-bg-input);
     color: var(--widget-text-color);
     resize: none;
@@ -901,12 +931,24 @@
       right: var(--widget-container-mobile-gap);
       width: calc(100% - (var(--widget-container-mobile-gap) * 2));
       max-width: 100%;
+      height: 65vh;
       height: var(--widget-container-mobile-height);
-      bottom: calc(16px + var(--widget-floating-size) + 8px);
+      bottom: calc(
+        var(--widget-floating-bottom) + var(--widget-floating-size) + 8px
+      );
+    }
+
+    /* Keyboard open: sit just above it and fit the visible area, so the
+       input is never covered. */
+    .widget-container.keyboard-open {
+      bottom: calc(var(--widget-keyboard-inset) + 8px);
+      height: auto;
+      max-height: calc(var(--widget-viewport-height, 100dvh) - 16px);
+      top: calc(var(--safe-area-inset-top, 0px) + 8px);
     }
 
     .floating-button {
-      bottom: 16px;
+      bottom: var(--widget-floating-bottom);
       right: 16px;
     }
   }
@@ -1049,5 +1091,18 @@
   .decline-button:hover {
     opacity: 0.85;
     border-color: rgba(255, 255, 255, 0.3);
+  }
+
+  @media (max-width: 480px) {
+    .disclaimer-actions {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+
+    .disclaimer-actions .back-button,
+    .decline-button {
+      width: 100%;
+      margin-right: 0;
+    }
   }
 </style>
