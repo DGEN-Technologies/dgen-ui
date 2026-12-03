@@ -529,6 +529,7 @@
     "from": "from",
     "redeem": "Redeem",
     "swap": "Swap",
+    "swapHeader": "Swap over 2,500 coins on over 200 blockchains",
     "redeemedBy": "Redeemed by",
     "sendMessage": "Write a message...",
     "fundsClaimed": "Funds claimed!",
