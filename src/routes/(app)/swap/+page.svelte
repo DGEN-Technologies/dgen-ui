@@ -2,6 +2,7 @@
   import { back } from "$lib/utils";
   import { env } from "$env/dynamic/public";
   import { fade, scale } from "svelte/transition";
+  import { t } from "$lib/translations";
 
   let isLoading = $state(true);
   let hasError = $state(false);
@@ -135,6 +136,10 @@
       </div>
     </div>
   {/if}
+
+  <h2 class="text-center text-lg sm:text-xl font-semibold mb-3 px-2">
+    {$t("payments.swapHeader")}
+  </h2>
 
   <!-- Widget Container -->
   {#if env.PUBLIC_SWAPSPACE_WIDGET_URL}
