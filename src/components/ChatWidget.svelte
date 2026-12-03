@@ -411,6 +411,12 @@
     };
   });
 
+  // Let other fixed bars (the install banner) step aside while chat is open.
+  $effect(() => {
+    document.body.classList.toggle("dgen-chat-open", isOpen);
+    return () => document.body.classList.remove("dgen-chat-open");
+  });
+
   // Auto-scroll to bottom
   $effect(() => {
     if (isOpen && messages.length > 0) {

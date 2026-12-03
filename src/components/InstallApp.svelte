@@ -329,6 +329,11 @@
 {/if}
 
 <style>
+  /* Do not cover the chat panel or its input while chat is open. */
+  :global(body.dgen-chat-open) .dg-install-banner {
+    display: none;
+  }
+
   .dg-install-banner {
     position: fixed;
     left: 12px;
