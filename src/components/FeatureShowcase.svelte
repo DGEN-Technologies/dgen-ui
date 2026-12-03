@@ -30,13 +30,13 @@
     },
     {
       id: "defi",
-      title: "Atomic Swaps & Submarine Swaps",
-      subtitle: "Trustless layer swapping",
+      title: "Swap Coins",
+      subtitle: "Through a partner exchange",
       description:
-        "Seamlessly swap between layers with trustless protocols. Access decentralized finance directly from your wallet.",
+        "Swap Bitcoin for other coins, or other coins for Bitcoin, through our partner exchange SwapSpace, right from your wallet.",
       icon: "ph:swap-bold",
       color: "purple",
-      stats: ["Atomic", "Trustless", "Instant"],
+      stats: ["Partner", "Exchange", "Many coins"],
       visual: "🔄",
     },
     {
@@ -99,7 +99,7 @@
           <span class="holographic">Built Different</span>
         </h2>
         <p class="text-lg sm:text-xl md:text-2xl opacity-80 px-2">
-          Easy to use. Can create an account in seconds
+          Easy to use. Create an account, then back up your 12 words
         </p>
       </div>
 

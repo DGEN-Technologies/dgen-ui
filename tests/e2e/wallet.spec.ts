@@ -1,9 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import {
+  confirmReauth,
   createInvoice,
   gotoApp,
   isFull,
+  passBackupCheck,
   register,
+  skipBackupPrompt,
   watchErrors,
   prepContext,
   test,
@@ -15,12 +18,13 @@ test.skip(!isFull, "creates accounts: dev only");
 
 let page: Page;
 let username = "";
+let password = "";
 let errors: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
   page = await (await prepContext(await browser.newContext())).newPage();
   errors = watchErrors(page);
-  username = (await register(page)).username;
+  ({ username, password } = await register(page));
 });
 test.afterAll(async () => page.context().close());
 
@@ -44,21 +48,45 @@ test("receive: creates a Lightning invoice", async () => {
   ).toBeVisible();
 });
 
-test("receive: other deposit options", async () => {
+test("receive: simple view shows the Lightning address and options", async () => {
   await gotoApp(page, `/${username}/receive`);
-  await page.getByRole("button", { name: /More deposit options/ }).click();
-  for (const opt of [
-    /Liquid Network/,
-    /Bitcoin \(on-chain\)/,
-    /Lightning Address/,
-  ])
+  await skipBackupPrompt(page);
+  await expect(page.getByTestId("receive-simple")).toBeVisible();
+  for (const opt of [/Add amount/, /^Bitcoin address$/, /Liquid \(L-BTC/])
     await expect(page.getByRole("button", { name: opt })).toBeVisible();
-  await page.getByRole("button", { name: /Bitcoin \(on-chain\)/ }).click();
+  await expect(page.locator("body")).not.toContainText("from an exchange");
+  await page.getByRole("button", { name: /^Bitcoin address$/ }).click();
   await expect
     .poll(async () => /\bbc1[a-z0-9]{20,}/i.test(await page.content()), {
       timeout: 60_000,
     })
     .toBe(true);
+});
+
+test("receive: merchant mode shows the invoice flow and is remembered", async () => {
+  await gotoApp(page, `/${username}/receive`);
+  await skipBackupPrompt(page);
+  await page.getByTestId("merchant-mode").check();
+  await expect(
+    page.getByRole("button", { name: /Set amount/ }).first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /More deposit options/ }).click();
+  for (const opt of [/Liquid Network/, /Bitcoin address/, /Lightning Address/])
+    await expect(page.getByRole("button", { name: opt })).toBeVisible();
+  await gotoApp(page, `/${username}/receive`);
+  await expect(page.getByTestId("merchant-mode")).toBeChecked();
+  await page.getByTestId("merchant-mode").uncheck();
+  await expect(page.getByTestId("receive-simple")).toBeVisible();
+});
+
+test("backup: banner until the 12 word check is passed", async () => {
+  await gotoApp(page, `/${username}`);
+  await expect(page.getByTestId("backup-banner")).toBeVisible();
+  await page.getByRole("link", { name: "Back up now" }).click();
+  await confirmReauth(page, password);
+  await passBackupCheck(page);
+  await gotoApp(page, `/${username}`);
+  await expect(page.getByTestId("backup-banner")).toHaveCount(0);
 });
 
 test("send: reads an invoice and stops at the confirm screen", async () => {

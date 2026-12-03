@@ -7,7 +7,7 @@
   import Balance from "$comp/Balance.svelte";
   import BuyBitcoin from "$comp/BuyBitcoin.svelte";
   import { t } from "$lib/translations";
-  import { password } from "$lib/store";
+  import { isBackupConfirmed } from "$lib/backupStatus";
   import { afterNavigate, preloadData } from "$app/navigation";
   import { page } from "$app/stores";
   import { walletInfo, walletBalance, transactions } from "$lib/stores/wallet";
@@ -50,24 +50,22 @@
   let { subject, rate, user } = $derived(data);
   let { locked } = $derived(user);
 
-  // Track if user has acknowledged backup warning
-  let backupAcknowledged = $state(false);
+  // The backup banner stays until the user has passed the backup check
+  // (show the 12 words, tick, type back 3 of them).
+  let backupConfirmed = $state(true);
 
-  // Check localStorage for backup acknowledgment
   onMount(() => {
     if (browser && user) {
-      const key = `backup-acknowledged-${user.id || user.username}`;
-      backupAcknowledged = localStorage.getItem(key) === "true";
+      backupConfirmed = isBackupConfirmed(user.id || user.username);
     }
   });
 
-  function acknowledgeBackup() {
-    if (user) {
-      const key = `backup-acknowledged-${user.id || user.username}`;
-      localStorage.setItem(key, "true");
-      backupAcknowledged = true;
+  // "Buy Bitcoin" on the "Your wallet is ready" screen opens Buy here.
+  $effect(() => {
+    if (browser && $page.url.searchParams.get("buy") === "1") {
+      showBuyBitcoin = true;
     }
-  }
+  });
 
   // Get wallet data from browser SDK
   let browserWalletInfo = $derived($walletInfo);
@@ -108,78 +106,47 @@
             class="glass p-3 sm:p-4 rounded-2xl border-2 border-yellow-500/50 bg-yellow-500/10 max-w-2xl mx-auto"
           >
             <div class="text-center">
-              <p class="text-yellow-400 font-bold text-xs sm:text-sm">
-                ⚠️ This website/app is in Beta and not finalized. Use at your
-                own risk.
+              <p class="text-yellow-200/90 text-xs sm:text-sm">
+                DGEN Wallet is in beta. We are still improving it, so start with
+                small amounts.
               </p>
             </div>
           </div>
         </div>
       {/if}
 
-      {#if user && subject?.username === user?.username && browserWalletInfo && !backupAcknowledged}
+      {#if user && subject?.username === user?.username && browserWalletInfo && !backupConfirmed}
         <div
-          class="glass p-3 sm:p-4 rounded-2xl border border-red-500/30 bg-red-500/5 animate-scaleIn"
+          class="glass p-3 sm:p-4 rounded-2xl border border-yellow-500/40 bg-yellow-500/5 animate-scaleIn"
+          data-testid="backup-banner"
         >
           <div class="flex items-start gap-3">
             <iconify-icon
-              icon="ph:warning-bold"
-              class="text-red-400 flex-shrink-0 mt-1"
+              icon="ph:shield-warning-bold"
+              class="text-yellow-400 flex-shrink-0 mt-1"
               width="20"
             ></iconify-icon>
             <div class="flex-1">
-              <div class="text-sm font-semibold text-red-400 mb-1">
-                Important: Backup Your Recovery Phrase
+              <div class="text-sm font-semibold text-yellow-300 mb-1">
+                Back up your 12 words
               </div>
-              <div class="text-xs text-white/60 mb-2 space-y-1">
+              <div class="text-xs sm:text-sm text-white/70 mb-2 space-y-1">
                 <p>
-                  <span class="text-red-300 font-medium"
-                    >Think of your recovery phrase as the password to your
-                    money.</span
-                  >
+                  View and write down your 12 words here. On a new device you
+                  restore your wallet with them.
                 </p>
-                <ul class="list-disc list-inside space-y-0.5 ml-2">
-                  <li>
-                    <span class="text-red-300 font-medium">Write it down</span> and
-                    keep it safe - if you lose it, your funds are gone forever
-                  </li>
-                  <li>
-                    <span class="text-green-300 font-medium"
-                      >To use this same wallet on another device:</span
-                    >
-                    <ul class="list-disc list-inside ml-4 mt-0.5">
-                      <li>
-                        Go to Settings → Security → Import your recovery phrase
-                      </li>
-                    </ul>
-                  </li>
-                  <li>
-                    Without importing, opening DGEN on a new device creates a
-                    completely separate wallet
-                  </li>
-                  <li>
-                    We never store your recovery phrase - only you have it
-                  </li>
-                </ul>
+                <p>
+                  Your username and password open your account, but only your 12
+                  words can bring your money back. Never share them with anyone.
+                  DGEN never stores them for you.
+                </p>
               </div>
-              <div class="flex flex-wrap gap-2">
-                <a
-                  href="/settings/security?autoReveal=true"
-                  class="inline-block"
-                >
-                  <button
-                    class="px-3 py-1.5 rounded-lg text-xs font-medium bg-red-500/20 hover:bg-red-500/30 text-red-300 transition-all"
-                  >
-                    View Recovery Phrase
-                  </button>
-                </a>
-                <button
-                  onclick={acknowledgeBackup}
-                  class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 text-white/60 transition-all"
-                >
-                  Dismiss
-                </button>
-              </div>
+              <a
+                href="/settings/security?backup=1"
+                class="inline-block px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 transition-all"
+              >
+                Back up now
+              </a>
             </div>
           </div>
         </div>
@@ -270,15 +237,6 @@
                     >{user?.username}</span
                   >
                 </div>
-                {#if $password}
-                  <div class="flex items-center gap-2">
-                    <span class="text-white/60">Password:</span>
-                    <span
-                      class="text-yellow-400 text-xl font-mono bg-black/30 px-3 py-1 rounded-lg"
-                      >{$password}</span
-                    >
-                  </div>
-                {/if}
               </div>
               <a href="/settings/profile" class="inline-block">
                 <button

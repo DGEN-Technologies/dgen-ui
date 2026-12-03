@@ -168,7 +168,6 @@
       <li>1-minute block times for faster confirmations</li>
       <li>Support for USDt and other Liquid assets</li>
       <li>Lower fees than Bitcoin mainchain</li>
-      <li>Atomic swaps between Lightning and Liquid</li>
     </ul>
   </div>
   <p class="text-secondary mt-4">

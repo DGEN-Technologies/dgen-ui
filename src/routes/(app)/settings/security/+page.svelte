@@ -9,6 +9,7 @@
   import WalletUnlock from "$comp/WalletUnlock.svelte";
   import { post, success, fail, get } from "$lib/utils";
   import { copySensitive } from "$lib/clipboard";
+  import { isBackupConfirmed } from "$lib/backupStatus";
   import ReauthPrompt from "$comp/ReauthPrompt.svelte";
   import { railState } from "$lib/stores/rails";
   import { save, pin as current } from "$lib/store";
@@ -466,6 +467,45 @@
     }, 4000);
   }
 
+  // Back up the current wallet: show the 12 words, tick, type back 3 of
+  // them. Asks for the PIN or password first, like revealing the phrase.
+  let backupMnemonic = $state("");
+  let backupConfirmed = $state(true);
+  let startingBackup = $state(false);
+
+  async function startBackupCheck() {
+    if (startingBackup || backupMnemonic) return;
+    const allowed = await requireReauth({
+      title: "Back up your 12 words",
+      message: "Enter your PIN or password to show your 12 words.",
+    });
+    if (!allowed) return;
+    startingBackup = true;
+    try {
+      const { getSavedMnemonic, getWalletPassword } = await import(
+        "$lib/walletService"
+      );
+      const uid = user?.id || user?.username;
+      const phrase = await getSavedMnemonic(await getWalletPassword(uid), uid);
+      if (!phrase) {
+        fail("Your wallet is still loading. Please try again in a moment.");
+        return;
+      }
+      backupMnemonic = phrase;
+    } catch (e) {
+      console.error("[Security] Could not open backup check:", e?.name);
+      fail("Could not open your 12 words. Please try again.");
+    } finally {
+      startingBackup = false;
+    }
+  }
+
+  function finishBackupCheck() {
+    backupMnemonic = "";
+    backupConfirmed = true;
+    success("Backup confirmed. Keep your 12 words safe.");
+  }
+
   // Replacing the wallet goes through the same backup-confirmed flow as a
   // new wallet (WalletSetup). The current wallet is archived on this device
   // before the new phrase is saved, never silently deleted.
@@ -494,6 +534,7 @@
   onDestroy(() => {
     clearTimeout(revealTimer);
     revealedSeedPhrase = "";
+    backupMnemonic = "";
   });
 
   // Auto-lock timeout state
@@ -525,8 +566,18 @@
       }, 200);
     }
 
+    backupConfirmed = isBackupConfirmed(user?.id || user?.username);
+
     // Check if we should auto-reveal the seed phrase (from backup reminder)
     const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("backup") === "1") {
+      setTimeout(() => {
+        document
+          .getElementById("recovery-phrase")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        startBackupCheck();
+      }, 300);
+    }
     if (urlParams.get("autoReveal") === "true") {
       // Scroll to recovery phrase section first
       setTimeout(() => {
@@ -871,6 +922,34 @@
             View your 12-word recovery phrase. Keep it safe - anyone with these
             words can access your wallet.
           </p>
+
+          <div
+            class="mb-3 lg:mb-4 flex flex-wrap items-center gap-2"
+            data-testid="backup-status"
+          >
+            {#if backupConfirmed}
+              <span
+                class="text-xs sm:text-sm text-green-300 flex items-center gap-1"
+              >
+                <iconify-icon icon="ph:check-circle-bold" width="16"
+                ></iconify-icon>
+                Backed up
+              </span>
+            {:else}
+              <span class="text-xs sm:text-sm text-yellow-300"
+                >Not backed up yet.</span
+              >
+            {/if}
+            <button
+              type="button"
+              class="btn btn-sm btn-accent"
+              disabled={startingBackup}
+              onclick={startBackupCheck}
+              >{backupConfirmed
+                ? "Check my backup again"
+                : "Back up my 12 words"}</button
+            >
+          </div>
 
           {#if !showSeedPhrase}
             {#if !confirmRevealSeed}
@@ -1705,6 +1784,16 @@
       changingPin = false;
       success("PIN changed");
     }}
+  />
+{/if}
+
+{#if backupMnemonic}
+  <WalletSetup
+    {user}
+    status="backup"
+    mnemonic={backupMnemonic}
+    onCancel={() => (backupMnemonic = "")}
+    onComplete={finishBackupCheck}
   />
 {/if}
 
