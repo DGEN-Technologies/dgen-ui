@@ -4,6 +4,7 @@ import {
   gotoApp,
   isFull,
   register,
+  skipBackupPrompt,
   watchErrors,
   prepContext,
   test,
@@ -44,21 +45,35 @@ test("receive: creates a Lightning invoice", async () => {
   ).toBeVisible();
 });
 
-test("receive: other deposit options", async () => {
+test("receive: simple view shows the Lightning address and options", async () => {
   await gotoApp(page, `/${username}/receive`);
-  await page.getByRole("button", { name: /More deposit options/ }).click();
-  for (const opt of [
-    /Liquid Network/,
-    /Bitcoin \(on-chain\)/,
-    /Lightning Address/,
-  ])
+  await skipBackupPrompt(page);
+  await expect(page.getByTestId("receive-simple")).toBeVisible();
+  for (const opt of [/Add amount/, /^Bitcoin address$/, /Liquid \(L-BTC/])
     await expect(page.getByRole("button", { name: opt })).toBeVisible();
-  await page.getByRole("button", { name: /Bitcoin \(on-chain\)/ }).click();
+  await expect(page.locator("body")).not.toContainText("from an exchange");
+  await page.getByRole("button", { name: /^Bitcoin address$/ }).click();
   await expect
     .poll(async () => /\bbc1[a-z0-9]{20,}/i.test(await page.content()), {
       timeout: 60_000,
     })
     .toBe(true);
+});
+
+test("receive: merchant mode shows the invoice flow and is remembered", async () => {
+  await gotoApp(page, `/${username}/receive`);
+  await skipBackupPrompt(page);
+  await page.getByTestId("merchant-mode").check();
+  await expect(
+    page.getByRole("button", { name: /Set amount/ }).first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /More deposit options/ }).click();
+  for (const opt of [/Liquid Network/, /Bitcoin address/, /Lightning Address/])
+    await expect(page.getByRole("button", { name: opt })).toBeVisible();
+  await gotoApp(page, `/${username}/receive`);
+  await expect(page.getByTestId("merchant-mode")).toBeChecked();
+  await page.getByTestId("merchant-mode").uncheck();
+  await expect(page.getByTestId("receive-simple")).toBeVisible();
 });
 
 test("send: reads an invoice and stops at the confirm screen", async () => {
