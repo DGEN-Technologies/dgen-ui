@@ -136,12 +136,25 @@ export const gotoApp = async (page: Page, path: string) => {
  * for the account. Nothing is created automatically any more. */
 const setupScreen = (page: Page) => page.getByTestId("wallet-setup");
 
-/** On a fresh account: create a new wallet and pass the backup check by
- * typing back the requested words. Throwaway wallets only. */
-export const createWalletWithBackup = async (page: Page) => {
+/** On a fresh account: create a new wallet. It is saved and opens straight
+ * away (the backup check is offered later), then shows "Your wallet is
+ * ready". Throwaway wallets only. */
+export const createWallet = async (page: Page) => {
   const setup = setupScreen(page);
   await setup.waitFor({ state: "visible", timeout: 90_000 });
   await page.getByRole("button", { name: "Create a new wallet" }).click();
+  await setup.waitFor({ state: "detached", timeout: 90_000 });
+  const ready = page.getByTestId("wallet-ready");
+  await ready.waitFor({ state: "visible", timeout: 60_000 });
+  await ready.getByRole("button", { name: "Go to my wallet" }).click();
+  await ready.waitFor({ state: "detached", timeout: 10_000 });
+};
+
+/** Pass the backup check (show the 12 words, tick, type back 3 of them) on
+ * the wallet setup screen when it is showing them. Throwaway wallets only. */
+export const passBackupCheck = async (page: Page) => {
+  const setup = setupScreen(page);
+  await setup.waitFor({ state: "visible", timeout: 30_000 });
   const list = page.getByTestId("new-recovery-phrase");
   await expect(list.locator("li")).toHaveCount(12, { timeout: 30_000 });
   const words: string[] = [];
@@ -164,9 +177,22 @@ export const createWalletWithBackup = async (page: Page) => {
     await input.fill(words[n - 1]);
   }
   await page.getByRole("button", { name: "Confirm and finish" }).click();
-  await setup.waitFor({ state: "detached", timeout: 90_000 });
-  // Finishing setup reloads the app, which asks for the PIN again.
-  await unlockIfAsked(page);
+  await setup.waitFor({ state: "detached", timeout: 30_000 });
+};
+
+/** The Receive screen asks for a backup before money first comes in.
+ * Choose "Do it later" (it then stays away for this browser session). */
+export const skipBackupPrompt = async (page: Page) => {
+  const prompt = page.getByTestId("backup-prompt");
+  if (
+    await prompt
+      .waitFor({ state: "visible", timeout: 3_000 })
+      .then(() => true)
+      .catch(() => false)
+  ) {
+    await prompt.getByRole("button", { name: "Do it later" }).click();
+    await prompt.waitFor({ state: "detached", timeout: 5_000 });
+  }
 };
 
 /** If the setup screen asks for a restore (account wallet not in this
@@ -197,7 +223,7 @@ export const register = async (page: Page, creds: Creds = newCreds()) => {
   await page.waitForURL(new RegExp(`/${creds.username}$`), { timeout: 90_000 });
   // New accounts set their PIN before the wallet opens.
   await unlockIfAsked(page, 60_000);
-  await createWalletWithBackup(page);
+  await createWallet(page);
   return creds;
 };
 
@@ -235,7 +261,12 @@ export const createInvoice = async (
   usd: string,
 ) => {
   await gotoApp(page, `/${username}/receive`);
-  await page.getByRole("button", { name: /Set amount/ }).click();
+  await skipBackupPrompt(page);
+  // "Add amount" on the simple view, "Set amount" in merchant mode.
+  await page
+    .getByRole("button", { name: /Add amount|Set amount/ })
+    .first()
+    .click();
   await keypad(page, usd);
   await expect
     .poll(async () => (await page.content()).match(/lnbc[0-9a-z]{50,}/i)?.[0], {

@@ -96,6 +96,16 @@
     account?.browserManaged && !$sparkAvailable,
   );
 
+  // A wallet with nothing in it yet: Receive and Buy are the next step, so
+  // they stand out. Only when the balance is known (not a failed rail).
+  let walletEmpty = $derived(
+    account?.browserManaged &&
+      !balanceUnavailable &&
+      $walletInfo !== null &&
+      !headlineSats &&
+      !liquidTotalSats,
+  );
+
   function formatSats(amount) {
     if (unit === "btc") return btc(amount);
     if (unit === "sats") return sat(amount);
@@ -297,6 +307,8 @@
       <div class="flex justify-center gap-3 mt-6 pt-6 border-t border-white/10">
         <button
           class="glass rounded-xl py-4 sm:py-3 px-3 sm:px-2 font-bold hover:bg-white/10 transition-all duration-300 hover:scale-105 border border-white/20 hover:border-white/40 min-w-0 flex-1 max-w-[150px]"
+          class:primary-action={walletEmpty}
+          data-testid="home-receive"
           onclick={(e) => {
             e.stopPropagation();
             goto(`/${user.username}/receive`);
@@ -310,8 +322,7 @@
               width="22"
               class="flex-shrink-0"
             ></iconify-icon>
-            <span
-              class="text-[11px] sm:text-xs sm:truncate sm:w-full hidden sm:block"
+            <span class="text-[11px] sm:text-xs sm:truncate sm:w-full"
               >Receive</span
             >
           </span>
@@ -331,8 +342,7 @@
               width="22"
               class="flex-shrink-0"
             ></iconify-icon>
-            <span
-              class="text-[11px] sm:text-xs sm:truncate sm:w-full hidden sm:block"
+            <span class="text-[11px] sm:text-xs sm:truncate sm:w-full"
               >Send</span
             >
           </span>
@@ -353,7 +363,7 @@
                 width="22"
                 class="flex-shrink-0"
               ></iconify-icon>
-              <div class="flex flex-col gap-[1px] hidden sm:block">
+              <div class="flex flex-col gap-[1px]">
                 <span class="text-[11px] sm:text-xs sm:truncate sm:w-full"
                   >Swap</span
                 >
@@ -365,6 +375,7 @@
         <button
           aria-label="Buy Bitcoin"
           class="glass rounded-xl py-4 sm:py-3 px-3 sm:px-2 font-bold hover:bg-white/10 transition-all duration-300 hover:scale-105 border border-white/20 hover:border-white/40 min-w-0 flex-1 max-w-[150px]"
+          class:primary-action={walletEmpty}
           onclick={(e) => {
             e.stopPropagation();
             showBuyBitcoin = true;
@@ -378,9 +389,7 @@
               width="22"
               class="flex-shrink-0"
             ></iconify-icon>
-            <span
-              class="text-[11px] sm:text-xs sm:truncate sm:w-full hidden sm:block"
-              >Buy</span
+            <span class="text-[11px] sm:text-xs sm:truncate sm:w-full">Buy</span
             >
           </span>
         </button>
@@ -396,8 +405,7 @@
           >
             <iconify-icon icon="ph:scan-bold" width="22" class="flex-shrink-0"
             ></iconify-icon>
-            <span
-              class="text-[11px] sm:text-xs sm:truncate sm:w-full hidden sm:block"
+            <span class="text-[11px] sm:text-xs sm:truncate sm:w-full"
               >Scan</span
             >
           </span>
@@ -537,6 +545,14 @@
 {/if}
 
 <style>
+  /* Receive and Buy stand out while the wallet is empty. */
+  .primary-action {
+    background: linear-gradient(135deg, #22d3ee 0%, #0891b2 100%);
+    border-color: rgba(103, 232, 249, 0.9);
+    color: white;
+    box-shadow: 0 8px 24px rgba(34, 211, 238, 0.3);
+  }
+
   @keyframes float {
     0%,
     100% {

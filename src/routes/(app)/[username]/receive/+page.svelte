@@ -27,6 +27,7 @@
   import { paymentReceived } from "$lib/stores/paymentEvents";
   import { ASSET_IDS } from "$lib/assets";
   import { PUBLIC_DGEN_URL } from "$env/static/public";
+  import { deferBackupPrompt, shouldPromptBackup } from "$lib/backupStatus";
 
   let { data } = $props();
 
@@ -75,6 +76,57 @@
   let showLightningAddress = $state(false); // Controls Lightning Address special view
   let autoRegisteringAddress = $state(false);
   let showEditModal = $state(false);
+
+  // Merchant mode: the amount pad and Lightning invoice QR come first (for
+  // shops taking payments). Off by default: the main view is the reusable
+  // Lightning address, which needs no amount. Remembered on this device.
+  const MERCHANT_MODE_KEY = "dgen_receive_merchant_mode";
+  let merchantMode = $state(false);
+  // Asked right before money first comes in, until the backup is confirmed.
+  let showBackupPrompt = $state(false);
+
+  const setMerchantMode = (on) => {
+    merchantMode = on;
+    try {
+      localStorage.setItem(MERCHANT_MODE_KEY, on ? "1" : "0");
+    } catch {}
+    // Back to the main view of the chosen mode.
+    showMoreOptions = false;
+    showMoreOptionsExpanded = false;
+    showLightningAddress = false;
+    invoiceText = "";
+    hash = "";
+    id = undefined;
+    amount = undefined;
+    invoiceType = types.lightning;
+  };
+
+  // The simple main view (merchant mode off, nothing else picked yet).
+  let simpleView = $derived(
+    !merchantMode &&
+      !showMoreOptions &&
+      !showLightningAddress &&
+      !invoiceText &&
+      !updating &&
+      invoiceType === types.lightning,
+  );
+
+  const openBitcoinAddress = () => {
+    showMoreOptions = true;
+    showMoreOptionsExpanded = false;
+    showLightningAddress = false;
+    setType(types.bitcoin);
+  };
+
+  const openLiquid = () => {
+    showMoreOptions = true;
+    showMoreOptionsExpanded = false;
+    showLightningAddress = false;
+    invoiceType = types.liquid;
+    invoiceText = "";
+    hash = "";
+    id = undefined;
+  };
 
   // Payment received animation state
   let showingSuccess = $state(false);
@@ -595,6 +647,13 @@
     $showQr = true;
 
     let address_type = $page.url.searchParams.get("address_type");
+    try {
+      merchantMode = localStorage.getItem(MERCHANT_MODE_KEY) === "1";
+    } catch {}
+    if (user?.id === subject?.id) {
+      showBackupPrompt = shouldPromptBackup(user?.id || user?.username);
+    }
+
     let showParam = $page.url.searchParams.get("show");
 
     if (showParam === "lightning-address") {
@@ -644,6 +703,50 @@
     </div>
   {/if}
 
+  <!-- Backup prompt: right before money first comes in -->
+  {#if showBackupPrompt}
+    <div
+      class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="backup-prompt-title"
+      data-testid="backup-prompt"
+    >
+      <div
+        class="w-full sm:max-w-md glass bg-gray-900/95 border-2 border-white/20 rounded-t-3xl sm:rounded-2xl p-6 space-y-4 text-white"
+      >
+        <h2 id="backup-prompt-title" class="text-xl font-bold">
+          Back up your wallet before adding money
+        </h2>
+        <p class="text-white/80 text-sm">
+          Your money is tied to 12 secret words, not to your username and
+          password. If you lose this phone or clear this browser, those 12 words
+          are the only way to get your money back.
+        </p>
+        <p class="text-white/60 text-sm">
+          It takes about a minute: write the words on paper, then type 3 of them
+          back.
+        </p>
+        <div class="flex flex-col gap-2">
+          <button
+            type="button"
+            class="btn btn-accent w-full"
+            onclick={() => goto("/settings/security?backup=1")}
+            >Back up now</button
+          >
+          <button
+            type="button"
+            class="btn w-full"
+            onclick={() => {
+              deferBackupPrompt(user?.id || user?.username);
+              showBackupPrompt = false;
+            }}>Do it later</button
+          >
+        </div>
+      </div>
+    </div>
+  {/if}
+
   <!-- Content Container -->
   <div
     class="invoice container mx-auto max-w-xl px-4 py-4 sm:py-6 relative z-10"
@@ -655,6 +758,25 @@
         <h1 class="text-4xl md:text-5xl font-bold mb-2">
           <span class="gradient-text">Receive</span>
         </h1>
+      </div>
+
+      <div class="flex justify-center mt-1">
+        <label
+          class="flex items-center gap-2 cursor-pointer text-sm text-white/70"
+        >
+          <input
+            type="checkbox"
+            class="toggle toggle-sm toggle-accent"
+            name="merchant-mode"
+            data-testid="merchant-mode"
+            checked={merchantMode}
+            onchange={(e) => setMerchantMode(e.currentTarget.checked)}
+          />
+          <span class="font-semibold">Merchant mode</span>
+          <span class="text-white/50 hidden sm:inline"
+            >(type an amount, show an invoice)</span
+          >
+        </label>
       </div>
 
       <!-- More deposit options - Collapsed compact buttons -->
@@ -790,7 +912,7 @@
       {/if}
 
       <!-- More deposit options button (when collapsed state not yet activated) -->
-      {#if !showMoreOptions && !showLightningAddress}
+      {#if merchantMode && !showMoreOptions && !showLightningAddress}
         <div class="flex flex-col items-center justify-center mt-4 gap-1">
           <button
             class="text-base text-white/60 hover:text-white transition-all duration-300 flex items-center gap-2 hover:gap-3"
@@ -918,8 +1040,7 @@
                     class="flex items-start sm:items-center justify-between sm:justify-start gap-2 mb-1"
                   >
                     <h3 class="font-bold text-white text-lg">
-                      Bitcoin<br class="sm:hidden" />
-                      <span class="text-sm sm:inline">(on-chain)</span>
+                      Bitcoin address
                     </h3>
                     <span
                       class="badge badge-sm bg-orange-400/20 text-orange-400 border-orange-400/30 flex-shrink-0"
@@ -1099,7 +1220,121 @@
     <div
       class="premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 space-y-4 animate-scaleIn"
     >
-      {#if showMoreOptions && showLightningAddress}
+      {#if simpleView}
+        <!-- Simple view (merchant mode off): the reusable Lightning address -->
+        <div class="space-y-4" data-testid="receive-simple">
+          <div class="text-center">
+            <p
+              class="text-sm text-white/60 uppercase tracking-wide font-semibold"
+            >
+              Your Lightning address
+            </p>
+            <p class="text-xs text-white/50 mt-1">
+              Reusable. Share it or scan it, no amount needed.
+            </p>
+          </div>
+
+          {#if lightningAddress}
+            <div class="flex justify-center">
+              <div
+                class="bg-white p-4 rounded-2xl shadow-2xl shadow-dgen-aqua/20"
+              >
+                <Qr text={lightningAddress} width={260} />
+              </div>
+            </div>
+            <div class="px-2">
+              <button
+                type="button"
+                class="w-full flex items-center justify-between gap-3 rounded-xl bg-black/40 border border-white/20 hover:border-dgen-aqua/60 px-4 py-3 transition-colors"
+                onclick={() => copy(lightningAddress)}
+                aria-label="Copy Lightning address"
+              >
+                <code
+                  class="font-mono text-sm sm:text-base text-white break-all text-left"
+                  >{lightningAddress}</code
+                >
+                <span
+                  class="flex items-center gap-1 text-sm font-semibold text-dgen-aqua flex-shrink-0"
+                >
+                  <iconify-icon icon="ph:copy-bold" width="16"></iconify-icon>
+                  Copy
+                </span>
+              </button>
+            </div>
+          {:else if autoRegisteringAddress}
+            <div class="text-center py-10">
+              <span class="loading loading-spinner loading-lg text-dgen-aqua"
+              ></span>
+              <p class="text-sm text-white/70 mt-3">
+                Setting up your Lightning address...
+              </p>
+            </div>
+          {:else}
+            <div class="text-center py-6 px-4 space-y-3">
+              <p class="text-sm text-white/70">
+                Your Lightning address is not ready yet. You can still receive
+                with an amount or the options below.
+              </p>
+              <button
+                type="button"
+                class="btn btn-sm glass border border-dgen-aqua/40"
+                onclick={() => {
+                  autoRegisteringAddress = true;
+                  autoRegisterLightningAddress();
+                }}>Try again</button
+              >
+            </div>
+          {/if}
+
+          <div class="grid grid-cols-1 gap-2 px-2 pt-2">
+            <button
+              type="button"
+              class="btn glass border-2 border-yellow-400/40 hover:border-yellow-400 justify-start gap-3"
+              onclick={() => setType(types.lightning)}
+            >
+              <iconify-icon
+                icon="ph:lightning-fill"
+                class="text-yellow-300"
+                width="20"
+              ></iconify-icon>
+              <span class="flex flex-col items-start">
+                <span class="font-semibold">Add amount</span>
+                <span class="text-xs text-white/60 font-normal"
+                  >Make a Lightning invoice for an exact amount</span
+                >
+              </span>
+            </button>
+            <button
+              type="button"
+              class="btn glass border-2 border-orange-400/40 hover:border-orange-400 justify-start gap-3"
+              onclick={openBitcoinAddress}
+            >
+              <iconify-icon icon="cryptocurrency:btc" width="20"></iconify-icon>
+              <span class="font-semibold">Bitcoin address</span>
+            </button>
+            <button
+              type="button"
+              class="btn glass border-2 border-blue-400/40 hover:border-blue-400 justify-start gap-3"
+              onclick={openLiquid}
+            >
+              <iconify-icon icon="ph:drop-fill" class="text-blue-300" width="20"
+              ></iconify-icon>
+              <span class="font-semibold">Liquid (L-BTC / USDt)</span>
+            </button>
+          </div>
+
+          <div class="text-center pt-4 pb-2">
+            <button
+              class="text-base text-white hover:text-white/90 transition-colors flex items-center justify-center gap-2 mx-auto font-semibold"
+              onclick={() => goto("/payments")}
+            >
+              <iconify-icon icon="ph:clock-counter-clockwise-bold" width="18"
+              ></iconify-icon>
+              Transaction History
+            </button>
+          </div>
+        </div>
+      {:else if showMoreOptions && showLightningAddress}
         <!-- Lightning Address View (when clicked from More deposit options) -->
         <div class="space-y-4">
           {#if autoRegisteringAddress}
@@ -1571,7 +1806,19 @@
     <button
       class="glass border-2 border-white/60 hover:border-white/90 hover:bg-white/30 shadow-2xl hover:shadow-white/20 rounded-full px-8 py-3 font-bold text-lg transition-all pointer-events-auto flex items-center gap-3"
       style="box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);"
-      onclick={() => window.history.back()}
+      onclick={() => {
+        // Simple view showing an invoice: go back to the simple view.
+        if (!merchantMode && (invoiceText || updating)) {
+          updating = false;
+          invoiceText = "";
+          hash = "";
+          id = undefined;
+          amount = undefined;
+          invoiceType = types.lightning;
+          return;
+        }
+        window.history.back();
+      }}
     >
       <iconify-icon icon="ph:arrow-left-bold" width="24"></iconify-icon>
       <span>Back</span>

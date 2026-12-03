@@ -13,10 +13,11 @@
     {
       number: "01",
       title: "Create Your Account",
-      time: "Can be done in less than 10 seconds",
+      time: "Takes about a minute",
       description:
-        "Sign up with just a username (email is optional). Your account is ready instantly - no complicated setup required.",
-      mobileDescription: "Sign up with a username. Ready instantly.",
+        "Pick a username and password (email is optional), set a PIN, and your wallet opens. Then write down your 12 words: they are the only way to restore your money on a new device.",
+      mobileDescription:
+        "Pick a username and password, set a PIN, then back up your 12 words.",
       icon: "ph:rocket-launch-bold",
       action: "Click 'Create Account'",
       visual: "🚀",

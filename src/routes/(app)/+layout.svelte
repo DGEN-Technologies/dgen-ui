@@ -62,6 +62,8 @@
   // Set when the stored wallet is not usable (none, missing, unreadable,
   // unavailable). Shows the WalletSetup screen instead of creating a wallet.
   let walletSetup = $state(null);
+  // Shown once right after a new wallet is created on the setup screen.
+  let walletReady = $state(false);
   // Set while the wallet waits for the PIN (security review H1).
   let needsUnlock = $state(false);
   let walletInitialized = $state(false); // Track if wallet has been initialized
@@ -932,16 +934,74 @@
       walletSetup = null;
       walletInitialized = false;
     }}
-    onComplete={() => {
+    onComplete={(result) => {
       try {
         localStorage.setItem(
           `dgen_wallet_register_pending_${walletSetup?.userId}`,
           "1",
         );
       } catch {}
+      if (result?.created) {
+        // A new wallet opens straight away: no reload (which would ask for
+        // the PIN again). The effect above opens the saved wallet.
+        walletSetup = null;
+        walletInitialized = false;
+        walletReady = true;
+        return;
+      }
       window.location.reload();
     }}
   />
+{/if}
+
+{#if browser && user && walletReady && !walletSetup && !needsUnlock}
+  <div
+    class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xl flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="wallet-ready-title"
+    data-testid="wallet-ready"
+  >
+    <div
+      class="w-full max-w-md glass bg-white/10 border-2 border-white/20 rounded-2xl p-6 space-y-5 text-white text-center"
+    >
+      <iconify-icon
+        icon="ph:check-circle-fill"
+        class="text-green-400"
+        width="56"
+      ></iconify-icon>
+      <h1 id="wallet-ready-title" class="text-2xl font-bold">
+        Your wallet is ready
+      </h1>
+      <p class="text-white/80">
+        Add some Bitcoin to get started. You can back up your 12 words any time
+        from the home screen or Settings, Security.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button
+          type="button"
+          class="btn btn-accent grow"
+          onclick={() => {
+            walletReady = false;
+            goto(`/${user.username}/receive`);
+          }}>Receive</button
+        >
+        <button
+          type="button"
+          class="btn grow"
+          onclick={() => {
+            walletReady = false;
+            goto(`/${user.username}?buy=1`);
+          }}>Buy Bitcoin</button
+        >
+      </div>
+      <button
+        type="button"
+        class="text-sm text-white/60 underline"
+        onclick={() => (walletReady = false)}>Go to my wallet</button
+      >
+    </div>
+  </div>
 {/if}
 
 {#if walletInitError}

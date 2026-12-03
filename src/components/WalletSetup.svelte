@@ -5,8 +5,11 @@
    * Shown by the app layout whenever the stored wallet is not usable, and by
    * Settings > Security to replace a wallet. It is the ONLY place a new
    * recovery phrase is generated, and only after the user asks for one.
-   * A new phrase is saved only after the user has confirmed their backup by
-   * typing back some of its words.
+   *
+   * "Create a new wallet" saves the new phrase straight away so the wallet
+   * opens and works at once (the Trust Wallet way). Backing up the 12 words
+   * (show them, tick, type back 3) is offered afterwards: from the home
+   * banner, Settings > Security, and right before money first comes in.
    *
    * status:
    * - "none": no wallet on this device and none known for this account.
@@ -16,9 +19,12 @@
    *   kept untouched; restore with the recovery phrase or retry.
    * - "unavailable": browser storage could not be opened at all.
    * - "replace": started from Settings to replace the current wallet.
+   * - "backup": back up the CURRENT wallet's phrase (passed in `mnemonic`).
+   *   Nothing is saved; passing the check marks the backup as confirmed.
    */
   import { onDestroy } from "svelte";
   import { phraseWords, wrongBackupWords } from "$lib/backupCheck";
+  import { clearBackupConfirmed, setBackupConfirmed } from "$lib/backupStatus";
 
   let {
     user,
@@ -26,12 +32,15 @@
     onRetry = () => {},
     onComplete = () => {},
     onCancel = null,
+    mnemonic = "",
   } = $props();
 
   const START_OVER_TEXT = "START A NEW WALLET";
 
-  let step = $state(status === "replace" ? "create-show" : "intro");
-  let phrase = $state("");
+  let step = $state(
+    status === "replace" || status === "backup" ? "create-show" : "intro",
+  );
+  let phrase = $state(status === "backup" ? mnemonic : "");
   let backedUp = $state(false);
   let checks = $state([]);
   let answers = $state({});
@@ -67,7 +76,29 @@
     phrase = generateMnemonic();
     backedUp = false;
     answers = {};
-    step = "create-show";
+    if (status === "replace") {
+      // Replacing a wallet from Settings keeps the full backup check first.
+      step = "create-show";
+      return;
+    }
+    // A brand new wallet is saved right away so it works at once. The
+    // backup check is offered later and the home banner stays until then.
+    busy = true;
+    try {
+      await save(phrase, replaceExisting);
+      phrase = "";
+      clearBackupConfirmed(userId());
+      onComplete({ created: true });
+    } catch (e) {
+      phrase = "";
+      console.error("[WalletSetup] Could not save new wallet:", e?.name);
+      errorText =
+        e?.code === "WALLET_EXISTS"
+          ? "A different wallet is already saved on this device, so nothing was changed."
+          : "The wallet could not be created. Nothing was changed. Please try again.";
+    } finally {
+      busy = false;
+    }
   };
 
   if (status === "replace") {
@@ -104,10 +135,19 @@
       return;
     }
 
+    if (status === "backup") {
+      // The phrase is already saved; this only confirms the written copy.
+      setBackupConfirmed(userId());
+      phrase = "";
+      onComplete({ backedUp: true });
+      return;
+    }
+
     busy = true;
     try {
       await save(phrase, replaceExisting);
       phrase = "";
+      setBackupConfirmed(userId());
       onComplete({ created: true });
     } catch (e) {
       console.error("[WalletSetup] Could not save new wallet:", e?.name);
@@ -142,6 +182,8 @@
       // archived (kept on this device) before the restored phrase is saved.
       await save(input, status === "unreadable" || status === "replace");
       restoreInput = "";
+      // Restoring means the user has their 12 words written down.
+      setBackupConfirmed(userId());
       onComplete({ restored: true });
     } catch (e) {
       console.error("[WalletSetup] Restore failed:", e?.name);
@@ -175,7 +217,7 @@
 </script>
 
 <div
-  class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xl overflow-y-auto flex items-start sm:items-center justify-center p-3 sm:p-6"
+  class="fixed inset-0 z-[70] bg-black/80 backdrop-blur-xl overflow-y-auto flex items-start sm:items-center justify-center p-3 sm:p-6"
   role="dialog"
   aria-modal="true"
   aria-labelledby="wallet-setup-title"
@@ -194,11 +236,18 @@
           Your wallet is stored only on this device. Create a new wallet, or
           restore one you already have with its recovery phrase.
         </p>
+        <p class="text-white/80 text-sm" data-testid="account-wallet-note">
+          Your username and password open your account. Your money is tied to
+          your 12 words. To use this wallet on a new phone or browser, you need
+          your 12 words.
+        </p>
         <div class="flex flex-col gap-3">
           <button
             type="button"
             class="btn btn-accent w-full"
-            onclick={() => startCreate(false)}>Create a new wallet</button
+            disabled={busy}
+            onclick={() => startCreate(false)}
+            >{busy ? "Creating your wallet..." : "Create a new wallet"}</button
           >
           <button
             type="button"
@@ -213,6 +262,11 @@
         <p class="text-white/80">
           This account already has a wallet, but it is not saved in this browser
           or on this device. Enter your 12-word recovery phrase to restore it.
+        </p>
+        <p class="text-white/80 text-sm" data-testid="account-wallet-note">
+          Your username and password open your account. Your money is tied to
+          your 12 words. To use this wallet on a new phone or browser, you need
+          your 12 words.
         </p>
         <p class="text-white/60 text-sm">
           Still have the device or browser you used before? Open DGEN there and
@@ -288,7 +342,9 @@
       {/if}
     {:else if step === "create-show"}
       <h1 id="wallet-setup-title" class="text-2xl font-bold text-center">
-        Write down your recovery phrase
+        {status === "backup"
+          ? "Back up your 12 words"
+          : "Write down your recovery phrase"}
       </h1>
       <p class="text-white/80">
         These 12 words are the only way to recover your wallet if you lose this

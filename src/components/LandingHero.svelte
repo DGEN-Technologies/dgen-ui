@@ -259,8 +259,8 @@
     >
       <div class="dg-chip inline-block">
         <p class="font-medium text-sm sm:text-base">
-          ⚠️ This website/app is in Beta and not finalized. Use at your own
-          risk.
+          DGEN Wallet is in beta. We are still improving it, so start with small
+          amounts.
         </p>
       </div>
     </div>
@@ -367,10 +367,7 @@
         >
           <span
             class="dg-tagline font-medium text-base sm:text-xl whitespace-nowrap"
-            >💎 Create Account In Seconds</span
-          >
-          <span class="dg-tagline font-medium text-base sm:text-xl"
-            >(Literally)</span
+            >💎 Self custody Bitcoin, simple to use</span
           >
         </div>
       </div>
