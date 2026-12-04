@@ -309,9 +309,11 @@ export async function createReceiveRequest(
     const sdk = getSparkSdk();
     if (!sdk) throw new Error("Spark rail unavailable");
 
+    // newAddress: true rotates to a fresh deposit address. Previous
+    // addresses stay valid and are still monitored.
     const paymentMethod =
       method === "bitcoin"
-        ? ({ type: "bitcoinAddress" } as const)
+        ? ({ type: "bitcoinAddress", newAddress: true } as const)
         : ({
             type: "bolt11Invoice",
             description: opts.description ?? "",
