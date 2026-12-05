@@ -10,6 +10,12 @@
 
 const confirmedKey = (userId: string) => `dgen_backup_confirmed_${userId}`;
 const laterKey = (userId: string) => `dgen_backup_later_${userId}`;
+const homeLaterKey = (userId: string) => `dgen_backup_home_later_${userId}`;
+const homeShowCountKey = (userId: string) => `dgen_backup_home_shows_${userId}`;
+const homeShownSessionKey = (userId: string) =>
+  `dgen_backup_home_shown_${userId}`;
+
+export const MAX_HOME_BACKUP_SHOWS = 5;
 
 const local = (): Storage | null => {
   try {
@@ -39,6 +45,8 @@ export function setBackupConfirmed(userId: string | null | undefined): void {
   try {
     local()?.setItem(confirmedKey(userId), "1");
     session()?.removeItem(laterKey(userId));
+    session()?.removeItem(homeLaterKey(userId));
+    session()?.removeItem(homeShownSessionKey(userId));
   } catch {}
 }
 
@@ -47,6 +55,9 @@ export function clearBackupConfirmed(userId: string | null | undefined): void {
   if (!userId) return;
   try {
     local()?.removeItem(confirmedKey(userId));
+    local()?.removeItem(homeShowCountKey(userId));
+    session()?.removeItem(homeLaterKey(userId));
+    session()?.removeItem(homeShownSessionKey(userId));
   } catch {}
 }
 
@@ -62,4 +73,49 @@ export function deferBackupPrompt(userId: string | null | undefined): void {
 export function shouldPromptBackup(userId: string | null | undefined): boolean {
   if (!userId || isBackupConfirmed(userId)) return false;
   return session()?.getItem(laterKey(userId)) !== "1";
+}
+
+const readCount = (userId: string): number => {
+  const n = Number.parseInt(
+    local()?.getItem(homeShowCountKey(userId)) || "0",
+    10,
+  );
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+/** Whether the home backup card should be shown this visit. */
+export function shouldShowHomeBackupBanner(
+  userId: string | null | undefined,
+): boolean {
+  if (!userId || isBackupConfirmed(userId)) return false;
+  if (readCount(userId) >= MAX_HOME_BACKUP_SHOWS) return false;
+  return session()?.getItem(homeLaterKey(userId)) !== "1";
+}
+
+/** Count this visit once. Later visits in the same session do not add to the cap. */
+export function recordHomeBackupBannerShown(
+  userId: string | null | undefined,
+): void {
+  if (!userId || isBackupConfirmed(userId)) return;
+  if (session()?.getItem(homeShownSessionKey(userId)) === "1") return;
+  const next = Math.min(readCount(userId) + 1, MAX_HOME_BACKUP_SHOWS);
+  try {
+    local()?.setItem(homeShowCountKey(userId), String(next));
+    session()?.setItem(homeShownSessionKey(userId), "1");
+  } catch {}
+}
+
+/** Hide the home backup card for the rest of this visit only. */
+export function deferHomeBackupBanner(userId: string | null | undefined): void {
+  if (!userId) return;
+  try {
+    session()?.setItem(homeLaterKey(userId), "1");
+  } catch {}
+}
+
+export function getHomeBackupBannerShows(
+  userId: string | null | undefined,
+): number {
+  if (!userId) return 0;
+  return readCount(userId);
 }

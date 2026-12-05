@@ -83,7 +83,14 @@ export const actions = {
     console.log(
       "[Register Action] Registration successful, redirecting to profile",
     );
-    // Redirect directly to profile - wallet will be auto-generated
+    // Short-lived flag so the app can create a wallet automatically for
+    // this new account only. Existing sign-ins never get this cookie.
+    cookies.set("dgen_just_registered", username, {
+      path: "/",
+      httpOnly: false,
+      maxAge: 10 * 60,
+      sameSite: "lax",
+    });
     redirect(307, `/${username}`);
   },
 };

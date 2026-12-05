@@ -3,8 +3,9 @@
    * Wallet setup and recovery screen.
    *
    * Shown by the app layout whenever the stored wallet is not usable, and by
-   * Settings > Security to replace a wallet. It is the ONLY place a new
-   * recovery phrase is generated, and only after the user asks for one.
+   * Settings > Security to replace a wallet. A new recovery phrase is
+   * generated here: automatically after a new registration, or when the user
+   * asks for one. Existing accounts on a new device are asked to restore.
    *
    * "Create a new wallet" saves the new phrase straight away so the wallet
    * opens and works at once (the Trust Wallet way). Backing up the 12 words
@@ -29,6 +30,7 @@
   let {
     user,
     status = "none",
+    autoCreate = false,
     onRetry = () => {},
     onComplete = () => {},
     onCancel = null,
@@ -53,6 +55,7 @@
   let errorText = $state("");
   // True when the save may replace a stored record (it is archived first).
   let replaceExisting = $state(status === "replace");
+  let creating = $state(!!autoCreate && status === "none");
 
   let words = $derived(phraseWords(phrase));
 
@@ -91,6 +94,7 @@
       onComplete({ created: true });
     } catch (e) {
       phrase = "";
+      creating = false;
       console.error("[WalletSetup] Could not save new wallet:", e?.name);
       errorText =
         e?.code === "WALLET_EXISTS"
@@ -103,6 +107,10 @@
 
   if (status === "replace") {
     startCreate(true);
+  }
+
+  if (autoCreate && status === "none") {
+    startCreate(false);
   }
 
   const goVerify = () => {
@@ -227,51 +235,32 @@
   <div
     class="w-full max-w-xl glass bg-white/10 border-2 border-white/20 rounded-2xl p-4 sm:p-6 space-y-5 text-white"
   >
-    {#if step === "intro"}
-      {#if status === "none"}
-        <h1 id="wallet-setup-title" class="text-2xl font-bold text-center">
-          Set up your wallet
-        </h1>
-        <p class="text-white/80">
-          Your wallet is stored only on this device. Create a new wallet, or
-          restore one you already have with its recovery phrase.
-        </p>
-        <p class="text-white/80 text-sm" data-testid="account-wallet-note">
-          Your username and password open your account. Your money is tied to
-          your 12 words. To use this wallet on a new phone or browser, you need
-          your 12 words.
-        </p>
-        <div class="flex flex-col gap-3">
-          <button
-            type="button"
-            class="btn btn-accent w-full"
-            disabled={busy}
-            onclick={() => startCreate(false)}
-            >{busy ? "Creating your wallet..." : "Create a new wallet"}</button
-          >
-          <button
-            type="button"
-            class="btn w-full"
-            onclick={() => (step = "restore")}>I have a recovery phrase</button
-          >
-        </div>
-      {:else if status === "missing"}
+    {#if creating && !errorText}
+      <h1 id="wallet-setup-title" class="text-2xl font-bold text-center">
+        Setting up your wallet
+      </h1>
+      <p class="text-white/80 text-center">Creating your Bitcoin wallet...</p>
+    {:else if step === "intro"}
+      {#if status === "none" || status === "missing"}
         <h1 id="wallet-setup-title" class="text-2xl font-bold text-center">
           Restore your wallet
         </h1>
-        <p class="text-white/80">
-          This account already has a wallet, but it is not saved in this browser
-          or on this device. Enter your 12-word recovery phrase to restore it.
-        </p>
-        <p class="text-white/80 text-sm" data-testid="account-wallet-note">
-          Your username and password open your account. Your money is tied to
-          your 12 words. To use this wallet on a new phone or browser, you need
-          your 12 words.
-        </p>
-        <p class="text-white/60 text-sm">
-          Still have the device or browser you used before? Open DGEN there and
-          back up your recovery phrase from Settings, Security first.
-        </p>
+        {#if status === "missing"}
+          <p class="text-white/80">
+            This account already has a wallet, but it is not saved in this
+            browser or on this device. Enter your 12-word recovery phrase to
+            restore it.
+          </p>
+          <p class="text-white/60 text-sm">
+            Still have the device or browser you used before? Open DGEN there
+            and back up your recovery phrase from Settings, Security first.
+          </p>
+        {:else}
+          <p class="text-white/80">
+            No wallet is saved in this browser. If you already have a DGEN
+            wallet, restore it with your recovery phrase.
+          </p>
+        {/if}
         <div class="flex flex-col gap-3">
           <button
             type="button"
@@ -279,17 +268,27 @@
             onclick={() => (step = "restore")}
             >Restore with recovery phrase</button
           >
-          <button type="button" class="btn w-full" onclick={logout}
-            >Log out</button
-          >
           <button
             type="button"
-            class="text-sm text-white/60 underline"
+            class="btn w-full"
             onclick={() => {
               errorText = "";
               step = "start-over";
-            }}>I lost my recovery phrase</button
+            }}>Create a new wallet instead</button
           >
+          {#if status === "missing"}
+            <button type="button" class="btn w-full" onclick={logout}
+              >Log out</button
+            >
+            <button
+              type="button"
+              class="text-sm text-white/60 underline"
+              onclick={() => {
+                errorText = "";
+                step = "start-over";
+              }}>I lost my recovery phrase</button
+            >
+          {/if}
         </div>
       {:else if status === "unreadable"}
         <h1 id="wallet-setup-title" class="text-2xl font-bold text-center">

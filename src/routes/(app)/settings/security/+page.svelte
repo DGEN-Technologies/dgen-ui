@@ -1193,12 +1193,13 @@
         <h3
           class="text-base sm:text-lg lg:text-xl font-bold gradient-text mb-1 lg:mb-2"
         >
-          Replace Wallet (Advanced)
+          Restore wallet from recovery phrase
         </h3>
         <p class="text-white/60 mb-2 lg:mb-4 text-xs sm:text-sm">
-          Import a different wallet using a 12-word seed phrase. This will
-          completely replace your current wallet. Only use this if you want to
-          switch to a different wallet.
+          Restore a wallet using your 12-word recovery phrase. If a wallet is
+          already saved on this device, it will be replaced only after you
+          confirm. Money in the current wallet can only be reached with its own
+          recovery phrase.
         </p>
 
         {#if !showRestore}
@@ -1220,7 +1221,9 @@
               width="16"
               class="relative z-10 group-hover:rotate-180 transition-transform duration-500 flex-shrink-0 lg:w-5"
             ></iconify-icon>
-            <span class="relative z-10">Import from Seed Phrase</span>
+            <span class="relative z-10"
+              >Restore wallet from recovery phrase</span
+            >
           </button>
         {:else}
           <div class="space-y-2 lg:space-y-4 animate-scaleIn">
@@ -1237,12 +1240,12 @@
                   <p
                     class="font-bold text-red-400 text-xs lg:text-base uppercase tracking-wide mb-1 lg:mb-2"
                   >
-                    ⚠️ Warning - This Will Replace Your Wallet!
+                    Warning: this can replace the wallet on this device
                   </p>
                   <p class="text-white/90 text-xs lg:text-sm mb-1 lg:mb-2">
-                    Importing a seed will create a completely new wallet. Your
-                    old seed phrase will still work if you need to restore it
-                    later.
+                    If a wallet is already saved here, restoring another phrase
+                    will replace it. Any money in the current wallet can only be
+                    reached with its own recovery phrase.
                   </p>
                   <p
                     class="text-white/80 text-xs lg:text-sm font-semibold mb-1"
