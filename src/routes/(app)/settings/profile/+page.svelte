@@ -5,6 +5,8 @@
   import { page } from "$app/stores";
   import PasswordInput from "$comp/PasswordInput.svelte";
   import Qr from "$comp/Qr.svelte";
+  import ImageCropModal from "$comp/ImageCropModal.svelte";
+  import { cropSourceUrl } from "$lib/imageCrop";
   import { PUBLIC_DGEN_URL } from "$env/static/public";
 
   let { data } = $props();
@@ -37,24 +39,51 @@
 
   let tooLarge = $state({});
 
+  let crop = $state(null);
+
   let handleFile = async ({ target }, type) => {
     tooLarge[type] = false;
     let file = target.files[0];
+    target.value = "";
     if (!file) return;
 
     if (file.size > 10000000) return (tooLarge[type] = true);
 
     var reader = new FileReader();
-    reader.onload = async (e) => {
-      if (type === "picture") {
-        $avatar = { id, file, type, progress, src: e.target.result };
-      } else if (type === "banner") {
-        $bannerStore = { id, file, type, progress, src: e.target.result };
-      }
+    reader.onload = (e) => {
+      crop = {
+        src: e.target.result,
+        kind: type === "picture" ? "avatar" : "banner",
+      };
     };
 
     reader.readAsDataURL(file);
   };
+
+  let applyCrop = (file, dataUrl, kind) => {
+    if (kind === "avatar") {
+      $avatar = { id, file, type: "picture", progress, src: dataUrl };
+    } else {
+      $bannerStore = { id, file, type: "banner", progress, src: dataUrl };
+    }
+    crop = null;
+  };
+
+  let adjustExisting = (kind) => {
+    const raw =
+      kind === "avatar" ? $avatar?.src || picture : $bannerStore?.src || banner;
+    if (!raw || raw === "undefined") return;
+    crop = { src: cropSourceUrl(raw), kind };
+  };
+
+  let hasAvatar = $derived(
+    $avatar?.src ||
+      (picture && picture !== "undefined" && picture !== undefined),
+  );
+  let hasBanner = $derived(
+    $bannerStore?.src ||
+      (banner && banner !== "undefined" && banner !== undefined),
+  );
 
   let url = $derived(`${$page.url.host}/${username}`);
   let full = $derived(`${$page.url.protocol}//${url}`);
@@ -133,8 +162,8 @@
         {@const avatarSrc = $avatar?.src || picture}
         <div
           class="relative rounded-full overflow-hidden text-center w-14 h-14 md:w-16 md:h-16 hover:scale-110 transition-transform cursor-pointer group border border-purple-500/50 md:border-2 hover:border-purple-500 hover:shadow-2xl hover:shadow-purple-500/50"
-          onclick={selectAvatar}
-          onkeydown={selectAvatar}
+          onclick={() => adjustExisting("avatar")}
+          onkeydown={() => adjustExisting("avatar")}
         >
           {#if avatarSrc}
             <img
@@ -183,16 +212,27 @@
           ></iconify-icon>
           <span class="relative z-10">{$t("user.settings.select")} Photo</span>
         </button>
+        {#if hasAvatar}
+          <button
+            type="button"
+            class="mt-1.5 px-3 py-1.5 md:px-4 md:py-2 rounded-xl md:rounded-2xl text-xs md:text-sm font-semibold border border-white/20 text-white/80 hover:bg-white/10"
+            onclick={() => adjustExisting("avatar")}
+            data-testid="adjust-avatar"
+          >
+            Adjust
+          </button>
+        {/if}
         <input
           type="file"
           class="hidden"
+          accept="image/*"
           bind:this={avatarInput}
           onchange={(e) => handleFile(e, "picture")}
         />
       </div>
     </div>
 
-    {#if tooLarge["avatar"]}
+    {#if tooLarge["picture"]}
       <div
         class="text-red-400 text-xs md:text-sm glass p-2 md:p-2.5 rounded-lg md:rounded-xl border border-red-500/50"
       >
@@ -220,8 +260,8 @@
       {@const bannerSrc = $bannerStore?.src || banner}
       <div
         class="relative group cursor-pointer rounded-xl md:rounded-2xl overflow-hidden"
-        onclick={selectBanner}
-        onkeydown={selectBanner}
+        onclick={() => adjustExisting("banner")}
+        onkeydown={() => adjustExisting("banner")}
       >
         {#if bannerSrc}
           <img
@@ -272,9 +312,20 @@
       ></iconify-icon>
       <span class="relative z-10">{$t("user.settings.select")} Banner</span>
     </button>
+    {#if hasBanner}
+      <button
+        type="button"
+        class="ml-2 px-3 py-1.5 md:px-4 md:py-2 rounded-xl md:rounded-2xl text-xs md:text-sm font-semibold border border-white/20 text-white/80 hover:bg-white/10"
+        onclick={() => adjustExisting("banner")}
+        data-testid="adjust-banner"
+      >
+        Adjust
+      </button>
+    {/if}
     <input
       type="file"
       class="hidden"
+      accept="image/*"
       bind:this={bannerInput}
       onchange={(e) => handleFile(e, "banner")}
     />
@@ -353,3 +404,12 @@
     </div>
   </div> -->
 </div>
+
+{#if crop}
+  <ImageCropModal
+    src={crop.src}
+    kind={crop.kind}
+    oncancel={() => (crop = null)}
+    onconfirm={(file, dataUrl) => applyCrop(file, dataUrl, crop.kind)}
+  />
+{/if}
