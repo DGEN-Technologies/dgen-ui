@@ -373,6 +373,8 @@
         {/if}
         <!-- Buy Bitcoin with MoonPay -->
         <button
+          type="button"
+          data-testid="home-buy-bitcoin"
           aria-label="Buy Bitcoin"
           class="glass rounded-xl py-4 sm:py-3 px-3 sm:px-2 font-bold hover:bg-white/10 transition-all duration-300 hover:scale-105 border border-white/20 hover:border-white/40 min-w-0 flex-1 max-w-[150px]"
           class:primary-action={walletEmpty}

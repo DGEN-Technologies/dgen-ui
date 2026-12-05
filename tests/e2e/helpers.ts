@@ -132,22 +132,48 @@ export const gotoApp = async (page: Page, path: string) => {
   await unlockIfAsked(page, 1_000);
 };
 
-/** The wallet setup screen shows whenever this browser has no usable wallet
- * for the account. Nothing is created automatically any more. */
+/** The wallet setup screen shows when this browser has no usable wallet
+ * and the account was not just registered (new sign-ups create a wallet
+ * on their own and land on the home screen). */
 const setupScreen = (page: Page) => page.getByTestId("wallet-setup");
 
-/** On a fresh account: create a new wallet. It is saved and opens straight
- * away (the backup check is offered later), then shows "Your wallet is
- * ready". Throwaway wallets only. */
+/** On a fresh account: wait for the wallet to be ready on the home screen.
+ * New registrations create a wallet automatically. If the setup screen
+ * still appears, create a wallet from there. Throwaway wallets only. */
 export const createWallet = async (page: Page) => {
   const setup = setupScreen(page);
-  await setup.waitFor({ state: "visible", timeout: 90_000 });
-  await page.getByRole("button", { name: "Create a new wallet" }).click();
-  await setup.waitFor({ state: "detached", timeout: 90_000 });
-  const ready = page.getByTestId("wallet-ready");
-  await ready.waitFor({ state: "visible", timeout: 60_000 });
-  await ready.getByRole("button", { name: "Go to my wallet" }).click();
-  await ready.waitFor({ state: "detached", timeout: 10_000 });
+  const home = page
+    .getByTestId("get-started-card")
+    .or(page.getByTestId("backup-banner"))
+    .or(page.getByTestId("beta-note"));
+  const setupVisible = await setup
+    .waitFor({ state: "visible", timeout: 15_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (setupVisible) {
+    // New sign-ups auto-create and only show this dialog while that runs.
+    const creating = setup.getByText("Creating your Bitcoin wallet");
+    const createInstead = page.getByRole("button", {
+      name: "Create a new wallet instead",
+    });
+    const create = page.getByRole("button", {
+      name: "Create a new wallet",
+      exact: true,
+    });
+    if (await creating.isVisible().catch(() => false)) {
+      // Wait for auto-create to finish. Do not click anything.
+    } else if (await createInstead.isVisible().catch(() => false)) {
+      await createInstead.click();
+      await page
+        .locator("input[name=start-over-confirm]")
+        .fill("START A NEW WALLET");
+      await page.getByRole("button", { name: "Start a new wallet" }).click();
+    } else if (await create.isVisible().catch(() => false)) {
+      await create.click();
+    }
+    await setup.waitFor({ state: "detached", timeout: 90_000 });
+  }
+  await home.first().waitFor({ state: "visible", timeout: 60_000 });
 };
 
 /** Pass the backup check (show the 12 words, tick, type back 3 of them) on
@@ -318,8 +344,10 @@ export const importSeed = async (
     return;
   }
   await gotoApp(page, "/settings/security");
-  await page.getByRole("button", { name: "Import from Seed Phrase" }).click();
-  await page.locator("textarea[placeholder*='12 words']").fill(phrase.trim());
+  await page
+    .getByRole("button", { name: "Restore wallet from recovery phrase" })
+    .click();
+  await page.locator("textarea#restore-mnemonic").fill(phrase.trim());
   await page.getByRole("button", { name: "Restore Wallet" }).click();
   await page.getByRole("button", { name: "YES, REPLACE MY WALLET" }).click();
   await confirmReauth(page, password, "I HAVE MY BACKUP");

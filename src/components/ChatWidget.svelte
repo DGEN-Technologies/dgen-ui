@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { page } from "$app/stores";
   import { renderSafeMarkdown } from "$lib/safeMarkdown";
   import {
     chatErrorCodeForStatus,
@@ -30,6 +31,11 @@
   }
 
   let { apiBase, userId }: Props = $props();
+
+  const formPath = $derived(
+    /^\/(login|register)(\/|$)/.test($page.url.pathname) ||
+      $page.url.pathname.startsWith("/settings"),
+  );
 
   // Config
   const MAX_MESSAGE_LENGTH = 1000;
@@ -443,13 +449,14 @@
 </script>
 
 <!-- Floating button -->
-{#if showPrompt}
+{#if showPrompt && !formPath}
   <div class="prompt-bubble" role="status" aria-live="polite">
     Ask me anything
   </div>
 {/if}
 <button
   class="floating-button"
+  class:chat-hide-on-phone-form={formPath && !isOpen}
   onclick={() => {
     toggleOpen();
     showPrompt = false;
@@ -746,18 +753,20 @@
     border-radius: 2px;
   }
 
-  @media (max-width: 600px) {
+  @media (max-width: 768px) {
     .prompt-bubble {
-      right: calc(16px + var(--widget-floating-size) + 8px);
-      bottom: calc(
-        var(--widget-floating-bottom) + (var(--widget-floating-size) / 2) - 12px
-      );
-      max-width: 70vw;
-      white-space: normal;
+      display: none;
     }
 
-    .prompt-bubble::after {
-      right: -6px;
+    .floating-button {
+      width: 48px;
+      height: 48px;
+      right: 12px;
+      bottom: calc(56px + var(--widget-safe-bottom));
+    }
+
+    .chat-hide-on-phone-form {
+      display: none;
     }
   }
 
