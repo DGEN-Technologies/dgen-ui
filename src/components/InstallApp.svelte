@@ -31,6 +31,7 @@
     isSafari: false,
     isStandalone: false,
     isIPad: false,
+    isMobile: false,
     iosMajor: 0,
   });
   let state: InstallState = $state({
@@ -75,11 +76,18 @@
     ready &&
       area !== null &&
       !env.isStandalone &&
+      env.isMobile &&
       supported &&
       canShowInstall(state, Date.now(), area),
   );
 
   const refresh = () => (state = readInstallState());
+
+  $effect(() => {
+    if (!browser) return;
+    document.body.classList.toggle("dgen-install-open", !!showBanner);
+    return () => document.body.classList.remove("dgen-install-open");
+  });
 
   const setInstalled = () => {
     markInstalled();

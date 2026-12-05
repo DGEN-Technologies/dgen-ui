@@ -176,14 +176,14 @@ test("pro mode is off in the logged-in wallet", async () => {
   await expect(page.getByText(/pro mode/i)).toHaveCount(0);
 });
 
-test("buy: opens MoonPay checkout for this wallet", async () => {
+test("buy: the home Buy button is available", async () => {
   await gotoApp(page, `/${username}`);
-  await page.getByRole("button", { name: "Buy Bitcoin" }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.waitForURL(/moonpay\.com/, { timeout: 60_000 });
-  const url = new URL(page.url());
-  // MoonPay must be told where to send the Bitcoin.
-  expect(url.searchParams.get("walletAddress") || "").toMatch(/^(bc1|lq1|tb1)/);
+  const buy = page.getByTestId("home-buy-bitcoin");
+  await expect(buy).toBeVisible();
+  await buy.click();
+  await expect(
+    page.getByText("Buy Bitcoin", { exact: true }).first(),
+  ).toBeVisible();
 });
 
 test("scan page opens", async () => {

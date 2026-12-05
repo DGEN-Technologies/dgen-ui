@@ -7,7 +7,13 @@
   import Balance from "$comp/Balance.svelte";
   import BuyBitcoin from "$comp/BuyBitcoin.svelte";
   import { t } from "$lib/translations";
-  import { isBackupConfirmed } from "$lib/backupStatus";
+  import {
+    deferHomeBackupBanner,
+    isBackupConfirmed,
+    recordHomeBackupBannerShown,
+    shouldShowHomeBackupBanner,
+  } from "$lib/backupStatus";
+  import GetStartedCard from "$comp/GetStartedCard.svelte";
   import { afterNavigate, preloadData } from "$app/navigation";
   import { page } from "$app/stores";
   import { walletInfo, walletBalance, transactions } from "$lib/stores/wallet";
@@ -54,13 +60,24 @@
   // (show the 12 words, tick, type back 3 of them).
   let backupConfirmed = $state(true);
 
+  let showBackupBanner = $state(false);
+  let userKey = $derived(user?.id || user?.username);
+
   onMount(() => {
     if (browser && user) {
-      backupConfirmed = isBackupConfirmed(user.id || user.username);
+      const key = user.id || user.username;
+      backupConfirmed = isBackupConfirmed(key);
+      showBackupBanner = shouldShowHomeBackupBanner(key);
+      if (showBackupBanner) recordHomeBackupBannerShown(key);
     }
   });
 
-  // "Buy Bitcoin" on the "Your wallet is ready" screen opens Buy here.
+  const laterBackup = () => {
+    deferHomeBackupBanner(userKey);
+    showBackupBanner = false;
+  };
+
+  // ?buy=1 still opens the Buy Bitcoin modal (for example from a link).
   $effect(() => {
     if (browser && $page.url.searchParams.get("buy") === "1") {
       showBuyBitcoin = true;
@@ -99,23 +116,7 @@
     class="w-full px-3 sm:px-6 lg:px-8 sm:pt-4 pb-4 sm:py-6 pb-40 sm:pb-44 relative z-10"
   >
     <div class="max-w-4xl mx-auto space-y-6">
-      {#if user?.id && user.id === subject.id}
-        <!-- Disclaimer -->
-        <div class="mb-6 space-y-3">
-          <div
-            class="glass p-3 sm:p-4 rounded-2xl border-2 border-yellow-500/50 bg-yellow-500/10 max-w-2xl mx-auto"
-          >
-            <div class="text-center">
-              <p class="text-yellow-200/90 text-xs sm:text-sm">
-                DGEN Wallet is in beta. We are still improving it, so start with
-                small amounts.
-              </p>
-            </div>
-          </div>
-        </div>
-      {/if}
-
-      {#if user && subject?.username === user?.username && browserWalletInfo && !backupConfirmed}
+      {#if user && subject?.username === user?.username && showBackupBanner}
         <div
           class="glass p-3 sm:p-4 rounded-2xl border border-yellow-500/40 bg-yellow-500/5 animate-scaleIn"
           data-testid="backup-banner"
@@ -126,27 +127,29 @@
               class="text-yellow-400 flex-shrink-0 mt-1"
               width="20"
             ></iconify-icon>
-            <div class="flex-1">
+            <div class="flex-1 min-w-0">
               <div class="text-sm font-semibold text-yellow-300 mb-1">
                 Back up your 12 words
               </div>
-              <div class="text-xs sm:text-sm text-white/70 mb-2 space-y-1">
-                <p>
-                  View and write down your 12 words here. On a new device you
-                  restore your wallet with them.
-                </p>
-                <p>
-                  Your username and password open your account, but only your 12
-                  words can bring your money back. Never share them with anyone.
-                  DGEN never stores them for you.
-                </p>
+              <p class="text-xs sm:text-sm text-white/70 mb-3">
+                Write down your 12 words. They are the only way to get your
+                money back on a new device.
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <a
+                  href="/settings/security?backup=1"
+                  class="inline-block px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 transition-all"
+                >
+                  Back up now
+                </a>
+                <button
+                  type="button"
+                  class="inline-block px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white/5 hover:bg-white/10 text-white/80 transition-all"
+                  onclick={laterBackup}
+                >
+                  I'll Do It Later
+                </button>
               </div>
-              <a
-                href="/settings/security?backup=1"
-                class="inline-block px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 transition-all"
-              >
-                Back up now
-              </a>
             </div>
           </div>
         </div>
@@ -330,6 +333,18 @@
     {/if}
   </div> -->
 </div>
+
+{#if user && subject?.username === user?.username}
+  <GetStartedCard
+    userId={userKey}
+    username={user.username}
+    balanceKnown={!!browserWalletInfo}
+    balanceSat={balance || 0}
+    {backupConfirmed}
+    backupBannerVisible={showBackupBanner}
+    onBuy={() => (showBuyBitcoin = true)}
+  />
+{/if}
 
 <!-- Buy Bitcoin Modal - Rendered at page level -->
 <BuyBitcoin bind:show={showBuyBitcoin} />

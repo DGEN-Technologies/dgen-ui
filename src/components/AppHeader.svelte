@@ -97,6 +97,13 @@
   let avatarSize = $derived(
     w !== undefined && w < 426 ? 24 : 32, // mobile vs desktop
   );
+  let isOwnHome = $derived(
+    !!user &&
+      !!subject &&
+      user.id === subject.id &&
+      !!user.username &&
+      $page.url.pathname === `/${user.username}`,
+  );
 </script>
 
 <svelte:window bind:innerWidth={w} />
@@ -165,6 +172,12 @@
         </div>
       </a>
     </div>
+    {#if isOwnHome}
+      <p class="dg-beta-note" data-testid="beta-note">
+        DGEN Wallet is in beta. We are still improving it, so start with small
+        amounts.
+      </p>
+    {/if}
     {#if subject}
       <!--
         The avatar straddles the header's bottom edge, so its overhang is
@@ -198,5 +211,39 @@
   header {
     z-index: 50;
     view-transition-name: header;
+  }
+
+  .dg-beta-note {
+    position: absolute;
+    left: 12px;
+    right: 148px;
+    top: 62px;
+    bottom: 68px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    text-align: center;
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.25;
+    pointer-events: none;
+    padding: 4px 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.55);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  }
+  @media (min-width: 768px) {
+    .dg-beta-note {
+      top: 88px;
+      bottom: 20px;
+      left: 50%;
+      right: auto;
+      width: min(560px, calc(100% - 280px));
+      transform: translateX(-50%);
+      font-size: 13px;
+      white-space: nowrap;
+    }
   }
 </style>

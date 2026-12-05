@@ -140,14 +140,7 @@
   <h1 class="text-4xl font-bold text-center mb-2">
     <span class="holographic">Welcome Back</span>
   </h1>
-  <p class="text-center opacity-60 mb-3">Sign in to access your wallet</p>
-  <p
-    class="text-center text-sm text-white/70 mb-6 max-w-md mx-auto"
-    data-testid="account-wallet-note"
-  >
-    Your username and password open your account. Your money is tied to your 12
-    words. To use this wallet on a new phone or browser, you need your 12 words.
-  </p>
+  <p class="text-center opacity-60 mb-6">Sign in to access your wallet</p>
   {#if form?.error && !form?.message.includes("2fa")}
     <div class="text-red-600 text-center" in:fly>
       {form.error}

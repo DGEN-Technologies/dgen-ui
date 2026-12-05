@@ -13,8 +13,35 @@ export type InstallEnv = {
   isSafari: boolean;
   isStandalone: boolean;
   isIPad: boolean;
+  // Phones and tablets only. The install card stays hidden on desktop.
+  isMobile: boolean;
   // iOS version number (Safari 26 is iOS 26). 0 when not iOS or unknown.
   iosMajor: number;
+};
+
+// "Add to home screen" is for phones and tablets, not desktop browsers,
+// even when Chrome offers a native install prompt.
+export const MOBILE_INSTALL_VIEWPORT_MAX = 1024;
+
+export const isMobileInstallTarget = (input: {
+  isIOS: boolean;
+  isAndroid: boolean;
+  userAgent?: string;
+  pointerCoarse: boolean;
+  viewportWidth: number;
+}): boolean => {
+  if (input.isIOS || input.isAndroid) return true;
+  const ua = input.userAgent || "";
+  if (
+    /iPad|iPhone|iPod|Android|webOS|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(
+      ua,
+    )
+  ) {
+    return true;
+  }
+  return (
+    input.pointerCoarse && input.viewportWidth <= MOBILE_INSTALL_VIEWPORT_MAX
+  );
 };
 
 export const detectInstallEnv = (): InstallEnv => {
@@ -25,6 +52,7 @@ export const detectInstallEnv = (): InstallEnv => {
       isSafari: false,
       isStandalone: false,
       isIPad: false,
+      isMobile: false,
       iosMajor: 0,
     };
   }
@@ -49,7 +77,25 @@ export const detectInstallEnv = (): InstallEnv => {
     ? ua.match(/Version\/(\d+)/) || ua.match(/OS (\d+)[_.]/)
     : null;
   const iosMajor = match ? Number.parseInt(match[1], 10) : 0;
-  return { isIOS, isAndroid, isSafari, isStandalone, isIPad, iosMajor };
+  const pointerCoarse =
+    window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  const viewportWidth = window.innerWidth || 0;
+  const isMobile = isMobileInstallTarget({
+    isIOS,
+    isAndroid,
+    userAgent: ua,
+    pointerCoarse,
+    viewportWidth,
+  });
+  return {
+    isIOS,
+    isAndroid,
+    isSafari,
+    isStandalone,
+    isIPad,
+    isMobile,
+    iosMajor,
+  };
 };
 
 export const sheetKindFor = (env: InstallEnv): InstallSheetKind => {

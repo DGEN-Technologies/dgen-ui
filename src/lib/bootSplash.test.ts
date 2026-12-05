@@ -12,6 +12,9 @@ describe("first-load boot splash", () => {
     expect(html).toContain("DGEN Wallet");
     expect(html).toContain("background: #0d0f14");
     expect(html).toContain('aria-label="Loading DGEN Wallet"');
+    expect(html).toContain("/images/dgen-logo-white.svg");
+    expect(html).not.toContain("M36 72C55.8823");
+    expect(html).not.toContain("12.8008 23.1868");
     // The splash must sit outside %sveltekit.body% so it is visible in SPA mode
     // before the client bundle mounts.
     const splashAt = html.indexOf('id="dgen-boot-splash"');
