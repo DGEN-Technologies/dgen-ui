@@ -216,7 +216,7 @@
   .dg-beta-note {
     position: absolute;
     left: 12px;
-    right: 12px;
+    right: 148px;
     top: 62px;
     bottom: 68px;
     display: flex;

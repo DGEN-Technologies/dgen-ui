@@ -18,6 +18,7 @@
 
   let { src, kind, oncancel, onconfirm }: Props = $props();
 
+  let dialogEl = $state<HTMLDialogElement | undefined>();
   let frameEl = $state<HTMLDivElement | undefined>();
   let imageEl = $state<HTMLImageElement | undefined>();
   let frameWidth = $state(280);
@@ -163,27 +164,27 @@
     }
   };
 
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key === "Escape") oncancel();
-  };
-
   onMount(() => {
-    sizeFrame();
+    dialogEl?.showModal();
     const onResize = () => sizeFrame();
     window.addEventListener("resize", onResize);
-    window.addEventListener("keydown", onKey);
+    requestAnimationFrame(sizeFrame);
+    const onClose = () => oncancel();
+    dialogEl?.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      oncancel();
+    });
     return () => {
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("keydown", onKey);
+      if (dialogEl?.open) dialogEl.close();
     };
   });
 </script>
 
-<div
-  class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/70"
+<dialog
+  bind:this={dialogEl}
+  class="image-crop-dialog m-0 max-w-none max-h-none w-screen h-screen p-4 bg-black/70 border-0 flex items-center justify-center overflow-y-auto"
   data-testid="image-crop-modal"
-  role="dialog"
-  aria-modal="true"
   aria-labelledby="image-crop-title"
 >
   <div
@@ -269,4 +270,15 @@
       </button>
     </div>
   </div>
-</div>
+</dialog>
+
+<style>
+  dialog.image-crop-dialog {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+  }
+  dialog.image-crop-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+  }
+</style>

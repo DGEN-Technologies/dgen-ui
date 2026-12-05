@@ -1,5 +1,5 @@
 <script>
-  import { tick } from "svelte";
+  import { tick, mount, unmount } from "svelte";
   import { avatar, banner as bannerStore } from "$lib/store";
   import { t } from "$lib/translations";
   import { page } from "$app/stores";
@@ -84,6 +84,24 @@
     $bannerStore?.src ||
       (banner && banner !== "undefined" && banner !== undefined),
   );
+
+  // Mount on document.body so a parent transform cannot trap the overlay.
+  $effect(() => {
+    if (!crop) return;
+    const current = crop;
+    const inst = mount(ImageCropModal, {
+      target: document.body,
+      props: {
+        src: current.src,
+        kind: current.kind,
+        oncancel: () => {
+          crop = null;
+        },
+        onconfirm: (file, dataUrl) => applyCrop(file, dataUrl, current.kind),
+      },
+    });
+    return () => unmount(inst);
+  });
 
   let url = $derived(`${$page.url.host}/${username}`);
   let full = $derived(`${$page.url.protocol}//${url}`);
@@ -404,12 +422,3 @@
     </div>
   </div> -->
 </div>
-
-{#if crop}
-  <ImageCropModal
-    src={crop.src}
-    kind={crop.kind}
-    oncancel={() => (crop = null)}
-    onconfirm={(file, dataUrl) => applyCrop(file, dataUrl, crop.kind)}
-  />
-{/if}
