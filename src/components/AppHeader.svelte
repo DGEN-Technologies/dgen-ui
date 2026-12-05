@@ -229,6 +229,10 @@
     font-weight: 600;
     line-height: 1.25;
     pointer-events: none;
+    padding: 4px 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.55);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   }
   @media (min-width: 768px) {
     .dg-beta-note {

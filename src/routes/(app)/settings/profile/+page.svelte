@@ -143,7 +143,7 @@
 
     <PasswordInput
       bind:value={password}
-      placeholder="(Leave blank to keep unchanged)"
+      placeholder="Leave blank to keep"
       class="glass rounded-xl md:rounded-2xl border border-white/20 md:border-2 focus:border-pink-500/50 bg-white/5"
     />
   </div>

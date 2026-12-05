@@ -151,17 +151,24 @@ export const createWallet = async (page: Page) => {
     .then(() => true)
     .catch(() => false);
   if (setupVisible) {
+    // New sign-ups auto-create and only show this dialog while that runs.
+    const creating = setup.getByText("Creating your Bitcoin wallet");
     const createInstead = page.getByRole("button", {
       name: "Create a new wallet instead",
     });
-    const create = page.getByRole("button", { name: "Create a new wallet" });
-    if (await createInstead.isVisible().catch(() => false)) {
+    const create = page.getByRole("button", {
+      name: "Create a new wallet",
+      exact: true,
+    });
+    if (await creating.isVisible().catch(() => false)) {
+      // Wait for auto-create to finish. Do not click anything.
+    } else if (await createInstead.isVisible().catch(() => false)) {
       await createInstead.click();
       await page
         .locator("input[name=start-over-confirm]")
         .fill("START A NEW WALLET");
       await page.getByRole("button", { name: "Start a new wallet" }).click();
-    } else {
+    } else if (await create.isVisible().catch(() => false)) {
       await create.click();
     }
     await setup.waitFor({ state: "detached", timeout: 90_000 });
@@ -337,8 +344,10 @@ export const importSeed = async (
     return;
   }
   await gotoApp(page, "/settings/security");
-  await page.getByRole("button", { name: "Import from Seed Phrase" }).click();
-  await page.locator("textarea[placeholder*='12 words']").fill(phrase.trim());
+  await page
+    .getByRole("button", { name: "Restore wallet from recovery phrase" })
+    .click();
+  await page.locator("textarea#restore-mnemonic").fill(phrase.trim());
   await page.getByRole("button", { name: "Restore Wallet" }).click();
   await page.getByRole("button", { name: "YES, REPLACE MY WALLET" }).click();
   await confirmReauth(page, password, "I HAVE MY BACKUP");
