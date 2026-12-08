@@ -483,7 +483,7 @@
     <!-- Sticky footer at the end of the settings content, so it never covers
          the last card (Application Logs) on the first view. -->
     <div
-      class="dg-settings-save sticky bottom-0 z-40 mt-6 p-4"
+      class="dg-settings-save relative z-10 mt-2 p-4"
       style="background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);"
     >
       <div class="container mx-auto max-w-2xl">

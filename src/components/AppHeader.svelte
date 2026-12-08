@@ -275,14 +275,14 @@
       height: 68px;
     }
     .dg-beta-note {
-      /* Sit the note fully above the avatar so they do not overlap. Only the
-         note moves; the header height and margins stay the same, so the
-         wallet panel and action buttons keep their place. */
-      top: 58px;
-      bottom: auto;
-      font-size: 9.5px;
+      /* Keep the note in the left column, clear of the avatar. The avatar
+         circle starts at about 50% - 34px. Header height and margins are
+         unchanged, so the wallet panel and action buttons keep their place. */
+      right: calc(50% + 40px);
+      font-size: 9px;
       line-height: 1.15;
-      padding: 2px 8px;
+      padding: 3px 4px;
+      top: 58px;
     }
   }
   @media (min-width: 768px) {
