@@ -1,5 +1,7 @@
 <script>
   import { onMount, onDestroy } from "svelte";
+  import { readAllSentNotes } from "$lib/sentNote";
+  import { networkNote, paymentNoteIds } from "$lib/paymentExtras";
   import { goto } from "$app/navigation";
   import { get } from "svelte/store";
   import { t } from "$lib/translations";
@@ -537,6 +539,22 @@
 
     // Show success message
     console.log(`Exported ${allTx.length} transactions to CSV`);
+  };
+
+  // Notes typed on the send screen and saved on this device.
+  let localNotes = $state({});
+  onMount(() => {
+    void readAllSentNotes().then((n) => (localNotes = n));
+  });
+  const noteFor = (payment) => {
+    const net = networkNote(payment);
+    if (net) return net;
+    const ids = paymentNoteIds(payment);
+    return (
+      (ids.id && localNotes[ids.id]) ||
+      (ids.paymentHash && localNotes[ids.paymentHash]) ||
+      ""
+    );
   };
 
   // Reactive page data
@@ -1124,7 +1142,9 @@
 
                     <!-- Description or Type -->
                     <div class="text-sm text-white/60 truncate">
-                      {#if payment.details?.description && payment.details.description !== "Liquid transfer"}
+                      {#if noteFor(payment)}
+                        {noteFor(payment)}
+                      {:else if payment.details?.description && payment.details.description !== "Liquid transfer"}
                         {payment.details.description}
                       {:else}
                         {payment.paymentTypeLabel}

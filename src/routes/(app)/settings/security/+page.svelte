@@ -9,7 +9,7 @@
   import WalletUnlock from "$comp/WalletUnlock.svelte";
   import { post, success, fail, get } from "$lib/utils";
   import { copySensitive } from "$lib/clipboard";
-  import { isBackupConfirmed } from "$lib/backupStatus";
+  import { isBackupConfirmed, syncBackupConfirmed } from "$lib/backupStatus";
   import ReauthPrompt from "$comp/ReauthPrompt.svelte";
   import { railState } from "$lib/stores/rails";
   import { save, pin as current } from "$lib/store";
@@ -566,7 +566,14 @@
       }, 200);
     }
 
-    backupConfirmed = isBackupConfirmed(user?.id || user?.username);
+    const backupKey = user?.id || user?.username;
+    backupConfirmed = isBackupConfirmed(backupKey);
+    if (!backupConfirmed) {
+      // The login page clears localStorage. Check the IndexedDB copy too.
+      void syncBackupConfirmed(backupKey).then((ok) => {
+        if (ok) backupConfirmed = true;
+      });
+    }
 
     // Check if we should auto-reveal the seed phrase (from backup reminder)
     const urlParams = new URLSearchParams(window.location.search);

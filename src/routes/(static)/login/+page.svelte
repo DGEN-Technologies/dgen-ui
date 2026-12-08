@@ -1,4 +1,5 @@
 <script>
+  import { preserveBackupConfirmedFlags } from "$lib/backupStatus";
   import { browser } from "$app/environment";
   import handler from "$lib/handler";
   import { applyAction, deserialize } from "$app/forms";
@@ -21,10 +22,13 @@
 
   onMount(() => {
     if (browser) {
-      setTimeout(() => {
+      setTimeout(async () => {
         password.set(undefined);
         pin?.set(undefined);
         signer.set(undefined);
+        // Keep each account's "backup confirmed" flag (moved to IndexedDB)
+        // before wiping localStorage.
+        await preserveBackupConfirmedFlags();
         localStorage.clear();
         sessionStorage.clear();
       }, 50);

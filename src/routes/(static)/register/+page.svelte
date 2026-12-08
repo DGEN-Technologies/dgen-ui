@@ -1,4 +1,5 @@
 <script>
+  import { preserveBackupConfirmedFlags } from "$lib/backupStatus";
   import { onMount } from "svelte";
   import { browser } from "$app/environment";
   import { PUBLIC_DGEN_URL } from "$env/static/public";
@@ -38,9 +39,12 @@
       if ($password === undefined) {
         password.set("");
       }
-      setTimeout(() => {
+      setTimeout(async () => {
         pin.set(undefined);
         signer.set(undefined);
+        // Keep each account's "backup confirmed" flag (moved to IndexedDB)
+        // before wiping localStorage.
+        await preserveBackupConfirmedFlags();
         localStorage.clear();
         sessionStorage.clear();
       }, 50);

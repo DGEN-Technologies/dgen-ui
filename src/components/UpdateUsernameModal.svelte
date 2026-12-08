@@ -157,7 +157,7 @@
     {#if !showConfirmation}
       <!-- Username input form -->
       <div class="modal-header">
-        <h2 class="text-xl font-bold">Update Lightning Address</h2>
+        <h2 class="text-xl font-bold uma-title">Update Lightning Address</h2>
         <button onclick={onClose} class="close-btn">&times;</button>
       </div>
 
@@ -206,14 +206,14 @@
             <button
               type="button"
               onclick={onClose}
-              class="btn btn-secondary"
+              class="btn uma-btn uma-btn-secondary"
               disabled={$isUpdating}
             >
               Cancel
             </button>
             <button
               type="submit"
-              class="btn btn-primary"
+              class="btn uma-btn uma-btn-primary"
               disabled={$isUpdating ||
                 !newUsername ||
                 !!validationError ||
@@ -232,7 +232,7 @@
     {:else}
       <!-- Confirmation dialog -->
       <div class="modal-header">
-        <h2 class="text-xl font-bold">Confirm Update</h2>
+        <h2 class="text-xl font-bold uma-title">Confirm Update</h2>
       </div>
 
       <div class="modal-body">
@@ -304,7 +304,7 @@
         <button
           type="button"
           onclick={handleCancel}
-          class="btn btn-secondary"
+          class="btn uma-btn uma-btn-secondary"
           disabled={$isUpdating}
         >
           Cancel
@@ -312,7 +312,7 @@
         <button
           type="button"
           onclick={handleConfirm}
-          class="btn btn-primary"
+          class="btn uma-btn uma-btn-primary"
           disabled={$isUpdating}
         >
           {#if $isUpdating}
@@ -328,6 +328,49 @@
 </div>
 
 <style>
+  /* The app theme (daisyUI "lofi") is a light theme, so headings and .btn
+     take dark text and a light fill. This dialog is dark, so set its own
+     colours and keep the two action buttons side by side and fully visible. */
+  .uma-title {
+    color: #ffffff;
+  }
+
+  .uma-btn {
+    min-width: 0;
+    flex: 1 1 0;
+    flex-shrink: 1;
+    justify-content: center;
+    white-space: nowrap;
+    height: auto;
+    min-height: 3rem;
+    color: #ffffff;
+  }
+
+  .uma-btn-secondary {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+
+  .uma-btn-primary {
+    background: linear-gradient(to right, rgb(59, 130, 246), rgb(147, 51, 234));
+    color: #ffffff;
+  }
+
+  .modal-actions {
+    flex-wrap: nowrap;
+  }
+
+  @media (max-width: 380px) {
+    .modal-header,
+    .modal-body {
+      padding: 1rem;
+    }
+    .uma-btn {
+      padding: 0.625rem 0.75rem;
+    }
+  }
+
   .modal-backdrop {
     position: fixed;
     top: 0;
