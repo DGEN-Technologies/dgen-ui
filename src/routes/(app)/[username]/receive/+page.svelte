@@ -27,7 +27,11 @@
   import { paymentReceived } from "$lib/stores/paymentEvents";
   import { ASSET_IDS } from "$lib/assets";
   import { PUBLIC_DGEN_URL } from "$env/static/public";
-  import { deferBackupPrompt, shouldPromptBackup } from "$lib/backupStatus";
+  import {
+    deferBackupPrompt,
+    shouldPromptBackup,
+    syncBackupConfirmed,
+  } from "$lib/backupStatus";
 
   let { data } = $props();
 
@@ -651,7 +655,14 @@
       merchantMode = localStorage.getItem(MERCHANT_MODE_KEY) === "1";
     } catch {}
     if (user?.id === subject?.id) {
-      showBackupPrompt = shouldPromptBackup(user?.id || user?.username);
+      const backupKey = user?.id || user?.username;
+      showBackupPrompt = shouldPromptBackup(backupKey);
+      if (showBackupPrompt) {
+        // The login page clears localStorage. Check the IndexedDB copy too.
+        void syncBackupConfirmed(backupKey).then(() => {
+          showBackupPrompt = shouldPromptBackup(backupKey);
+        });
+      }
     }
 
     let showParam = $page.url.searchParams.get("show");

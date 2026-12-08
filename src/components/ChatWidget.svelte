@@ -34,7 +34,10 @@
 
   const formPath = $derived(
     /^\/(login|register)(\/|$)/.test($page.url.pathname) ||
-      $page.url.pathname.startsWith("/settings"),
+      $page.url.pathname.startsWith("/settings") ||
+      // Send and payment flows: on phones the launcher covered the keypad
+      // backspace, Prepare Payment, Cancel, the address box and history rows.
+      /^\/(send|payments|payment)(\/|$)/.test($page.url.pathname),
   );
 
   // Config

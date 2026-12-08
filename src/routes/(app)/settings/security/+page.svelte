@@ -9,7 +9,7 @@
   import WalletUnlock from "$comp/WalletUnlock.svelte";
   import { post, success, fail, get } from "$lib/utils";
   import { copySensitive } from "$lib/clipboard";
-  import { isBackupConfirmed } from "$lib/backupStatus";
+  import { isBackupConfirmed, syncBackupConfirmed } from "$lib/backupStatus";
   import ReauthPrompt from "$comp/ReauthPrompt.svelte";
   import { railState } from "$lib/stores/rails";
   import { save, pin as current } from "$lib/store";
@@ -96,6 +96,7 @@
   // A PIN is required to open the wallet (security review H1), so it can be
   // changed but not turned off.
   let changingPin = $state(false);
+  let pinChangedNotice = $state(false);
   let togglePin = async () => {
     if (haspin) {
       changingPin = true;
@@ -566,7 +567,14 @@
       }, 200);
     }
 
-    backupConfirmed = isBackupConfirmed(user?.id || user?.username);
+    const backupKey = user?.id || user?.username;
+    backupConfirmed = isBackupConfirmed(backupKey);
+    if (!backupConfirmed) {
+      // The login page clears localStorage. Check the IndexedDB copy too.
+      void syncBackupConfirmed(backupKey).then((ok) => {
+        if (ok) backupConfirmed = true;
+      });
+    }
 
     // Check if we should auto-reveal the seed phrase (from backup reminder)
     const urlParams = new URLSearchParams(window.location.search);
@@ -699,6 +707,18 @@
           </button>
         </div>
       </div>
+      {#if pinChangedNotice}
+        <div
+          class="mt-3 flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-emerald-200"
+          role="status"
+          data-testid="pin-changed-confirmation"
+        >
+          <iconify-icon icon="ph:check-circle-bold" width="20"></iconify-icon>
+          <span
+            >PIN changed. Use your new PIN next time you open the wallet.</span
+          >
+        </div>
+      {/if}
     </div>
 
     <!-- 2FA Section -->
@@ -1785,6 +1805,7 @@
     onCancel={() => (changingPin = false)}
     onUnlocked={() => {
       changingPin = false;
+      pinChangedNotice = true;
       success("PIN changed");
     }}
   />

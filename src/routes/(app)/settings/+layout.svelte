@@ -143,6 +143,9 @@
         $avatar = { ...$avatar, src: url };
       } catch (e) {
         console.log("problem uploading avatar", e);
+        fail(
+          "Your profile photo could not be uploaded. Your other settings were saved. Please try the photo again.",
+        );
       }
     }
 
@@ -163,6 +166,9 @@
         $banner = { ...$banner, src: url };
       } catch (e) {
         console.log("problem uploading banner", e);
+        fail(
+          "Your banner could not be uploaded. Your other settings were saved. Please try the banner again.",
+        );
       }
     }
 
@@ -426,7 +432,7 @@
 <div class="min-h-screen relative">
   <form
     method="POST"
-    class="relative z-10 pb-52"
+    class="relative z-10 pb-8"
     onsubmit={handleSubmit}
     bind:this={formElement}
   >
@@ -480,8 +486,10 @@
     </div>
 
     <!-- Enhanced floating save button with modern design -->
+    <!-- Sticky footer at the end of the settings content, so it never covers
+         the last card (Application Logs) on the first view. -->
     <div
-      class="fixed bottom-0 left-0 right-0 z-50 p-4"
+      class="dg-settings-save relative z-10 mt-2 p-4"
       style="background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);"
     >
       <div class="container mx-auto max-w-2xl">
