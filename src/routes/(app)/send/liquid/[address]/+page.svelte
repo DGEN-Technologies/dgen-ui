@@ -123,7 +123,7 @@
   $effect(() => (amount = a));
 </script>
 
-<div class="container px-4 max-w-xl mx-auto space-y-5 text-center pb-24">
+<div class="container px-4 max-w-xl mx-auto space-y-5 text-center">
   <!-- Back Button -->
   <div class="flex items-center justify-between mb-4">
     <button
@@ -197,19 +197,7 @@
       </div>
     {/if}
 
-    <Numpad
-      bind:amount={a}
-      bind:fiat
-      {currency}
-      {submit}
-      bind:rate={$rate}
-      {locale}
-      skipBalanceCheck={true}
-      isUSDT={asset === "usdt"}
-      compactClear
-    />
-
-    <div class="dg-liquid-next flex justify-center gap-2">
+    <div class="dg-liquid-next-top flex justify-center gap-2">
       <button
         use:focus
         bind:this={submit}
@@ -226,25 +214,17 @@
         {$t("payments.next")}
       </button>
     </div>
+
+    <Numpad
+      bind:amount={a}
+      bind:fiat
+      {currency}
+      {submit}
+      bind:rate={$rate}
+      {locale}
+      skipBalanceCheck={true}
+      isUSDT={asset === "usdt"}
+      compactClear
+    />
   {/if}
 </div>
-
-<style>
-  /* Keep Next on screen on short desktop windows: it sticks to the bottom
-     of the window while the keypad above it scrolls. */
-  .dg-liquid-next {
-    position: fixed;
-    left: 0;
-    right: 0;
-    margin: 0 auto;
-    max-width: 36rem;
-    bottom: 0;
-    z-index: 20;
-    padding: 0.75rem 0;
-    background: linear-gradient(
-      to top,
-      rgba(8, 15, 25, 0.95),
-      rgba(8, 15, 25, 0)
-    );
-  }
-</style>
