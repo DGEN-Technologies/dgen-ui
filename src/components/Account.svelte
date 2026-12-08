@@ -198,7 +198,7 @@
 
     <div class="relative z-10">
       <!-- Centered Balance Display -->
-      <div class="text-center mb-8 mt-4">
+      <div class="text-center mb-8 mt-4" data-install-protect>
         <div class="text-3xl sm:text-4xl lg:text-5xl font-bold mb-2">
           {#if isWalletLoading}
             <!-- Show shimmer placeholder while wallet is loading (misty-breez pattern) -->
