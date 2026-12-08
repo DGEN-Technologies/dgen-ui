@@ -308,6 +308,19 @@
   }
 
   // Swap between display modes
+  function setUnit(unit) {
+    isUserInput = false;
+    if (unit === "fiat") {
+      fiat = true;
+    } else {
+      fiat = false;
+      unitPreference.set(unit);
+    }
+    displayValue = satsToDisplay(amount);
+    element && (element.textContent = displayValue);
+    $fiatStore = fiat;
+  }
+
   function swap() {
     isUserInput = false; // Clear user input flag when swapping
 
@@ -449,10 +462,9 @@
       </div>
 
       <!-- Currency toggle -->
-      <button
+      <div
         type="button"
         class="flex flex-col items-center justify-center cursor-pointer w-full select-none gap-1 group mt-2"
-        onclick={swap}
       >
         {#if isUSDT}
           <div
@@ -522,14 +534,51 @@
             </span>
           </div>
         {/if}
+      </div>
+      {#if !isUSDT}
         <div
-          class="text-[10px] text-white/40 group-hover:text-white/60 transition-colors flex items-center justify-center gap-1 w-full"
+          class="dg-unit-toggle"
+          role="group"
+          aria-label="Amount unit"
+          data-testid="unit-toggle"
         >
-          <iconify-icon noobserver icon="ph:hand-tap-bold" width="10"
-          ></iconify-icon>
-          Amount in {unitLabel}. Tap to switch to {nextUnitLabel}
+          <button
+            type="button"
+            class="dg-unit-option"
+            class:dg-unit-active={fiat}
+            aria-pressed={fiat}
+            onclick={() => setUnit("fiat")}
+          >
+            {currency}
+          </button>
+          <button
+            type="button"
+            class="dg-unit-option"
+            class:dg-unit-active={!fiat && $unitPreference === "sats"}
+            aria-pressed={!fiat && $unitPreference === "sats"}
+            onclick={() => setUnit("sats")}
+          >
+            sats
+          </button>
+          <button
+            type="button"
+            class="dg-unit-option"
+            class:dg-unit-active={!fiat && $unitPreference === "btc"}
+            aria-pressed={!fiat && $unitPreference === "btc"}
+            onclick={() => setUnit("btc")}
+          >
+            BTC
+          </button>
         </div>
-      </button>
+      {:else}
+        <button
+          type="button"
+          class="text-xs text-white/60 underline mt-2"
+          onclick={swap}
+        >
+          Switch to {nextUnitLabel}
+        </button>
+      {/if}
     </div>
     {#if minAmount}
       <div
@@ -603,3 +652,29 @@
     </div>
   </div>
 </div>
+
+<style>
+  .dg-unit-toggle {
+    display: inline-flex;
+    gap: 2px;
+    margin: 0.5rem auto 0;
+    padding: 3px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(116, 235, 213, 0.35);
+  }
+  .dg-unit-option {
+    min-width: 64px;
+    padding: 6px 14px;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.75);
+    background: transparent;
+    cursor: pointer;
+  }
+  .dg-unit-option.dg-unit-active {
+    background: #74ebd5;
+    color: #06231d;
+  }
+</style>

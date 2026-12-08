@@ -10,6 +10,13 @@
     shortOnchainTxId,
     sparkOnchainTxId,
   } from "$lib/onchainTxId";
+  import { onMount } from "svelte";
+  import {
+    paymentFeeSat,
+    networkNote,
+    paymentNoteIds,
+  } from "$lib/paymentExtras";
+  import { readSentNote } from "$lib/sentNote";
 
   let { payment, user } = $props();
   let locale = $derived(user ? locales[user.language] : locales["en"]);
@@ -128,6 +135,12 @@
   let payerNote = $derived(
     isLightningPayment || isLiquidPayment ? details?.payerNote || "" : "",
   );
+  let feeSat = $derived(paymentFeeSat(payment));
+  let localNote = $state("");
+  let sentNote = $derived(networkNote(payment) || localNote);
+  onMount(() => {
+    void readSentNote(paymentNoteIds(payment)).then((n) => (localNote = n));
+  });
 
   // Legacy swapInfo support (for backwards compatibility)
   let swapInfo = $derived(details?.swapInfo || null);
@@ -283,10 +296,10 @@
           {/if}
         </div>
 
-        {#if payment.feesSat > 0}
-          <div>
+        {#if feeSat > 0}
+          <div data-testid="payment-fee">
             <span class="text-white/60">Network Fee:</span>
-            <div class="font-mono text-sm mt-1">{s(payment.feesSat)} sats</div>
+            <div class="font-mono text-sm mt-1">{s(feeSat)} sats</div>
           </div>
         {/if}
       </div>
@@ -470,18 +483,12 @@
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <button
             type="button"
-            class="font-mono text-sm bg-base-300/50 px-3 py-2 rounded-lg hover:bg-base-300 transition-all"
-            onclick={() => copyWithToast(onchainTxId, "Transaction ID")}
-            title={onchainTxId}
-          >
-            {shortOnchainTxId(onchainTxId)}
-          </button>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm"
+            class="font-mono text-sm bg-base-300/50 px-3 py-2 rounded-lg hover:bg-base-300 transition-all inline-flex items-center gap-2"
             onclick={() => copyWithToast(onchainTxId, "Transaction ID")}
             title="Copy transaction ID"
+            aria-label="Copy transaction ID"
           >
+            {shortOnchainTxId(onchainTxId)}
             <iconify-icon icon="ph:copy" width="16"></iconify-icon>
           </button>
           <a
@@ -688,6 +695,23 @@
         </h3>
 
         <div class="text-sm whitespace-pre-wrap">{details.description}</div>
+      </div>
+    </div>
+  {/if}
+
+  <!-- Note typed on the send screen -->
+  {#if sentNote && sentNote !== details.description && sentNote !== payerNote}
+    <div
+      class="card bg-base-200/50 border border-white/10"
+      data-testid="sent-note"
+    >
+      <div class="card-body p-4">
+        <h3 class="text-lg font-semibold mb-3 flex items-center gap-2">
+          <iconify-icon icon="ph:note-pencil-bold" width="20"></iconify-icon>
+          Note
+        </h3>
+
+        <div class="text-sm whitespace-pre-wrap">{sentNote}</div>
       </div>
     </div>
   {/if}

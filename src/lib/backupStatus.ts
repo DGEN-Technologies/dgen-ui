@@ -1,3 +1,5 @@
+import { SecureStorage } from "./secureStorage";
+
 /**
  * Whether the user has backed up their 12-word recovery phrase.
  *
@@ -16,6 +18,38 @@ const homeShownSessionKey = (userId: string) =>
   `dgen_backup_home_shown_${userId}`;
 
 export const MAX_HOME_BACKUP_SHOWS = 5;
+
+/** IndexedDB copy of the confirmed flag. It survives the localStorage.clear()
+ * done on the login and register pages. Keyed per account. */
+const idbConfirmedKey = (userId: string) => `backupConfirmed_${userId}`;
+
+const idb = () => SecureStorage.getInstance();
+
+let idbQueue: Promise<void> = Promise.resolve();
+
+/** Run IndexedDB writes one after another so a later clear always wins. */
+function queueIdb(task: () => Promise<void>): Promise<void> {
+  idbQueue = idbQueue.then(task, task);
+  return idbQueue;
+}
+
+async function writeIdbConfirmedNow(userId: string, confirmed: boolean) {
+  try {
+    const storage = idb();
+    await storage.init();
+    if (confirmed) {
+      await storage.writeRaw(idbConfirmedKey(userId), { confirmed: true });
+    } else {
+      await storage.remove(idbConfirmedKey(userId));
+    }
+  } catch {
+    // Best effort; the localStorage copy still works for this visit.
+  }
+}
+
+function writeIdbConfirmed(userId: string, confirmed: boolean): Promise<void> {
+  return queueIdb(() => writeIdbConfirmedNow(userId, confirmed));
+}
 
 const local = (): Storage | null => {
   try {
@@ -42,6 +76,7 @@ export function isBackupConfirmed(userId: string | null | undefined): boolean {
 /** Record that the backup check was passed. Clears any "do it later". */
 export function setBackupConfirmed(userId: string | null | undefined): void {
   if (!userId) return;
+  void writeIdbConfirmed(userId, true);
   try {
     local()?.setItem(confirmedKey(userId), "1");
     session()?.removeItem(laterKey(userId));
@@ -53,6 +88,7 @@ export function setBackupConfirmed(userId: string | null | undefined): void {
 /** A new or replaced wallet has not been backed up yet. */
 export function clearBackupConfirmed(userId: string | null | undefined): void {
   if (!userId) return;
+  void writeIdbConfirmed(userId, false);
   try {
     local()?.removeItem(confirmedKey(userId));
     local()?.removeItem(homeShowCountKey(userId));
@@ -118,4 +154,81 @@ export function getHomeBackupBannerShows(
 ): number {
   if (!userId) return 0;
   return readCount(userId);
+}
+
+/**
+ * Copy the backup confirmed flag between localStorage and IndexedDB for one
+ * account. Call after login, once the account is known. If either copy says
+ * confirmed, both end up confirmed. Only this account's key is read or
+ * written, so the flag never moves between accounts.
+ */
+export function syncBackupConfirmed(
+  userId: string | null | undefined,
+): Promise<boolean> {
+  if (!userId) return Promise.resolve(false);
+  let result = false;
+  return queueIdb(async () => {
+    result = await syncBackupConfirmedNow(userId);
+  }).then(() => result);
+}
+
+async function syncBackupConfirmedNow(userId: string): Promise<boolean> {
+  if (local()?.getItem(confirmedKey(userId)) === "1") {
+    try {
+      const storage = idb();
+      await storage.init();
+      if (!(await storage.hasRecord(idbConfirmedKey(userId)))) {
+        await storage.writeRaw(idbConfirmedKey(userId), { confirmed: true });
+      }
+    } catch {}
+    return true;
+  }
+  try {
+    const storage = idb();
+    await storage.init();
+    if (await storage.hasRecord(idbConfirmedKey(userId))) {
+      try {
+        local()?.setItem(confirmedKey(userId), "1");
+      } catch {}
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+/**
+ * Copy every account's backup confirmed flag from localStorage into
+ * IndexedDB. Call on the login and register pages just BEFORE they clear
+ * localStorage, so flags saved by older versions (localStorage only) are
+ * kept. Each flag stays under its own account key.
+ */
+export function preserveBackupConfirmedFlags(): Promise<void> {
+  const ids: string[] = [];
+  try {
+    const ls = local();
+    if (ls) {
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i);
+        if (
+          k &&
+          k.startsWith("dgen_backup_confirmed_") &&
+          ls.getItem(k) === "1"
+        ) {
+          ids.push(k.slice("dgen_backup_confirmed_".length));
+        }
+      }
+    }
+  } catch {}
+  if (ids.length === 0) return Promise.resolve();
+  return queueIdb(async () => {
+    try {
+      const storage = idb();
+      await storage.init();
+      for (const id of ids) {
+        if (!(await storage.hasRecord(idbConfirmedKey(id)))) {
+          await storage.writeRaw(idbConfirmedKey(id), { confirmed: true });
+        }
+      }
+    } catch {}
+  });
 }

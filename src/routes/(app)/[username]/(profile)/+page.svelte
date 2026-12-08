@@ -12,6 +12,7 @@
     isBackupConfirmed,
     recordHomeBackupBannerShown,
     shouldShowHomeBackupBanner,
+    syncBackupConfirmed,
   } from "$lib/backupStatus";
   import GetStartedCard from "$comp/GetStartedCard.svelte";
   import { afterNavigate, preloadData } from "$app/navigation";
@@ -66,9 +67,18 @@
   onMount(() => {
     if (browser && user) {
       const key = user.id || user.username;
-      backupConfirmed = isBackupConfirmed(key);
-      showBackupBanner = shouldShowHomeBackupBanner(key);
-      if (showBackupBanner) recordHomeBackupBannerShown(key);
+      const decide = () => {
+        backupConfirmed = isBackupConfirmed(key);
+        showBackupBanner = shouldShowHomeBackupBanner(key);
+        if (showBackupBanner) recordHomeBackupBannerShown(key);
+      };
+      if (isBackupConfirmed(key)) {
+        decide();
+      } else {
+        // The login page clears localStorage. Check the IndexedDB copy
+        // before deciding to show the backup banner.
+        void syncBackupConfirmed(key).finally(decide);
+      }
     }
   });
 

@@ -197,19 +197,7 @@
       </div>
     {/if}
 
-    <Numpad
-      bind:amount={a}
-      bind:fiat
-      {currency}
-      {submit}
-      bind:rate={$rate}
-      {locale}
-      skipBalanceCheck={true}
-      isUSDT={asset === "usdt"}
-      compactClear
-    />
-
-    <div class="flex justify-center gap-2">
+    <div class="dg-liquid-next-top flex justify-center gap-2">
       <button
         use:focus
         bind:this={submit}
@@ -226,5 +214,17 @@
         {$t("payments.next")}
       </button>
     </div>
+
+    <Numpad
+      bind:amount={a}
+      bind:fiat
+      {currency}
+      {submit}
+      bind:rate={$rate}
+      {locale}
+      skipBalanceCheck={true}
+      isUSDT={asset === "usdt"}
+      compactClear
+    />
   {/if}
 </div>

@@ -13,6 +13,7 @@
   import { walletBalance } from "$lib/stores/wallet";
   import { sendGateStore } from "$lib/sendGate";
   import { mapTxError } from "$lib/txErrors";
+  import { saveSentNote } from "$lib/sentNote";
 
   let { payreq, rate = 0, currency = "USD" } = $props();
 
@@ -26,7 +27,7 @@
   let preparedPayment = $state(null);
   let isLightningAddress = $state(false);
   let isAmountlessInvoice = $state(false);
-  let amountSat = $state(1000); // Default amount for Lightning addresses
+  let amountSat = $state(0); // No amount until the user types one
 
   // The amount that `preparedPayment` was actually quoted for. The Numpad
   // stays editable after Prepare, so without this a user could prepare 1,000
@@ -47,6 +48,19 @@
     }
   });
   let comment = $state("");
+  let sent = $state(null);
+  let sentAmountSat = $derived(
+    Number(preparedPayment?.amountSat) > 0
+      ? Math.trunc(Number(preparedPayment.amountSat))
+      : parsed?.invoice?.amountMsat
+        ? Math.floor(parsed.invoice.amountMsat / 1000)
+        : Math.trunc(amountSat) || 0,
+  );
+  const paymentHashOf = (r) =>
+    r?.raw?.details?.htlcDetails?.paymentHash ||
+    r?.details?.htlcDetails?.paymentHash ||
+    r?.paymentHash ||
+    null;
   // Spark reports fees and constraints at prepare time, so these are only
   // populated when the destination itself carries a sendable range (LNURL);
   // otherwise they stay wide open and the actual bounds are enforced by
@@ -154,7 +168,7 @@
 
         if (!parsed.invoice.amountMsat) {
           isAmountlessInvoice = true;
-          amountSat = 1000;
+          amountSat = 0;
 
           devLog(
             "[SendLightning] Amountless invoice detected, awaiting amount",
@@ -181,9 +195,9 @@
         ({ minSat: minSendable, maxSat: maxSendable } =
           sendableRangeSat(lnUrlData));
 
-        // Start at the minimum, or 1,000 sats when that is allowed, so the
-        // keypad never opens on a value the user cannot send.
-        amountSat = Math.min(Math.max(minSendable, 1000), maxSendable);
+        // Start empty. A prefilled 1,000 sats showed "Not enough funds"
+        // before the user typed anything when the balance was lower.
+        amountSat = 0;
 
         devLog(
           "[SendLightning] LNURL-Pay detected, amount range:",
@@ -332,29 +346,31 @@
       );
 
       let result;
+      const noteText = comment.trim();
+      const rememberNote = async (r) => {
+        if (!noteText || !r) return;
+        await saveSentNote(
+          { id: r.id, paymentHash: paymentHashOf(r) },
+          noteText,
+        );
+      };
 
       if (parsed?.type === "lnUrlPay" || parsed?.lnUrlPay) {
         // Execute LNURL payment
         result = await sendPayment(preparedPayment);
         devLog("[SendLightning] LNURL payment sent");
+        await rememberNote(result);
 
-        // Navigate to success page
-        if (result?.id) {
-          await goto(`/payment/${result.id}`);
-        } else {
-          await goto("/payments");
-        }
+        // Show a clear "Payment sent" screen instead of waiting for the
+        // detail page to load.
+        sent = { id: result?.id || null, note: noteText };
       } else {
         // Execute regular Lightning payment
         result = await sendPayment(preparedPayment);
         devLog("[SendLightning] Lightning payment sent");
+        await rememberNote(result);
 
-        // Navigate to success page
-        if (result?.id) {
-          await goto(`/payment/${result.id}`);
-        } else {
-          await goto("/payments");
-        }
+        sent = { id: result?.id || null, note: noteText };
       }
     } catch (e) {
       console.error("Payment failed:", e);
@@ -398,6 +414,34 @@
     <div class="flex flex-col items-center gap-4 py-12">
       <Spinner />
       <p class="text-white/60">Initializing wallet...</p>
+    </div>
+  {:else if sent}
+    <div
+      class="glass rounded-2xl p-6 text-center space-y-4"
+      data-testid="payment-sent"
+    >
+      <div
+        class="mx-auto w-16 h-16 rounded-full bg-green-500/20 border border-green-500/40 flex items-center justify-center"
+      >
+        <iconify-icon icon="ph:check-bold" width="36" class="text-green-400"
+        ></iconify-icon>
+      </div>
+      <h1 class="text-2xl font-bold text-white">Payment sent</h1>
+      {#if sentAmountSat > 0}
+        <p class="text-white/80 text-lg">{formatSats(sentAmountSat)} sats</p>
+      {/if}
+      {#if sent.note}
+        <p class="text-white/60 text-sm break-words">Note: {sent.note}</p>
+      {/if}
+      <div class="space-y-3 pt-2">
+        <button
+          class="btn btn-primary w-full"
+          onclick={() => goto(sent.id ? `/payment/${sent.id}` : "/payments")}
+        >
+          View details
+        </button>
+        <a class="btn btn-ghost w-full" href="/payments">Payment history</a>
+      </div>
     </div>
   {:else if loading && !parsed}
     <div class="flex flex-col items-center gap-4 py-12">
@@ -460,15 +504,15 @@
               {/if}
             </div>
 
-            {#if lnUrlData?.commentAllowed > 0}
+            {#if isLightningAddress || lnUrlData?.commentAllowed > 0}
               <div class="text-left">
                 <label class="text-sm text-white/60 mb-2 block"
-                  >Comment (optional)</label
+                  >Note (optional)</label
                 >
                 <input
                   type="text"
                   bind:value={comment}
-                  maxlength={lnUrlData.commentAllowed}
+                  maxlength={lnUrlData?.commentAllowed || 140}
                   class="input w-full"
                   placeholder="Add a message..."
                   disabled={loading}

@@ -1,5 +1,7 @@
 <script>
   import { onMount, onDestroy } from "svelte";
+  import { readAllSentNotes } from "$lib/sentNote";
+  import { networkNote, paymentNoteIds } from "$lib/paymentExtras";
   import { goto } from "$app/navigation";
   import { get } from "svelte/store";
   import { t } from "$lib/translations";
@@ -121,6 +123,22 @@
       }
     } else {
       console.warn("[PaymentsList] SDK not ready, showing empty state");
+    }
+
+    // The rails can report "connected" before their payment list is ready,
+    // which left history on "No transactions found" until Reload. Retry a
+    // few times while the list is still empty.
+    for (
+      let retry = 0;
+      retry < 4 && get(allTransactions).length === 0;
+      retry++
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      try {
+        await transactionStore.loadTransactions(true);
+      } catch (error) {
+        console.warn("[PaymentsList] Retry failed:", error);
+      }
     }
 
     isInitialLoad = false;
@@ -539,6 +557,22 @@
     console.log(`Exported ${allTx.length} transactions to CSV`);
   };
 
+  // Notes typed on the send screen and saved on this device.
+  let localNotes = $state({});
+  onMount(() => {
+    void readAllSentNotes().then((n) => (localNotes = n));
+  });
+  const noteFor = (payment) => {
+    const net = networkNote(payment);
+    if (net) return net;
+    const ids = paymentNoteIds(payment);
+    return (
+      (ids.id && localNotes[ids.id]) ||
+      (ids.paymentHash && localNotes[ids.paymentHash]) ||
+      ""
+    );
+  };
+
   // Reactive page data
   let pageData = $derived($currentTransactionPage);
   let allTx = $derived($allTransactions || []);
@@ -673,9 +707,11 @@
           <button
             onclick={() => (showDateDialog = true)}
             class="inline-flex items-center gap-1 px-2 py-1 bg-base-300/50 border border-white/10 hover:bg-base-300 rounded transition-colors shrink-0"
+            aria-label="Date Range"
+            title="Date Range"
           >
             <iconify-icon icon="ph:calendar" width="12"></iconify-icon>
-            <span class="hidden sm:inline">Date Range</span>
+            <span>Date Range</span>
           </button>
 
           <!-- Active Date Filter Display -->
@@ -700,9 +736,10 @@
               class="inline-flex items-center gap-1 px-2 py-1 hover:bg-white/10 rounded transition-colors"
               disabled={payments.length === 0}
               title="Export to CSV"
+              aria-label="Export to CSV"
             >
               <iconify-icon icon="ph:download-simple" width="12"></iconify-icon>
-              <span class="hidden sm:inline">Export</span>
+              <span>Export</span>
             </button>
           </div>
         </div>
@@ -1124,7 +1161,9 @@
 
                     <!-- Description or Type -->
                     <div class="text-sm text-white/60 truncate">
-                      {#if payment.details?.description && payment.details.description !== "Liquid transfer"}
+                      {#if noteFor(payment)}
+                        {noteFor(payment)}
+                      {:else if payment.details?.description && payment.details.description !== "Liquid transfer"}
                         {payment.details.description}
                       {:else}
                         {payment.paymentTypeLabel}
