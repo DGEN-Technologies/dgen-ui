@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { walletBalance } from "$lib/stores/wallet";
   import Left from "$comp/Left.svelte";
   import { f, s, focus, warning, sat, sats, btc } from "$lib/utils";
   import { t } from "$lib/translations";
@@ -18,6 +19,7 @@
     isUSDT = false,
     minAmount = 0, // Optional: minimum sats to display warning
     compactClear = false,
+    showBalance = false, // Show a compact "Your Balance" line under the amount
   } = $props();
 
   // ---- Simple state ----
@@ -442,8 +444,11 @@
           spellcheck="false"
           onpaste={handlePaste}
           onfocus={(e) => {
+            // Put the caret after the amount instead of selecting it, so the
+            // desktop auto-focus does not paint a highlight over the "0".
             const range = document.createRange();
             range.selectNodeContents(e.target);
+            range.collapse(false);
             const sel = getSelection();
             sel.removeAllRanges();
             sel.addRange(range);
@@ -580,6 +585,18 @@
         </button>
       {/if}
     </div>
+    {#if showBalance}
+      <p class="dg-numpad-balance text-xs text-white/60 text-center">
+        Your Balance
+        <iconify-icon
+          noobserver
+          icon="ph:lightning-fill"
+          class="text-yellow-300 align-middle"
+          width="12"
+        ></iconify-icon>
+        {isFinite($walletBalance) ? s($walletBalance, locale) : "0"} sats
+      </p>
+    {/if}
     {#if minAmount}
       <div
         class="flex flex-row justify-center gap-2 w-full text-2xl text-secondary break-all text-yellow-500"
