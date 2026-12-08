@@ -132,23 +132,25 @@
           data-testid="backup-banner"
           data-install-protect
         >
-          <div class="flex items-start gap-3">
+          <div class="dg-backup-row flex items-start gap-3">
             <iconify-icon
               icon="ph:shield-warning-bold"
-              class="text-yellow-400 flex-shrink-0 mt-1"
+              class="dg-backup-icon text-yellow-400 flex-shrink-0 mt-1"
               width="20"
             ></iconify-icon>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm font-semibold text-yellow-300 mb-0.5 sm:mb-1">
+            <div class="dg-backup-body flex-1 min-w-0">
+              <div
+                class="dg-backup-title text-sm font-semibold text-yellow-300 mb-0.5 sm:mb-1"
+              >
                 Back up your 12 words
               </div>
               <p
-                class="text-xs sm:text-sm leading-snug sm:leading-normal text-white/70 mb-2 sm:mb-3"
+                class="dg-backup-text text-xs sm:text-sm leading-snug sm:leading-normal text-white/70 mb-2 sm:mb-3"
               >
                 Write down your 12 words. They are the only way to get your
                 money back on a new device.
               </p>
-              <div class="flex flex-wrap gap-2">
+              <div class="dg-backup-actions flex flex-wrap gap-2">
                 <a
                   href="/settings/security?backup=1"
                   class="inline-block px-3 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 transition-all"
@@ -387,6 +389,60 @@
     .dg-wallet-shell {
       padding-top: 0.5rem;
       padding-bottom: 0.75rem;
+    }
+  }
+  /* Short phones (for example 360x640): a slimmer backup banner, with the
+     two buttons on the title row and the explanation on two lines, so the
+     Add Bitcoin card below clears the price bar at the bottom. */
+  @media (max-width: 425px) and (max-height: 700px) {
+    .dg-backup-card {
+      padding: 0.375rem 0.625rem;
+    }
+    .dg-backup-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      column-gap: 0.5rem;
+      align-items: center;
+    }
+    .dg-backup-icon {
+      margin-top: 0;
+    }
+    .dg-backup-body {
+      display: contents;
+    }
+    .dg-backup-title {
+      grid-column: 2;
+      grid-row: 1;
+      margin-bottom: 0;
+    }
+    .dg-backup-actions {
+      grid-column: 3;
+      grid-row: 1;
+      flex-wrap: nowrap;
+      gap: 0.25rem;
+    }
+    .dg-backup-actions > a,
+    .dg-backup-actions > button {
+      padding: 0.25rem 0.5rem;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .dg-backup-text {
+      grid-column: 2 / 4;
+      grid-row: 2;
+      margin: 0.125rem 0 0;
+      line-height: 1.25;
+    }
+    .max-w-4xl.mx-auto.space-y-3 > :global(* + *) {
+      margin-top: 0.375rem;
+    }
+  }
+  /* Phones: slimmer side padding on the outer wallet panel so the Add
+     Bitcoin card inside has room for its coin and full title. */
+  @media (max-width: 425px) {
+    .dg-wallet-shell {
+      padding-left: 0.5rem;
+      padding-right: 0.5rem;
     }
   }
 </style>

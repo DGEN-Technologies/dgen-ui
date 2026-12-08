@@ -852,7 +852,17 @@
     padding-top: 0.4rem;
     padding-bottom: 0.4rem;
   }
-  .dg-ln-buttons-bottom-hidden {
+  /* Two classes plus the amount-screen class so this beats the side-by-side
+     rule above (.dg-ln-amount .dg-ln-buttons.space-y-3), which would
+     otherwise show a second Prepare Payment and Cancel at the bottom. */
+  .dg-ln-amount .dg-ln-buttons.dg-ln-buttons-bottom-hidden {
     display: none;
+  }
+  /* At $0 the button is disabled, and the default disabled style fades the
+     label to 20 percent, which is hard to read. Keep the label readable. */
+  .dg-ln-buttons .btn-primary:disabled {
+    opacity: 0.8;
+    color: #fff;
+    --tw-text-opacity: 1;
   }
 </style>

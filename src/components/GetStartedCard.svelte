@@ -278,6 +278,18 @@
     background: rgba(255, 255, 255, 0.07);
     border: 1px solid rgba(116, 235, 213, 0.45);
   }
+  /* Phones: the card sits inside two padded panels, so trim the head's
+     side padding and keep clear of the close button. */
+  @media (max-width: 425px) {
+    .dg-get-started-in {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+    .dg-get-started-head {
+      gap: 8px;
+      padding: 0 14px 0 0;
+    }
+  }
   .dg-get-started-backup {
     display: inline-block;
     margin-top: 8px;

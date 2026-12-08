@@ -312,16 +312,19 @@
       width: 68px;
       height: 68px;
     }
+    /* Below the menu buttons, in the open space left of the centered
+       avatar, so the note never covers the Home button. */
     .dg-beta-note {
-      top: 12px;
+      top: 64px;
       bottom: auto;
       left: 8px;
       right: auto;
-      width: calc(50% - 52px);
+      width: 124px;
     }
     .dg-beta-inner {
-      padding: 5px 7px;
-      border-radius: 14px;
+      width: 100%;
+      padding: 4px 6px;
+      border-radius: 12px;
     }
     .dg-beta-text {
       font-size: 9px;
