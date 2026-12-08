@@ -182,9 +182,10 @@
                 type="button"
                 onclick={() => (selectedSpeed = speed.key)}
                 aria-pressed={selectedSpeed === speed.key}
-                class="px-3 py-1 rounded {selectedSpeed === speed.key
-                  ? 'bg-accent text-white'
-                  : 'bg-gray-200 text-black dark:bg-gray-700 dark:text-white'}"
+                class="dg-fee-speed px-3 py-1.5 rounded-lg border-2 font-semibold transition-colors {selectedSpeed ===
+                speed.key
+                  ? 'dg-fee-speed-selected'
+                  : 'border-white/15 bg-white/5 text-white/70'}"
               >
                 {speed.label} ({s(onchainFees[speed.key])} sats)
               </button>
@@ -209,7 +210,13 @@
         disabled={submitting || !preparedPayment}
       >
         {#if submitting}
-          <Spinner />
+          <span
+            class="inline-flex items-center gap-2"
+            data-testid="sending-progress"
+          >
+            <Spinner />
+            <span>Sending...</span>
+          </span>
         {:else}
           {$t("payments.send")}
         {/if}
@@ -232,5 +239,12 @@
 <style>
   .no-transition {
     view-transition-name: fee;
+  }
+
+  .dg-fee-speed-selected {
+    border-color: #74ebd5;
+    background: rgba(116, 235, 213, 0.22);
+    color: #ffffff;
+    box-shadow: 0 0 0 2px rgba(116, 235, 213, 0.35);
   }
 </style>

@@ -483,18 +483,12 @@
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <button
             type="button"
-            class="font-mono text-sm bg-base-300/50 px-3 py-2 rounded-lg hover:bg-base-300 transition-all"
-            onclick={() => copyWithToast(onchainTxId, "Transaction ID")}
-            title={onchainTxId}
-          >
-            {shortOnchainTxId(onchainTxId)}
-          </button>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm"
+            class="font-mono text-sm bg-base-300/50 px-3 py-2 rounded-lg hover:bg-base-300 transition-all inline-flex items-center gap-2"
             onclick={() => copyWithToast(onchainTxId, "Transaction ID")}
             title="Copy transaction ID"
+            aria-label="Copy transaction ID"
           >
+            {shortOnchainTxId(onchainTxId)}
             <iconify-icon icon="ph:copy" width="16"></iconify-icon>
           </button>
           <a

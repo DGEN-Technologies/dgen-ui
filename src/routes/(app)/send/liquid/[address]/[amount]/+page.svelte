@@ -184,6 +184,10 @@
   let cancel = () => {
     goto("/send");
   };
+
+  let liquidFundsProblem = $derived(
+    /insufficient|not enough (funds|balance)/i.test(String(error || "")),
+  );
 </script>
 
 <div class="container px-4 max-w-xl mx-auto space-y-5 text-center">
@@ -296,6 +300,23 @@
       <iconify-icon icon="mdi:alert-circle" width="24"></iconify-icon>
       <span>{error}</span>
     </div>
+    {#if liquidFundsProblem}
+      <div
+        class="rounded-xl border border-white/15 bg-white/5 p-4 text-sm text-white/80 space-y-2"
+        data-testid="liquid-funds-help"
+      >
+        <p class="font-semibold text-white">Why can't this be sent?</p>
+        <p>
+          A Liquid address can only be paid with L-BTC, the Liquid version of
+          bitcoin. Lightning sats in your wallet can't be sent straight to a
+          Liquid address.
+        </p>
+        <p>
+          To get L-BTC, swap some of your sats into Liquid first (Swap), or
+          receive L-BTC from someone. Then try this send again.
+        </p>
+      </div>
+    {/if}
     <div class="flex gap-3">
       <button type="button" class="btn flex-1" onclick={cancel}> Back </button>
     </div>

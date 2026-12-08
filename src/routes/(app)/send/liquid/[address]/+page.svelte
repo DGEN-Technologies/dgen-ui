@@ -209,7 +209,7 @@
       compactClear
     />
 
-    <div class="flex justify-center gap-2">
+    <div class="dg-liquid-next flex justify-center gap-2">
       <button
         use:focus
         bind:this={submit}
@@ -228,3 +228,19 @@
     </div>
   {/if}
 </div>
+
+<style>
+  /* Keep Next on screen on short desktop windows: it sticks to the bottom
+     of the window while the keypad above it scrolls. */
+  .dg-liquid-next {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    padding: 0.75rem 0;
+    background: linear-gradient(
+      to top,
+      rgba(8, 15, 25, 0.95),
+      rgba(8, 15, 25, 0)
+    );
+  }
+</style>
