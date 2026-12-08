@@ -801,7 +801,7 @@
         >
           <!-- Liquid Button -->
           <button
-            class="premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
+            class="dg-deposit-btn premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
             class:border-blue-400={invoiceType === types.liquid &&
               !showLightningAddress}
             class:bg-blue-400={invoiceType === types.liquid &&
@@ -842,7 +842,7 @@
 
           <!-- Bitcoin Button -->
           <button
-            class="premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
+            class="dg-deposit-btn premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
             class:border-orange-400={invoiceType === types.bitcoin &&
               !showLightningAddress}
             class:bg-orange-400={invoiceType === types.bitcoin &&
@@ -880,7 +880,7 @@
 
           <!-- Lightning Button -->
           <button
-            class="premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
+            class="dg-deposit-btn premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
             class:border-yellow-400={showLightningAddress}
             class:bg-yellow-400={showLightningAddress}
             class:bg-opacity-20={showLightningAddress}
@@ -1861,8 +1861,13 @@
     .dg-receive-container {
       padding-top: 0.25rem;
     }
-    .dg-deposit-row > button {
-      padding: 0.375rem 0.75rem;
+    .dg-deposit-row {
+      flex-wrap: nowrap;
+      padding-left: 0;
+      padding-right: 0;
+    }
+    .dg-deposit-btn {
+      padding: 0.375rem 0.625rem;
     }
   }
 </style>
