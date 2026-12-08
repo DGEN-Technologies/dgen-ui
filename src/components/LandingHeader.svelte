@@ -58,9 +58,12 @@
         <button class="dg-nav-link" onclick={() => scroll(howItWorks)}
           >{$t("howItWorks.header")}</button
         >
+        <!-- Roadmap link hidden for now at Cole's request. Uncomment to show it again. -->
+        <!--
         <button class="dg-nav-link" onclick={() => scroll(roadmap)}
           >Roadmap</button
         >
+        -->
         <a href="https://card.dgentech.io" class="dg-nav-link">DGEN Card</a>
       {/if}
       {#if user}
@@ -121,9 +124,12 @@
         <button onclick={() => mobileMenuButtonClick(howItWorks)} class="block"
           >{$t("howItWorks.header")}</button
         >
+        <!-- Roadmap link hidden for now at Cole's request. -->
+        <!--
         <button onclick={() => mobileMenuButtonClick(roadmap)} class="block"
           >Roadmap</button
         >
+        -->
         {#if !user}
           <button class="btn btn-accent" onclick={() => goto("/register")}
             >{$t("nav.register")}

@@ -40,15 +40,15 @@
       visual: "🔄",
     },
     {
-      id: "liquid",
-      title: "The Liquid Network",
-      subtitle: "Fast Bitcoin Transactions onchain",
+      id: "lightning-network",
+      title: "Lightning Network",
+      subtitle: "Instant Bitcoin payments",
       description:
-        "Transact with bitcoin using confidential transactions with speeds averaging 1 minute (compared to Bitcoin's typical 10min-2 hour transactions). All transactions here settle on the Liquid Network on the back end.",
-      icon: "ph:drop-bold",
-      color: "cyan",
-      stats: ["Confidential", "2-min blocks", "Peg-in/out"],
-      visual: "💧",
+        "Send and receive Bitcoin in seconds with very low fees, anywhere in the world. All transactions here settle on the Lightning Network on the back end.",
+      icon: "ph:lightning-bold",
+      color: "yellow",
+      stats: ["Instant", "Low fees", "Global"],
+      visual: "⚡",
     },
   ];
 

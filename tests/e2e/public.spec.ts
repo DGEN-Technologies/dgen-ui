@@ -46,7 +46,8 @@ test.describe("public pages @smoke", () => {
     await expect(
       page.locator("a", { hasText: "DGEN Card" }).first(),
     ).toHaveAttribute("href", "https://card.dgentech.io");
-    for (const name of ["How it works", "Roadmap"]) {
+    // The Roadmap link is hidden for now, so only "How This Works" is checked.
+    for (const name of ["How This Works"]) {
       await open(page, "/");
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.getByRole("button", { name }).first().click();

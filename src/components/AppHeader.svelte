@@ -101,13 +101,6 @@
   let avatarSize = $derived(
     w !== undefined && w < 426 ? 24 : 32, // mobile vs desktop
   );
-  let isOwnHome = $derived(
-    !!user &&
-      !!subject &&
-      user.id === subject.id &&
-      !!user.username &&
-      $page.url.pathname === `/${user.username}`,
-  );
 </script>
 
 <svelte:window bind:innerWidth={w} />
@@ -176,10 +169,35 @@
         </div>
       </a>
     </div>
-    {#if isOwnHome}
+    <!-- Beta notice on every signed-in app page. Phones: a plain gold pill
+         (Cole's pick). Desktop: a frosted glass pill with a BETA badge. -->
+    {#if user}
       <p class="dg-beta-note" data-testid="beta-note">
-        DGEN Wallet is in beta. We are still improving it, so start with small
-        amounts.
+        <span class="dg-beta-inner">
+          <span class="dg-beta-badge" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="15"
+              height="15"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M9 3h6" />
+              <path
+                d="M10 3v6.2L4.8 18.1A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.9L14 9.2V3"
+              />
+              <path d="M7.2 15h9.6" />
+            </svg>
+            <span>BETA</span>
+          </span>
+          <span class="dg-beta-text"
+            >DGEN Wallet is in beta. We are still improving it, so start with
+            small amounts.</span
+          >
+        </span>
       </p>
     {/if}
     {#if subject}
@@ -217,26 +235,45 @@
     view-transition-name: header;
   }
 
+  /* Phone beta notice: Cole's pick. A plain dark pill with a thin gold
+     border and gold text, sitting in the open space at the top left of the
+     "DGEN Card is live" chip. */
   .dg-beta-note {
     position: absolute;
-    left: 12px;
-    right: 148px;
+    left: 10px;
+    right: 150px;
     top: 62px;
-    bottom: 68px;
+    bottom: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin: 0;
+    pointer-events: none;
+  }
+  .dg-beta-inner {
     display: flex;
     align-items: center;
     justify-content: center;
-    margin: 0;
+    max-width: 100%;
+    padding: 6px 12px;
+    border-radius: 18px;
     text-align: center;
-    color: #fde68a;
+    color: #e0bb6a;
+    background: linear-gradient(
+      180deg,
+      rgba(34, 38, 32, 0.92) 0%,
+      rgba(26, 31, 29, 0.92) 100%
+    );
+    border: 1px solid rgba(176, 146, 78, 0.55);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  }
+  .dg-beta-text {
     font-size: 11px;
     font-weight: 600;
-    line-height: 1.25;
-    pointer-events: none;
-    padding: 4px 10px;
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.55);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    line-height: 1.3;
+  }
+  .dg-beta-badge {
+    display: none;
   }
   /* Small phones: a shorter header and a 72px avatar pull the wallet panel
      up so the action buttons are easier to reach. The pair rule above still
@@ -256,12 +293,13 @@
       height: 72px;
     }
     .dg-beta-note {
-      bottom: 43px;
+      bottom: 40px;
     }
   }
   /* Short phones (for example 360x640): pull the wallet panel up so the
      Receive, Send, Swap, Buy and Scan buttons are on the first screen, above
-     the price bar at the bottom. Taller phones are not changed. */
+     the price bar at the bottom. Taller phones are not changed. The note
+     moves up beside the menu buttons, left of the Home button. */
   @media (max-width: 425px) and (max-height: 700px) {
     .dg-app-header {
       height: 112px;
@@ -275,25 +313,75 @@
       height: 68px;
     }
     .dg-beta-note {
-      /* Keep the note in the left column, clear of the avatar. The avatar
-         circle starts at about 50% - 34px. Header height and margins are
-         unchanged, so the wallet panel and action buttons keep their place. */
-      right: calc(50% + 40px);
+      top: 12px;
+      bottom: auto;
+      left: 8px;
+      right: auto;
+      width: calc(50% - 40px);
+    }
+    .dg-beta-inner {
+      padding: 5px 7px;
+      border-radius: 14px;
+    }
+    .dg-beta-text {
       font-size: 9px;
-      line-height: 1.15;
-      padding: 3px 4px;
-      top: 58px;
+      line-height: 1.2;
     }
   }
+  /* Desktop beta notice: Cole's pick. A frosted glass pill with an
+     aqua-to-violet edge and a flask BETA badge, centred in the header
+     between the DGEN logo and the DGEN Card chip. The whole sentence is one
+     colour. */
   @media (min-width: 768px) {
     .dg-beta-note {
-      top: 88px;
-      bottom: 20px;
+      top: 84px;
+      bottom: auto;
       left: 50%;
       right: auto;
-      width: min(560px, calc(100% - 280px));
       transform: translateX(-50%);
-      font-size: 13px;
+      justify-content: center;
+    }
+    .dg-beta-inner {
+      gap: 14px;
+      padding: 5px 24px 5px 6px;
+      border-radius: 999px;
+      border: 1.5px solid transparent;
+      background:
+        linear-gradient(135deg, rgba(16, 30, 36, 0.82), rgba(22, 24, 42, 0.82))
+          padding-box,
+        linear-gradient(90deg, #74ebd5 0%, #5fe5d0 45%, #9688dd 100%) border-box;
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      box-shadow:
+        0 6px 22px rgba(0, 0, 0, 0.35),
+        0 0 22px rgba(116, 235, 213, 0.18),
+        0 0 26px rgba(150, 136, 221, 0.14);
+      color: #a9e6e2;
+    }
+    .dg-beta-badge {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 999px;
+      color: #bff5ec;
+      background: linear-gradient(
+        135deg,
+        rgba(116, 235, 213, 0.2),
+        rgba(150, 136, 221, 0.24)
+      );
+      border: 1px solid rgba(116, 235, 213, 0.42);
+    }
+    .dg-beta-badge span {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+    }
+    .dg-beta-text {
+      font-size: 15px;
+      font-weight: 600;
       white-space: nowrap;
     }
   }

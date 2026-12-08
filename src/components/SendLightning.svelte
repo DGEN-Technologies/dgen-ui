@@ -449,7 +449,7 @@
       <p class="text-white/60">Processing payment...</p>
     </div>
   {:else if parsed || error}
-    <div class="space-y-6">
+    <div class="space-y-6" class:dg-ln-amount={!!parsed && isLightningAddress}>
       {#if parsed}
         <div>
           <h1 class="text-2xl font-bold mb-2">
@@ -459,11 +459,13 @@
                 ? "Set Amount for Invoice"
                 : `${$t("payments.send")} Lightning Payment`}
           </h1>
-          <p class="text-white/60">
-            {isLightningAddress || isAmountlessInvoice
-              ? "Enter amount and confirm"
-              : "Confirm payment details"}
-          </p>
+          {#if !isLightningAddress}
+            <p class="text-white/60">
+              {isAmountlessInvoice
+                ? "Enter amount and confirm"
+                : "Confirm payment details"}
+            </p>
+          {/if}
         </div>
       {:else if error}
         <div>
@@ -482,12 +484,14 @@
             </div>
 
             <div class="text-left">
-              <Numpad
-                bind:amount={amountSat}
-                {rate}
-                {currency}
-                skipBalanceCheck={true}
-              />
+              <div class="dg-ln-numpad">
+                <Numpad
+                  bind:amount={amountSat}
+                  {rate}
+                  {currency}
+                  skipBalanceCheck={true}
+                />
+              </div>
               <p class="text-xs text-white/40 mt-2 text-center">
                 Min: {formatSats(minSendable)} sats | Max: {maxSendable ===
                 Infinity
@@ -680,5 +684,68 @@
 
   .glass {
     backdrop-filter: blur(12px);
+  }
+
+  /* Send to Lightning Address amount screen: a smaller keypad and tighter
+     spacing so the amount, unit toggle, Clear, keypad, min/max and the
+     Prepare Payment button all fit on one screen without scrolling. */
+  .dg-ln-amount {
+    --ln-gap: 0.6rem;
+  }
+  .dg-ln-amount.space-y-6 > :global(* + *) {
+    margin-top: 0.75rem;
+  }
+  .dg-ln-amount :global(.glass.rounded-2xl) {
+    padding: 0.9rem 1rem;
+  }
+  .dg-ln-amount :global(.glass.rounded-2xl.space-y-4 > * + *) {
+    margin-top: 0.6rem;
+  }
+  .dg-ln-amount :global(h1) {
+    margin-bottom: 0;
+  }
+  .dg-ln-numpad :global(.space-y-5 > * + *) {
+    margin-top: 0.5rem;
+  }
+  .dg-ln-numpad :global(.text-3xl) {
+    font-size: 1.75rem;
+    line-height: 2.1rem;
+  }
+  .dg-ln-numpad :global(.btn) {
+    height: 2.5rem;
+    min-height: 2.5rem;
+    font-size: 1.1rem;
+  }
+  .dg-ln-numpad :global(.grid.grid-cols-3) {
+    gap: 0.4rem;
+  }
+  .dg-ln-numpad :global(.dg-unit-toggle) {
+    margin-top: 0.35rem;
+  }
+  .dg-ln-numpad :global(.dg-unit-option) {
+    padding: 4px 12px;
+  }
+  .dg-ln-amount .btn {
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+  }
+  .dg-ln-amount > :global(.space-y-3 > * + *) {
+    margin-top: 0.5rem;
+  }
+  .dg-ln-amount :global(.input) {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .dg-ln-amount :global(.pt-4) {
+    padding-top: 0.6rem;
+  }
+  @media (max-height: 720px) {
+    .dg-ln-numpad :global(.btn) {
+      height: 2.15rem;
+      min-height: 2.15rem;
+    }
+    .dg-ln-amount.space-y-6 > :global(* + *) {
+      margin-top: 0.5rem;
+    }
   }
 </style>
