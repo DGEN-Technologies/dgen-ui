@@ -314,7 +314,7 @@
   }
   @media (max-height: 700px) {
     .dg-receive-qr {
-      width: min(210px, 58vw);
+      width: min(180px, 50vw);
     }
   }
 </style>

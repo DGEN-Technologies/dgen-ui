@@ -749,12 +749,12 @@
 
   <!-- Content Container -->
   <div
-    class="invoice container mx-auto max-w-xl px-4 pt-4 sm:pt-6 pb-8 relative z-10"
+    class="dg-receive-container invoice container mx-auto max-w-xl px-4 pt-4 sm:pt-6 pb-8 relative z-10"
   >
     <!-- Title with epic glow effect -->
-    <div class="text-center mb-4 sm:mb-6 animate-fadeInUp">
+    <div class="dg-receive-title text-center mb-4 sm:mb-6 animate-fadeInUp">
       <div class="relative inline-block">
-        <h1 class="text-4xl md:text-5xl font-bold mb-2">
+        <h1 class="dg-receive-h1 text-4xl md:text-5xl font-bold mb-2">
           <span class="gradient-text">Receive</span>
         </h1>
       </div>
@@ -780,7 +780,7 @@
 
       <!-- More deposit options - Collapsed compact buttons -->
       {#if showMoreOptions && !showMoreOptionsExpanded}
-        <div class="flex justify-center mt-4">
+        <div class="dg-more-toggle flex justify-center mt-4">
           <button
             class="text-base text-white/60 hover:text-white transition-all duration-300 flex items-center gap-2 hover:gap-3"
             onclick={() => {
@@ -796,7 +796,9 @@
         </div>
 
         <!-- Compact payment method buttons (70% size = 30% smaller) -->
-        <div class="flex flex-wrap justify-center gap-2 mt-4 px-4">
+        <div
+          class="dg-deposit-row flex flex-wrap justify-center gap-2 mt-4 px-4"
+        >
           <!-- Liquid Button -->
           <button
             class="premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
@@ -1217,7 +1219,7 @@
 
     <!-- Main content card with glassmorphism -->
     <div
-      class="premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 space-y-4 animate-scaleIn"
+      class="dg-receive-card premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 space-y-4 animate-scaleIn"
     >
       {#if simpleView}
         <!-- Simple view (merchant mode off): the reusable Lightning address -->
@@ -1835,5 +1837,32 @@
     box-shadow:
       0 0 0 3px rgba(94, 234, 212, 0.3),
       0 0 14px rgba(45, 212, 191, 0.55) !important;
+  }
+
+  /* Short phones (for example 360x640): tighten the space above the QR code
+     so the Liquid warning and the QR code show together on the first screen. */
+  @media (max-width: 425px) and (max-height: 700px) {
+    .dg-receive-title {
+      margin-bottom: 0.5rem;
+    }
+    .dg-receive-h1 {
+      font-size: 1.875rem;
+      margin-bottom: 0.25rem;
+    }
+    .dg-more-toggle {
+      margin-top: 0.25rem;
+    }
+    .dg-deposit-row {
+      margin-top: 0.5rem;
+    }
+    .dg-receive-card {
+      padding: 0.75rem;
+    }
+    .dg-receive-container {
+      padding-top: 0.25rem;
+    }
+    .dg-deposit-row > button {
+      padding: 0.375rem 0.75rem;
+    }
   }
 </style>
