@@ -951,8 +951,10 @@
     .dg-ln-amount .dg-ln-minmax {
       display: none;
     }
+    /* Pull the screen up by 8px only. More makes the avatar cover the
+       "Send to Lightning Address" title. */
     :global(header.dg-app-header:has(~ main .dg-ln-amount)) {
-      margin-bottom: 8px !important;
+      margin-bottom: 26px !important;
     }
     .dg-ln-amount.space-y-6 > :global(* + *) {
       margin-top: 0.3rem;

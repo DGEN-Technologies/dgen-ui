@@ -456,7 +456,7 @@
           }}
           oninput={handleManualInput}
           onkeydown={handleKeydown}
-          class="outline-none my-auto"
+          class="outline-none my-auto dg-amount-input"
           bind:this={element}
         ></div>
 
@@ -730,5 +730,11 @@
     color: #f87171;
     background: rgba(239, 68, 68, 0.1);
     border: 1px solid rgba(239, 68, 68, 0.3);
+  }
+  /* Desktop auto-focus draws the global blue focus-visible outline around
+     the amount. Keep the amount clean; the caret still shows where typing goes. */
+  .dg-amount-input:focus,
+  .dg-amount-input:focus-visible {
+    outline: none !important;
   }
 </style>
