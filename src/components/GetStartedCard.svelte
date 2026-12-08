@@ -42,6 +42,12 @@
     dismissGetStarted(userId);
     dismissed = true;
   };
+
+  $effect(() => {
+    if (!browser) return;
+    document.body.classList.toggle("dgen-get-started-open", !!visible);
+    return () => document.body.classList.remove("dgen-get-started-open");
+  });
 </script>
 
 {#if visible}
@@ -81,19 +87,17 @@
 
 <style>
   .dg-get-started {
-    position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
-    z-index: 35;
-    max-width: 360px;
-    margin-left: auto;
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
     padding: 12px 36px 12px 14px;
     border-radius: 16px;
     color: #f5f7fa;
     background: rgba(22, 25, 33, 0.94);
     border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
   }
@@ -111,16 +115,6 @@
       opacity: 1;
       transform: translateY(0);
     }
-  }
-  @media (min-width: 768px) {
-    .dg-get-started {
-      left: auto;
-      right: 24px;
-      width: 320px;
-    }
-  }
-  :global(body.dgen-install-open) .dg-get-started {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 148px);
   }
   .dg-get-started-x {
     position: absolute;

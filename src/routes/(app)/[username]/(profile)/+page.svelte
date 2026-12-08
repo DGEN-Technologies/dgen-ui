@@ -277,7 +277,19 @@
                 {account}
                 last={i === accounts.length - 1}
                 bind:showBuyBitcoin
-              />
+              >
+                {#if i === 0}
+                  <GetStartedCard
+                    userId={userKey}
+                    username={user.username}
+                    balanceKnown={!!browserWalletInfo}
+                    balanceSat={balance || 0}
+                    {backupConfirmed}
+                    backupBannerVisible={showBackupBanner}
+                    onBuy={() => (showBuyBitcoin = true)}
+                  />
+                {/if}
+              </Account>
             </div>
           {/each}
         </div>
@@ -333,18 +345,6 @@
     {/if}
   </div> -->
 </div>
-
-{#if user && subject?.username === user?.username}
-  <GetStartedCard
-    userId={userKey}
-    username={user.username}
-    balanceKnown={!!browserWalletInfo}
-    balanceSat={balance || 0}
-    {backupConfirmed}
-    backupBannerVisible={showBackupBanner}
-    onBuy={() => (showBuyBitcoin = true)}
-  />
-{/if}
 
 <!-- Buy Bitcoin Modal - Rendered at page level -->
 <BuyBitcoin bind:show={showBuyBitcoin} />

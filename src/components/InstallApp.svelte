@@ -89,6 +89,25 @@
     return () => document.body.classList.remove("dgen-install-open");
   });
 
+  // If the fixed card covers the landing tagline or an auth form, scroll
+  // that content up so it sits in the clear space above the card.
+  $effect(() => {
+    if (!browser || !showBanner) return;
+    const run = () => {
+      const card = document.querySelector(".dg-install-banner");
+      if (!card) return;
+      const top = card.getBoundingClientRect().top;
+      let need = 0;
+      document.querySelectorAll(".dg-tagline, .dg-auth").forEach((el) => {
+        const bottom = el.getBoundingClientRect().bottom;
+        need = Math.max(need, bottom + 16 - top);
+      });
+      if (need > 0) window.scrollBy({ top: need, behavior: "smooth" });
+    };
+    const id = window.setTimeout(run, 50);
+    return () => clearTimeout(id);
+  });
+
   const setInstalled = () => {
     markInstalled();
     $installPrompt = null;
@@ -177,17 +196,14 @@
 {#if browser && showBanner && !$installSheet}
   <div
     class="dg-install-banner"
+    class:dg-install-home={area === "home"}
     role="region"
     aria-label="Install the DGEN app"
     transition:fly={{ y: 40, duration: 300 }}
   >
-    <img
-      src="/icons/pwa-192.png"
-      alt=""
-      width="44"
-      height="44"
-      class="dg-install-icon"
-    />
+    <div class="dg-install-icon" aria-hidden="true">
+      <img src="/icons/pwa-192.png" alt="" width="48" height="48" />
+    </div>
     <div class="dg-install-text">
       <p class="dg-install-title">Get the DGEN app</p>
       <p class="dg-install-sub">Add it to your home screen</p>
@@ -346,7 +362,8 @@
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+    /* Public pages have no bottom ticker, so sit near the screen edge. */
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
     z-index: 1000001;
     display: flex;
     align-items: center;
@@ -362,10 +379,35 @@
     max-width: 440px;
     margin: 0 auto;
   }
+  /* Keep content scrollable above the fixed card on phones. */
+  @media (max-width: 768px) {
+    :global(body.dgen-install-open) {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px);
+    }
+    :global(body.dgen-install-open) .dg-auth {
+      margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 180px);
+    }
+  }
+
+  /* Wallet home: sit above the fixed price ticker. */
+  .dg-install-banner.dg-install-home {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
+  }
+
   .dg-install-icon {
     flex: none;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #000;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+  }
+  .dg-install-icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .dg-install-text {
     flex: 1;

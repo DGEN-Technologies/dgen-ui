@@ -23,6 +23,7 @@
     account,
     last = false,
     showBuyBitcoin = $bindable(false),
+    children,
   } = $props();
   // Show placeholder until we have something real to show.
   //
@@ -413,6 +414,12 @@
           </span>
         </button>
       </div>
+
+      {#if children}
+        <div class="mt-4">
+          {@render children()}
+        </div>
+      {/if}
 
       <!-- Asset Details - Flattened for better mobile -->
       <div class="mt-6 pt-6 border-t border-white/10">

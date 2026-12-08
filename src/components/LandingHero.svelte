@@ -22,7 +22,7 @@
   });
 </script>
 
-<div class="relative min-h-[100svh] sm:min-h-screen" class:reduceFx>
+<div class="dg-hero-pad relative min-h-[100svh] sm:min-h-screen" class:reduceFx>
   <!-- Liquid light network background (pure SVG + CSS, no JS, decorative only) -->
   <div class="dg-hero-bg" aria-hidden="true">
     <div class="dg-hero-mask">
@@ -254,7 +254,7 @@
   <div class="relative z-10 flex flex-col items-center justify-start px-4">
     <!-- Disclaimer -->
     <div
-      class="text-center px-4 mt-24 sm:mt-28"
+      class="dg-hero-chip text-center px-4 mt-24 sm:mt-28"
       in:fly={{ y: 20, duration: 800, delay: 900 }}
     >
       <div class="dg-chip inline-block">
@@ -277,7 +277,7 @@
           <img
             src="/images/dgen-logo-white.svg"
             alt="DGEN Logo"
-            class="relative w-56 h-56 sm:w-64 sm:h-64 md:w-80 md:h-80 floating pointer-events-auto"
+            class="dg-hero-logo-img relative w-56 h-56 sm:w-64 sm:h-64 md:w-80 md:h-80 floating pointer-events-auto"
           />
         </div>
         <!-- Lightning bolt positioned close under logo -->
@@ -359,7 +359,7 @@
 
       <!-- Feature badges moved below buttons -->
       <div
-        class="flex flex-wrap justify-center items-center gap-4 mb-8 sm:mb-12 max-w-4xl px-2"
+        class="dg-tagline-row flex flex-wrap justify-center items-center gap-4 mb-8 sm:mb-12 max-w-4xl px-2"
         in:fly={{ y: 20, duration: 800, delay: 800 }}
       >
         <div
@@ -422,5 +422,26 @@
   :global(.reduceFx .blob),
   :global(.reduceFx .aurora-bg) {
     opacity: 0.1 !important;
+  }
+
+  /* When the install card is on screen, tighten the hero so the
+     tagline sits in the clear space above the card on first paint. */
+  @media (max-width: 768px) {
+    :global(body.dgen-install-open) .dg-hero-pad {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 160px);
+    }
+    :global(body.dgen-install-open) .dg-hero-chip {
+      margin-top: 4rem;
+    }
+    :global(body.dgen-install-open) .dg-hero-logo-img {
+      width: 9rem;
+      height: 9rem;
+    }
+    :global(body.dgen-install-open) .dg-hero-title {
+      margin-bottom: 1rem;
+    }
+    :global(body.dgen-install-open) .dg-tagline-row {
+      margin-bottom: 0.5rem;
+    }
   }
 </style>
