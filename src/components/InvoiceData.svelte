@@ -97,8 +97,43 @@
   </div>
 {/if}
 
+{#if invoice.type === types.liquid}
+  <!-- Compact warning so the QR code stays on the first screen -->
+  <div
+    class="mx-auto mb-3 max-w-[360px] rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-center"
+    data-testid="liquid-asset-warning"
+  >
+    <div class="flex items-center justify-center gap-2 text-sm text-secondary">
+      <iconify-icon
+        noobserver
+        icon="ph:warning-bold"
+        width="16"
+        class="text-warning shrink-0"
+      ></iconify-icon>
+      {#if invoice.selectedAsset === "usdt"}
+        <span
+          >Only send <span class="text-green-500 font-bold">Tether (USDT)</span>
+          to this address</span
+        >
+      {:else}
+        <span
+          >Only send <span class="text-teal-500 font-bold">L-BTC</span>, NOT
+          Tether (USDT)</span
+        >
+      {/if}
+    </div>
+    <div class="mt-0.5 text-xs text-white/60">
+      {#if invoice.selectedAsset === "usdt"}
+        To receive L-BTC, pick the L-BTC option on the previous screen
+      {:else}
+        To receive Tether (USDT), pick the Tether option on the previous screen
+      {/if}
+    </div>
+  </div>
+{/if}
+
 <div
-  class="max-w-[360px] mx-auto sm:min-h-[360px] flex items-center justify-center"
+  class="dg-qr-box max-w-[360px] mx-auto sm:min-h-[360px] flex items-center justify-center"
 >
   {#if lastError && !updating}
     <!-- Show error with retry button -->
@@ -152,7 +187,7 @@
     <a href={link}>
       <img
         src={`/qr/${encodeURIComponent(invoice.type === "lnurl" ? `lightning:${txt}` : txt)}/raw`}
-        class="z-10 border-4 border-white opacity-0 transition-opacity duration-300"
+        class="dg-receive-qr z-10 border-4 border-white opacity-0 transition-opacity duration-300"
         class:opacity-100={loaded}
         onload={load}
         alt={txt}
@@ -213,41 +248,6 @@
   {/if}
 </div>
 
-{#if invoice.type === types.liquid}
-  <!-- Compact warning so the QR code stays on the first screen -->
-  <div
-    class="mx-auto mt-2 max-w-[360px] rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-center"
-    data-testid="liquid-asset-warning"
-  >
-    <div class="flex items-center justify-center gap-2 text-sm text-secondary">
-      <iconify-icon
-        noobserver
-        icon="ph:warning-bold"
-        width="16"
-        class="text-warning shrink-0"
-      ></iconify-icon>
-      {#if invoice.selectedAsset === "usdt"}
-        <span
-          >Only send <span class="text-green-500 font-bold">Tether (USDT)</span>
-          to this address</span
-        >
-      {:else}
-        <span
-          >Only send <span class="text-teal-500 font-bold">L-BTC</span>, NOT
-          Tether (USDT)</span
-        >
-      {/if}
-    </div>
-    <div class="mt-0.5 text-xs text-white/60">
-      {#if invoice.selectedAsset === "usdt"}
-        To receive L-BTC, pick the L-BTC option on the previous screen
-      {:else}
-        To receive Tether (USDT), pick the Tether option on the previous screen
-      {/if}
-    </div>
-  </div>
-{/if}
-
 {#if showQr && txt && txt.length <= 120 && !updating}
   <!-- For short text like Bitcoin addresses, always show text below QR -->
   <div
@@ -295,3 +295,26 @@
 {#if memo}
   <div class="text-xl text-center">{memo}</div>
 {/if}
+
+<style>
+  /* Keep the QR code and the compact Liquid warning on the first screen
+     together. The QR shrinks on shorter screens instead of pushing the
+     warning below the fold. */
+  .dg-receive-qr {
+    width: min(300px, 78vw);
+    height: auto;
+  }
+  @media (max-height: 900px) {
+    .dg-qr-box {
+      min-height: 0;
+    }
+    .dg-receive-qr {
+      width: min(260px, 66vw);
+    }
+  }
+  @media (max-height: 700px) {
+    .dg-receive-qr {
+      width: min(180px, 50vw);
+    }
+  }
+</style>

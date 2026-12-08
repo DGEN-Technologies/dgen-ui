@@ -749,12 +749,12 @@
 
   <!-- Content Container -->
   <div
-    class="invoice container mx-auto max-w-xl px-4 pt-4 sm:pt-6 pb-28 sm:pb-32 relative z-10"
+    class="dg-receive-container invoice container mx-auto max-w-xl px-4 pt-4 sm:pt-6 pb-8 relative z-10"
   >
     <!-- Title with epic glow effect -->
-    <div class="text-center mb-4 sm:mb-6 animate-fadeInUp">
+    <div class="dg-receive-title text-center mb-4 sm:mb-6 animate-fadeInUp">
       <div class="relative inline-block">
-        <h1 class="text-4xl md:text-5xl font-bold mb-2">
+        <h1 class="dg-receive-h1 text-4xl md:text-5xl font-bold mb-2">
           <span class="gradient-text">Receive</span>
         </h1>
       </div>
@@ -780,7 +780,7 @@
 
       <!-- More deposit options - Collapsed compact buttons -->
       {#if showMoreOptions && !showMoreOptionsExpanded}
-        <div class="flex justify-center mt-4">
+        <div class="dg-more-toggle flex justify-center mt-4">
           <button
             class="text-base text-white/60 hover:text-white transition-all duration-300 flex items-center gap-2 hover:gap-3"
             onclick={() => {
@@ -796,10 +796,12 @@
         </div>
 
         <!-- Compact payment method buttons (70% size = 30% smaller) -->
-        <div class="flex flex-wrap justify-center gap-2 mt-4 px-4">
+        <div
+          class="dg-deposit-row flex flex-wrap justify-center gap-2 mt-4 px-4"
+        >
           <!-- Liquid Button -->
           <button
-            class="premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
+            class="dg-deposit-btn premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
             class:border-blue-400={invoiceType === types.liquid &&
               !showLightningAddress}
             class:bg-blue-400={invoiceType === types.liquid &&
@@ -840,7 +842,7 @@
 
           <!-- Bitcoin Button -->
           <button
-            class="premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
+            class="dg-deposit-btn premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
             class:border-orange-400={invoiceType === types.bitcoin &&
               !showLightningAddress}
             class:bg-orange-400={invoiceType === types.bitcoin &&
@@ -878,7 +880,7 @@
 
           <!-- Lightning Button -->
           <button
-            class="premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
+            class="dg-deposit-btn premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
             class:border-yellow-400={showLightningAddress}
             class:bg-yellow-400={showLightningAddress}
             class:bg-opacity-20={showLightningAddress}
@@ -1217,7 +1219,7 @@
 
     <!-- Main content card with glassmorphism -->
     <div
-      class="premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 space-y-4 animate-scaleIn"
+      class="dg-receive-card premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 space-y-4 animate-scaleIn"
     >
       {#if simpleView}
         <!-- Simple view (merchant mode off): the reusable Lightning address -->
@@ -1684,6 +1686,61 @@
         {/if}
       {/if}
     </div>
+
+    <!-- Back sits in the normal page flow under the content, so it can never
+         cover the QR code or the buttons above it. -->
+    <div class="flex justify-center mt-6" data-testid="receive-back">
+      {#if showMoreOptions}
+        <button
+          type="button"
+          class="btn btn-ghost gap-2 rounded-full px-6"
+          onclick={() => {
+            // If showing Lightning Address or an invoice, go back to expanded options menu
+            if (showLightningAddress || invoiceText) {
+              showLightningAddress = false;
+              showMoreOptionsExpanded = true;
+              invoiceText = "";
+              hash = "";
+              id = undefined;
+              amount = undefined;
+              newAmount = undefined;
+              // Reset to Lightning to show default "Set Amount" view in main content
+              invoiceType = types.lightning;
+            } else {
+              // If in expanded options menu, go back to Lightning Invoice
+              showMoreOptions = false;
+              showMoreOptionsExpanded = false;
+              invoiceType = types.lightning;
+              settingAmountFromOptions = false;
+            }
+          }}
+        >
+          <iconify-icon icon="ph:arrow-left-bold" width="20"></iconify-icon>
+          Back
+        </button>
+      {:else}
+        <button
+          type="button"
+          class="btn btn-ghost gap-2 rounded-full px-6"
+          onclick={() => {
+            // Simple view showing an invoice: go back to the simple view.
+            if (!merchantMode && (invoiceText || updating)) {
+              updating = false;
+              invoiceText = "";
+              hash = "";
+              id = undefined;
+              amount = undefined;
+              invoiceType = types.lightning;
+              return;
+            }
+            window.history.back();
+          }}
+        >
+          <iconify-icon icon="ph:arrow-left-bold" width="20"></iconify-icon>
+          Back
+        </button>
+      {/if}
+    </div>
   </div>
 </div>
 
@@ -1765,66 +1822,6 @@
   </div>
 {/if}
 
-<!-- Back button when in "More deposit options" (expanded or compact) -->
-{#if showMoreOptions}
-  <div
-    class="fixed bottom-6 left-0 right-0 z-10 flex justify-center pointer-events-none px-4"
-  >
-    <button
-      class="glass border-2 border-white/60 hover:border-white/90 hover:bg-white/30 shadow-2xl hover:shadow-white/20 rounded-full px-8 py-3 font-bold text-lg transition-all pointer-events-auto flex items-center gap-3"
-      style="box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);"
-      onclick={() => {
-        // If showing Lightning Address or an invoice, go back to expanded options menu
-        if (showLightningAddress || invoiceText) {
-          showLightningAddress = false;
-          showMoreOptionsExpanded = true;
-          invoiceText = "";
-          hash = "";
-          id = undefined;
-          amount = undefined;
-          newAmount = undefined;
-          // Reset to Lightning to show default "Set Amount" view in main content
-          invoiceType = types.lightning;
-        } else {
-          // If in expanded options menu, go back to Lightning Invoice
-          showMoreOptions = false;
-          showMoreOptionsExpanded = false;
-          invoiceType = types.lightning;
-          settingAmountFromOptions = false;
-        }
-      }}
-    >
-      <iconify-icon icon="ph:arrow-left-bold" width="24"></iconify-icon>
-      <span>Back</span>
-    </button>
-  </div>
-{:else}
-  <div
-    class="fixed bottom-6 left-0 right-0 z-10 flex justify-center pointer-events-none px-4"
-  >
-    <button
-      class="glass border-2 border-white/60 hover:border-white/90 hover:bg-white/30 shadow-2xl hover:shadow-white/20 rounded-full px-8 py-3 font-bold text-lg transition-all pointer-events-auto flex items-center gap-3"
-      style="box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);"
-      onclick={() => {
-        // Simple view showing an invoice: go back to the simple view.
-        if (!merchantMode && (invoiceText || updating)) {
-          updating = false;
-          invoiceText = "";
-          hash = "";
-          id = undefined;
-          amount = undefined;
-          invoiceType = types.lightning;
-          return;
-        }
-        window.history.back();
-      }}
-    >
-      <iconify-icon icon="ph:arrow-left-bold" width="24"></iconify-icon>
-      <span>Back</span>
-    </button>
-  </div>
-{/if}
-
 <style>
   /* The default toggle looks grey and flat when on. Make merchant mode
      clearly active: teal track, white knob on the right, soft glow. */
@@ -1840,5 +1837,50 @@
     box-shadow:
       0 0 0 3px rgba(94, 234, 212, 0.3),
       0 0 14px rgba(45, 212, 191, 0.55) !important;
+  }
+
+  /* Phones: keep the Liquid, Bitcoin and LN Address buttons on one row so
+     the Liquid warning and QR code fit on the first screen. */
+  @media (max-width: 425px) {
+    .dg-deposit-row {
+      flex-wrap: nowrap;
+      padding-left: 0;
+      padding-right: 0;
+    }
+    .dg-deposit-btn {
+      padding: 0.5rem 0.75rem;
+    }
+  }
+
+  /* Short phones (for example 360x640): tighten the space above the QR code
+     so the Liquid warning and the QR code show together on the first screen. */
+  @media (max-width: 425px) and (max-height: 700px) {
+    .dg-receive-title {
+      margin-bottom: 0.5rem;
+    }
+    .dg-receive-h1 {
+      font-size: 1.875rem;
+      margin-bottom: 0.25rem;
+    }
+    .dg-more-toggle {
+      margin-top: 0.25rem;
+    }
+    .dg-deposit-row {
+      margin-top: 0.5rem;
+    }
+    .dg-receive-card {
+      padding: 0.75rem;
+    }
+    .dg-receive-container {
+      padding-top: 0.25rem;
+    }
+    .dg-deposit-row {
+      flex-wrap: nowrap;
+      padding-left: 0;
+      padding-right: 0;
+    }
+    .dg-deposit-btn {
+      padding: 0.375rem 0.625rem;
+    }
   }
 </style>
