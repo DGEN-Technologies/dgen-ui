@@ -171,7 +171,7 @@
 
 {#if mounted}
   <div
-    class="premium-card group border-2 {assetColors()
+    class="dg-balance-card premium-card group border-2 {assetColors()
       .border} relative !overflow-clip transition-all duration-500"
     onmouseenter={() => (isHovered = true)}
     onmouseleave={() => (isHovered = false)}
@@ -198,7 +198,7 @@
 
     <div class="relative z-10">
       <!-- Centered Balance Display -->
-      <div class="text-center mb-8 mt-4" data-install-protect>
+      <div class="dg-balance-block text-center mb-8 mt-4" data-install-protect>
         <div class="text-3xl sm:text-4xl lg:text-5xl font-bold mb-2">
           {#if isWalletLoading}
             <!-- Show shimmer placeholder while wallet is loading (misty-breez pattern) -->
@@ -306,7 +306,7 @@
 
       <!-- Quick Actions with liquid effect -->
       <div
-        class="flex justify-center gap-3 mt-6 pt-6 border-t border-white/10"
+        class="dg-quick-actions flex justify-center gap-3 mt-6 pt-6 border-t border-white/10"
         data-install-protect
       >
         <button
@@ -603,6 +603,27 @@
     }
     50% {
       background-position: 100% 50%;
+    }
+  }
+
+  /* Short phones (for example 360x640): tighter gaps inside the balance card
+     so the action buttons fit on the first screen. */
+  @media (max-width: 425px) and (max-height: 700px) {
+    .dg-balance-card {
+      padding-top: 0.5rem;
+      padding-bottom: 0.75rem;
+    }
+    .dg-balance-block {
+      margin-top: 0.25rem;
+      margin-bottom: 0.75rem;
+    }
+    .dg-quick-actions {
+      margin-top: 0.5rem;
+      padding-top: 0.5rem;
+    }
+    .dg-quick-actions > button {
+      padding-top: 0.5rem;
+      padding-bottom: 0.5rem;
     }
   }
 </style>
