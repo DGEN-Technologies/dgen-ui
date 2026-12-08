@@ -76,7 +76,7 @@
         <h2
           class="text-4xl sm:text-5xl md:text-6xl font-bold mb-4 heading-condensed"
         >
-          <span class="gradient-text">DGEN Strategic Roadmap</span>
+          <span class="gradient-text">Strategic Roadmap</span>
         </h2>
         <p class="text-xl text-white/70 max-w-3xl mx-auto heading-condensed">
           Bridging Blockchain With Traditional Markets

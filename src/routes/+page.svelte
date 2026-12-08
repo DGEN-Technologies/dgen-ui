@@ -6,7 +6,8 @@
   import BitcoinEducation from "$comp/BitcoinEducation.svelte";
   import Partners from "$comp/Partners.svelte";
   // import BugBounty from "$comp/BugBounty.svelte";
-  import Roadmap from "$comp/Roadmap.svelte";
+  // Roadmap is hidden for now (see the commented block below).
+  // import Roadmap from "$comp/Roadmap.svelte";
   import Footer from "$comp/Footer.svelte";
 
   import { locale, t } from "$lib/translations";
@@ -94,10 +95,13 @@
       <Partners />
     </div>
 
-    <!-- Roadmap with gradient fade from turquoise to purple -->
+    <!-- Roadmap hidden for now at Cole's request. The component is kept so it
+         can be turned back on by uncommenting this block. -->
+    <!--
     <div class="purple-fade-section">
       <Roadmap />
     </div>
+    -->
 
     <div class="turquoise-cloud-section">
       <!-- Bitcoin Education Section -->
