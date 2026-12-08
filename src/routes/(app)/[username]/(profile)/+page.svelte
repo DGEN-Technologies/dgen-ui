@@ -120,6 +120,7 @@
         <div
           class="glass p-3 sm:p-4 rounded-2xl border border-yellow-500/40 bg-yellow-500/5 animate-scaleIn"
           data-testid="backup-banner"
+          data-install-protect
         >
           <div class="flex items-start gap-3">
             <iconify-icon

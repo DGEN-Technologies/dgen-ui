@@ -777,9 +777,10 @@
     }
   }
 
-  /* Hide the launcher while the install card is on screen (any size). */
-  :global(body.dgen-install-open) .floating-button,
-  :global(body.dgen-install-open) .prompt-bubble {
+  /* Hide the launcher while the install card is on screen or waiting for
+     clear space (any size). */
+  :global(body.dgen-install-pending) .floating-button,
+  :global(body.dgen-install-pending) .prompt-bubble {
     display: none;
   }
 

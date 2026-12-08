@@ -305,7 +305,10 @@
       </div>
 
       <!-- Quick Actions with liquid effect -->
-      <div class="flex justify-center gap-3 mt-6 pt-6 border-t border-white/10">
+      <div
+        class="flex justify-center gap-3 mt-6 pt-6 border-t border-white/10"
+        data-install-protect
+      >
         <button
           class="glass rounded-xl py-4 sm:py-3 px-3 sm:px-2 font-bold hover:bg-white/10 transition-all duration-300 hover:scale-105 border border-white/20 hover:border-white/40 min-w-0 flex-1 max-w-[150px]"
           class:primary-action={walletEmpty}

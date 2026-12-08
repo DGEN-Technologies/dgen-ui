@@ -83,29 +83,73 @@
 
   const refresh = () => (state = readInstallState());
 
+  // The card is fixed to the bottom of the screen. It must never sit on top
+  // of the page's own content, so it stays hidden while it would cover the
+  // tagline, a sign-in or register form, the wallet action buttons, or the
+  // backup and get-started cards. It fades in as soon as that content is clear
+  // (for example after the person scrolls). Nothing is scrolled for them.
+  let blocked = $state(false);
+  let visible = $derived(showBanner && !blocked);
+
+  const PROTECTED = ".dg-tagline-row, .dg-auth, [data-install-protect]";
+
+  const measureBlocked = () => {
+    const card = document.querySelector(".dg-install-banner");
+    if (!card) {
+      blocked = false;
+      return;
+    }
+    const c = card.getBoundingClientRect();
+    const gap = 6;
+    const covers = [...document.querySelectorAll(PROTECTED)].some((el) => {
+      const b = el.getBoundingClientRect();
+      if (b.width === 0 || b.height === 0) return false;
+      if (b.bottom <= 0 || b.top >= window.innerHeight) return false;
+      return (
+        b.bottom > c.top - gap &&
+        b.top < c.bottom + gap &&
+        b.right > c.left &&
+        b.left < c.right
+      );
+    });
+    if (covers !== blocked) blocked = covers;
+  };
+
   $effect(() => {
     if (!browser) return;
-    document.body.classList.toggle("dgen-install-open", !!showBanner);
-    return () => document.body.classList.remove("dgen-install-open");
+    // Tell the rest of the page that a card is waiting (hides the chat
+    // launcher, adds bottom room, tightens the landing hero), and whether
+    // it is actually on screen right now.
+    document.body.classList.toggle("dgen-install-pending", !!showBanner);
+    document.body.classList.toggle("dgen-install-open", !!visible);
+    return () => {
+      document.body.classList.remove("dgen-install-pending");
+      document.body.classList.remove("dgen-install-open");
+    };
   });
 
-  // If the fixed card covers the landing tagline or an auth form, scroll
-  // that content up so it sits in the clear space above the card.
   $effect(() => {
-    if (!browser || !showBanner) return;
-    const run = () => {
-      const card = document.querySelector(".dg-install-banner");
-      if (!card) return;
-      const top = card.getBoundingClientRect().top;
-      let need = 0;
-      document.querySelectorAll(".dg-tagline, .dg-auth").forEach((el) => {
-        const bottom = el.getBoundingClientRect().bottom;
-        need = Math.max(need, bottom + 16 - top);
-      });
-      if (need > 0) window.scrollBy({ top: need, behavior: "smooth" });
+    if (!browser || !showBanner) {
+      blocked = false;
+      return;
+    }
+    // Re-measure when the route changes too.
+    $page.url.pathname;
+    let frame = 0;
+    const queue = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measureBlocked);
     };
-    const id = window.setTimeout(run, 50);
-    return () => clearTimeout(id);
+    queue();
+    const timer = window.setInterval(queue, 400);
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearInterval(timer);
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+    };
   });
 
   const setInstalled = () => {
@@ -197,6 +241,8 @@
   <div
     class="dg-install-banner"
     class:dg-install-home={area === "home"}
+    class:dg-install-hidden={blocked}
+    inert={blocked}
     role="region"
     aria-label="Install the DGEN app"
     transition:fly={{ y: 40, duration: 300 }}
@@ -381,12 +427,18 @@
   }
   /* Keep content scrollable above the fixed card on phones. */
   @media (max-width: 768px) {
-    :global(body.dgen-install-open) {
+    :global(body.dgen-install-pending) {
       padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 200px);
     }
-    :global(body.dgen-install-open) .dg-auth {
+    :global(body.dgen-install-pending) .dg-auth {
       margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 180px);
     }
+  }
+
+  .dg-install-banner.dg-install-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   /* Wallet home: sit above the fixed price ticker. */
@@ -423,6 +475,37 @@
     margin: 2px 0 0;
     font-size: 12px;
     color: rgba(245, 247, 250, 0.65);
+  }
+  /* Short phones: a slimmer card (one line of text plus the link) so the
+     page has room above it. The buttons keep their full touch size. */
+  @media (max-width: 768px) and (max-height: 700px) {
+    .dg-install-banner {
+      gap: 8px;
+      padding: 6px 4px 6px 10px;
+    }
+    .dg-install-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+    }
+    .dg-install-title {
+      font-size: 13px;
+    }
+    .dg-install-sub {
+      display: none;
+    }
+    .dg-install-never {
+      white-space: nowrap;
+      margin-top: 0;
+      padding: 2px 0;
+    }
+    .dg-install-go {
+      padding: 0 12px;
+      font-size: 13px;
+    }
+    .dg-install-x {
+      width: 36px;
+    }
   }
   .dg-install-go {
     flex: none;
