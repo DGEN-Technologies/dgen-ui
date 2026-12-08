@@ -91,7 +91,10 @@
   let blocked = $state(false);
   let visible = $derived(showBanner && !blocked);
 
-  const PROTECTED = ".dg-tagline-row, .dg-auth, [data-install-protect]";
+  // Also keep clear of the PIN and wallet setup screens: on a short phone the
+  // card used to sit on top of the "Set PIN and open wallet" button.
+  const PROTECTED =
+    ".dg-tagline-row, .dg-auth, [data-install-protect], [data-testid='wallet-unlock'], [data-testid='wallet-setup']";
 
   const measureBlocked = () => {
     const card = document.querySelector(".dg-install-banner");
