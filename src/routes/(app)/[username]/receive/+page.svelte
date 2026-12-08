@@ -749,8 +749,7 @@
 
   <!-- Content Container -->
   <div
-    class="invoice container mx-auto max-w-xl px-4 py-4 sm:py-6 relative z-10"
-    class:pb-32={showMoreOptions}
+    class="invoice container mx-auto max-w-xl px-4 pt-4 sm:pt-6 pb-28 sm:pb-32 relative z-10"
   >
     <!-- Title with epic glow effect -->
     <div class="text-center mb-4 sm:mb-6 animate-fadeInUp">
@@ -1825,3 +1824,21 @@
     </button>
   </div>
 {/if}
+
+<style>
+  /* The default toggle looks grey and flat when on. Make merchant mode
+     clearly active: teal track, white knob on the right, soft glow. */
+  input.toggle[data-testid="merchant-mode"]:checked {
+    background-color: #14b8a6 !important;
+    background-image: radial-gradient(
+      circle at calc(100% - 0.7rem) 50%,
+      #fff 0 0.42rem,
+      transparent 0.46rem
+    ) !important;
+    background-repeat: no-repeat !important;
+    border-color: #5eead4 !important;
+    box-shadow:
+      0 0 0 3px rgba(94, 234, 212, 0.3),
+      0 0 14px rgba(45, 212, 191, 0.55) !important;
+  }
+</style>
