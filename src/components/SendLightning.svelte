@@ -27,7 +27,7 @@
   let preparedPayment = $state(null);
   let isLightningAddress = $state(false);
   let isAmountlessInvoice = $state(false);
-  let amountSat = $state(1000); // Default amount for Lightning addresses
+  let amountSat = $state(0); // No amount until the user types one
 
   // The amount that `preparedPayment` was actually quoted for. The Numpad
   // stays editable after Prepare, so without this a user could prepare 1,000
@@ -168,7 +168,7 @@
 
         if (!parsed.invoice.amountMsat) {
           isAmountlessInvoice = true;
-          amountSat = 1000;
+          amountSat = 0;
 
           devLog(
             "[SendLightning] Amountless invoice detected, awaiting amount",
@@ -195,9 +195,9 @@
         ({ minSat: minSendable, maxSat: maxSendable } =
           sendableRangeSat(lnUrlData));
 
-        // Start at the minimum, or 1,000 sats when that is allowed, so the
-        // keypad never opens on a value the user cannot send.
-        amountSat = Math.min(Math.max(minSendable, 1000), maxSendable);
+        // Start empty. A prefilled 1,000 sats showed "Not enough funds"
+        // before the user typed anything when the balance was lower.
+        amountSat = 0;
 
         devLog(
           "[SendLightning] LNURL-Pay detected, amount range:",

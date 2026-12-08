@@ -125,6 +125,22 @@
       console.warn("[PaymentsList] SDK not ready, showing empty state");
     }
 
+    // The rails can report "connected" before their payment list is ready,
+    // which left history on "No transactions found" until Reload. Retry a
+    // few times while the list is still empty.
+    for (
+      let retry = 0;
+      retry < 4 && get(allTransactions).length === 0;
+      retry++
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      try {
+        await transactionStore.loadTransactions(true);
+      } catch (error) {
+        console.warn("[PaymentsList] Retry failed:", error);
+      }
+    }
+
     isInitialLoad = false;
 
     // Note: Auto-refresh is now handled by PollManager in wallet.ts
@@ -691,9 +707,11 @@
           <button
             onclick={() => (showDateDialog = true)}
             class="inline-flex items-center gap-1 px-2 py-1 bg-base-300/50 border border-white/10 hover:bg-base-300 rounded transition-colors shrink-0"
+            aria-label="Date Range"
+            title="Date Range"
           >
             <iconify-icon icon="ph:calendar" width="12"></iconify-icon>
-            <span class="hidden sm:inline">Date Range</span>
+            <span>Date Range</span>
           </button>
 
           <!-- Active Date Filter Display -->
@@ -718,9 +736,10 @@
               class="inline-flex items-center gap-1 px-2 py-1 hover:bg-white/10 rounded transition-colors"
               disabled={payments.length === 0}
               title="Export to CSV"
+              aria-label="Export to CSV"
             >
               <iconify-icon icon="ph:download-simple" width="12"></iconify-icon>
-              <span class="hidden sm:inline">Export</span>
+              <span>Export</span>
             </button>
           </div>
         </div>
