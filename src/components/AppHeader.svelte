@@ -317,7 +317,7 @@
       bottom: auto;
       left: 8px;
       right: auto;
-      width: calc(50% - 40px);
+      width: calc(50% - 52px);
     }
     .dg-beta-inner {
       padding: 5px 7px;

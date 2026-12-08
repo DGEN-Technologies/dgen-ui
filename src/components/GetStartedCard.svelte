@@ -68,36 +68,34 @@
         ×
       </button>
       {#if showAdd}
-        <div class="dg-get-started-coin" aria-hidden="true">
-          <span class="dg-get-started-halo"></span>
-          <span class="dg-get-started-ring"></span>
-          <img src="/images/bitcoin.png" alt="" width="36" height="36" />
+        <div class="dg-get-started-head">
+          <div class="dg-get-started-coin" aria-hidden="true">
+            <span class="dg-get-started-halo"></span>
+            <span class="dg-get-started-ring"></span>
+            <img src="/images/bitcoin.png" alt="" width="36" height="36" />
+          </div>
+          <p class="dg-get-started-title">Add Bitcoin to get started</p>
+        </div>
+        <div class="dg-get-started-actions">
+          <a
+            class="dg-get-started-btn dg-get-started-primary"
+            href="/{username}/receive"
+          >
+            <iconify-icon icon="ph:arrow-down-bold" width="15"></iconify-icon>
+            Receive</a
+          >
+          <button
+            type="button"
+            class="dg-get-started-btn dg-get-started-glass"
+            onclick={onBuy}>Buy Bitcoin</button
+          >
         </div>
       {/if}
-      <div class="dg-get-started-body">
-        {#if showAdd}
-          <p class="dg-get-started-title">Add Bitcoin to get started</p>
-          <div class="dg-get-started-actions">
-            <a
-              class="dg-get-started-btn dg-get-started-primary"
-              href="/{username}/receive"
-            >
-              <iconify-icon icon="ph:arrow-down-bold" width="15"></iconify-icon>
-              Receive</a
-            >
-            <button
-              type="button"
-              class="dg-get-started-btn dg-get-started-glass"
-              onclick={onBuy}>Buy Bitcoin</button
-            >
-          </div>
-        {/if}
-        {#if showBackup}
-          <a class="dg-get-started-backup" href="/settings/security?backup=1"
-            >Back up your 12 words</a
-          >
-        {/if}
-      </div>
+      {#if showBackup}
+        <a class="dg-get-started-backup" href="/settings/security?backup=1"
+          >Back up your 12 words</a
+        >
+      {/if}
     </div>
   </div>
 {/if}
@@ -123,9 +121,9 @@
   .dg-get-started-in {
     position: relative;
     display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 28px 12px 12px;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 12px 12px;
     border-radius: 16.5px;
     overflow: hidden;
     background: linear-gradient(
@@ -166,11 +164,21 @@
       transform: translateY(0);
     }
   }
+  .dg-get-started-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0 18px;
+  }
+  .dg-get-started-head:empty {
+    display: none;
+  }
   .dg-get-started-coin {
     position: relative;
     flex: none;
-    width: 52px;
-    height: 52px;
+    width: 40px;
+    height: 40px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -203,8 +211,8 @@
   }
   .dg-get-started-coin img {
     position: relative;
-    width: 38px;
-    height: 38px;
+    width: 30px;
+    height: 30px;
     filter: drop-shadow(0 0 8px rgba(247, 147, 26, 0.65));
   }
   .dg-get-started-body {
@@ -226,8 +234,9 @@
     padding: 4px;
   }
   .dg-get-started-title {
-    margin: 0 0 8px;
-    font-size: 14px;
+    margin: 0;
+    font-size: 15px;
+    white-space: nowrap;
     font-weight: 700;
     color: #fff;
     letter-spacing: 0.005em;
@@ -243,8 +252,9 @@
     gap: 6px;
     flex: 1 1 0;
     min-width: 0;
-    height: 34px;
-    padding: 0 10px;
+    min-height: 38px;
+    height: 38px;
+    padding: 0 8px;
     border-radius: 10px;
     font-size: 13px;
     font-weight: 600;
