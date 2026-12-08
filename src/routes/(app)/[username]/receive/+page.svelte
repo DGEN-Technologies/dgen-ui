@@ -749,7 +749,7 @@
 
   <!-- Content Container -->
   <div
-    class="invoice container mx-auto max-w-xl px-4 pt-4 sm:pt-6 pb-28 sm:pb-32 relative z-10"
+    class="invoice container mx-auto max-w-xl px-4 pt-4 sm:pt-6 pb-8 relative z-10"
   >
     <!-- Title with epic glow effect -->
     <div class="text-center mb-4 sm:mb-6 animate-fadeInUp">
@@ -1684,6 +1684,61 @@
         {/if}
       {/if}
     </div>
+
+    <!-- Back sits in the normal page flow under the content, so it can never
+         cover the QR code or the buttons above it. -->
+    <div class="flex justify-center mt-6" data-testid="receive-back">
+      {#if showMoreOptions}
+        <button
+          type="button"
+          class="btn btn-ghost gap-2 rounded-full px-6"
+          onclick={() => {
+            // If showing Lightning Address or an invoice, go back to expanded options menu
+            if (showLightningAddress || invoiceText) {
+              showLightningAddress = false;
+              showMoreOptionsExpanded = true;
+              invoiceText = "";
+              hash = "";
+              id = undefined;
+              amount = undefined;
+              newAmount = undefined;
+              // Reset to Lightning to show default "Set Amount" view in main content
+              invoiceType = types.lightning;
+            } else {
+              // If in expanded options menu, go back to Lightning Invoice
+              showMoreOptions = false;
+              showMoreOptionsExpanded = false;
+              invoiceType = types.lightning;
+              settingAmountFromOptions = false;
+            }
+          }}
+        >
+          <iconify-icon icon="ph:arrow-left-bold" width="20"></iconify-icon>
+          Back
+        </button>
+      {:else}
+        <button
+          type="button"
+          class="btn btn-ghost gap-2 rounded-full px-6"
+          onclick={() => {
+            // Simple view showing an invoice: go back to the simple view.
+            if (!merchantMode && (invoiceText || updating)) {
+              updating = false;
+              invoiceText = "";
+              hash = "";
+              id = undefined;
+              amount = undefined;
+              invoiceType = types.lightning;
+              return;
+            }
+            window.history.back();
+          }}
+        >
+          <iconify-icon icon="ph:arrow-left-bold" width="20"></iconify-icon>
+          Back
+        </button>
+      {/if}
+    </div>
   </div>
 </div>
 
@@ -1762,66 +1817,6 @@
         </div>
       </div>
     </div>
-  </div>
-{/if}
-
-<!-- Back button when in "More deposit options" (expanded or compact) -->
-{#if showMoreOptions}
-  <div
-    class="fixed bottom-6 left-0 right-0 z-10 flex justify-center pointer-events-none px-4"
-  >
-    <button
-      class="glass border-2 border-white/60 hover:border-white/90 hover:bg-white/30 shadow-2xl hover:shadow-white/20 rounded-full px-8 py-3 font-bold text-lg transition-all pointer-events-auto flex items-center gap-3"
-      style="box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);"
-      onclick={() => {
-        // If showing Lightning Address or an invoice, go back to expanded options menu
-        if (showLightningAddress || invoiceText) {
-          showLightningAddress = false;
-          showMoreOptionsExpanded = true;
-          invoiceText = "";
-          hash = "";
-          id = undefined;
-          amount = undefined;
-          newAmount = undefined;
-          // Reset to Lightning to show default "Set Amount" view in main content
-          invoiceType = types.lightning;
-        } else {
-          // If in expanded options menu, go back to Lightning Invoice
-          showMoreOptions = false;
-          showMoreOptionsExpanded = false;
-          invoiceType = types.lightning;
-          settingAmountFromOptions = false;
-        }
-      }}
-    >
-      <iconify-icon icon="ph:arrow-left-bold" width="24"></iconify-icon>
-      <span>Back</span>
-    </button>
-  </div>
-{:else}
-  <div
-    class="fixed bottom-6 left-0 right-0 z-10 flex justify-center pointer-events-none px-4"
-  >
-    <button
-      class="glass border-2 border-white/60 hover:border-white/90 hover:bg-white/30 shadow-2xl hover:shadow-white/20 rounded-full px-8 py-3 font-bold text-lg transition-all pointer-events-auto flex items-center gap-3"
-      style="box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);"
-      onclick={() => {
-        // Simple view showing an invoice: go back to the simple view.
-        if (!merchantMode && (invoiceText || updating)) {
-          updating = false;
-          invoiceText = "";
-          hash = "";
-          id = undefined;
-          amount = undefined;
-          invoiceType = types.lightning;
-          return;
-        }
-        window.history.back();
-      }}
-    >
-      <iconify-icon icon="ph:arrow-left-bold" width="24"></iconify-icon>
-      <span>Back</span>
-    </button>
   </div>
 {/if}
 

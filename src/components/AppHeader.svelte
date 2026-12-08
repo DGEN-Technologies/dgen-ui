@@ -259,6 +259,25 @@
       bottom: 43px;
     }
   }
+  /* Short phones (for example 360x640): pull the wallet panel up so the
+     Receive, Send, Swap, Buy and Scan buttons are on the first screen, above
+     the price bar at the bottom. Taller phones are not changed. */
+  @media (max-width: 425px) and (max-height: 700px) {
+    .dg-app-header {
+      height: 112px;
+      margin-bottom: 34px;
+    }
+    .dg-header-avatar {
+      bottom: -34px;
+    }
+    .dg-header-avatar :global(a > div) {
+      width: 68px;
+      height: 68px;
+    }
+    .dg-beta-note {
+      bottom: 37px;
+    }
+  }
   @media (min-width: 768px) {
     .dg-beta-note {
       top: 88px;

@@ -118,7 +118,7 @@
     <div class="max-w-4xl mx-auto space-y-3 sm:space-y-6">
       {#if user && subject?.username === user?.username && showBackupBanner}
         <div
-          class="glass p-2.5 sm:p-4 rounded-2xl border border-yellow-500/40 bg-yellow-500/5 animate-scaleIn"
+          class="dg-backup-card glass p-2.5 sm:p-4 rounded-2xl border border-yellow-500/40 bg-yellow-500/5 animate-scaleIn"
           data-testid="backup-banner"
           data-install-protect
         >
@@ -271,7 +271,7 @@
         <div class="space-y-6" data-sveltekit-preload-data="false">
           {#each accounts as account, i}
             <div
-              class="premium-card !overflow-clip backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl hover:shadow-dgen-aqua/20 animate-scaleIn"
+              class="dg-wallet-shell premium-card !overflow-clip backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl hover:shadow-dgen-aqua/20 animate-scaleIn"
               style="animation-delay: {0.15 * i}s;"
             >
               <Account
@@ -367,5 +367,16 @@
 
   :global(.animate-pulse-soft) {
     animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  /* Short phones: a little less space around the backup card. */
+  @media (max-width: 425px) and (max-height: 700px) {
+    .dg-backup-card {
+      padding: 0.5rem 0.625rem;
+    }
+    .dg-wallet-shell {
+      padding-top: 0.5rem;
+      padding-bottom: 0.75rem;
+    }
   }
 </style>
