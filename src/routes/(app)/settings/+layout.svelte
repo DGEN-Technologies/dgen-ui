@@ -143,6 +143,9 @@
         $avatar = { ...$avatar, src: url };
       } catch (e) {
         console.log("problem uploading avatar", e);
+        fail(
+          "Your profile photo could not be uploaded. Your other settings were saved. Please try the photo again.",
+        );
       }
     }
 
@@ -163,6 +166,9 @@
         $banner = { ...$banner, src: url };
       } catch (e) {
         console.log("problem uploading banner", e);
+        fail(
+          "Your banner could not be uploaded. Your other settings were saved. Please try the banner again.",
+        );
       }
     }
 
