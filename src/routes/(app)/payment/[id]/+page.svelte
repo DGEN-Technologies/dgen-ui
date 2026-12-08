@@ -22,6 +22,7 @@
   import { PUBLIC_EXPLORER, PUBLIC_LIQUID_EXPLORER } from "$env/static/public";
   import locales from "$lib/locales";
   import { goto } from "$app/navigation";
+  import { onUnlockChange } from "$lib/walletUnlock";
 
   let { data } = $props();
   let { user, payment: initialPayment } = $state(data);
@@ -88,7 +89,7 @@
 
   let direction = $state("");
 
-  onMount(async () => {
+  async function loadPaymentFromWallet() {
     // If no payment initially, wait for SDK and try to load
     if (!p && browser) {
       isLoading = true;
@@ -184,6 +185,17 @@
         isLoading = false;
       }
     }
+  }
+
+  onMount(() => {
+    void loadPaymentFromWallet();
+    // A full page load of a payment link shows the PIN screen first, so the
+    // wallet is not open yet and the lookup above finds nothing. Try again
+    // once the PIN has unlocked the wallet, instead of leaving the page on
+    // "Payment Not Found".
+    const stopWatchingUnlock = onUnlockChange((unlockedUserId) => {
+      if (unlockedUserId && !p) void loadPaymentFromWallet();
+    });
 
     // Set direction
     let a = amount;
@@ -193,6 +205,8 @@
     if (direction)
       direction =
         direction[0].toUpperCase() + direction.substr(1, direction.length);
+
+    return stopWatchingUnlock;
   });
 </script>
 

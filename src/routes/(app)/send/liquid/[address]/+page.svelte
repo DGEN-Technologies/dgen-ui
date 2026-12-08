@@ -123,7 +123,7 @@
   $effect(() => (amount = a));
 </script>
 
-<div class="container px-4 max-w-xl mx-auto space-y-5 text-center">
+<div class="container px-4 max-w-xl mx-auto space-y-5 text-center pb-24">
   <!-- Back Button -->
   <div class="flex items-center justify-between mb-4">
     <button
@@ -233,7 +233,11 @@
   /* Keep Next on screen on short desktop windows: it sticks to the bottom
      of the window while the keypad above it scrolls. */
   .dg-liquid-next {
-    position: sticky;
+    position: fixed;
+    left: 0;
+    right: 0;
+    margin: 0 auto;
+    max-width: 36rem;
     bottom: 0;
     z-index: 20;
     padding: 0.75rem 0;
