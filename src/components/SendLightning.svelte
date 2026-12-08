@@ -495,9 +495,10 @@
                   {currency}
                   skipBalanceCheck={true}
                   showBalance={true}
+                  inlineClear={true}
                 />
               </div>
-              <p class="text-xs text-white/40 mt-2 text-center">
+              <p class="text-xs text-white/40 mt-2 text-center dg-ln-minmax">
                 Min: {formatSats(minSendable)} sats | Max: {maxSendable ===
                 Infinity
                   ? "no limit"
@@ -942,5 +943,25 @@
     opacity: 0.8;
     color: #fff;
     --tw-text-opacity: 1;
+  }
+  /* Short screens (700px tall or less, for example 360x640): hide the
+     Min | Max line and pull the screen up under the header, so Cancel,
+     Prepare Payment and "+ Add note" are all on screen without scrolling. */
+  @media (max-height: 700px) {
+    .dg-ln-amount .dg-ln-minmax {
+      display: none;
+    }
+    :global(header.dg-app-header:has(~ main .dg-ln-amount)) {
+      margin-bottom: 8px !important;
+    }
+    .dg-ln-amount.space-y-6 > :global(* + *) {
+      margin-top: 0.3rem;
+    }
+    .dg-ln-amount :global(.glass.rounded-2xl.space-y-4 > * + *) {
+      margin-top: 0.25rem;
+    }
+    .dg-ln-amount .dg-ln-buttons-inline {
+      margin-top: 0.35rem;
+    }
   }
 </style>
