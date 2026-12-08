@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { walletBalance } from "$lib/stores/wallet";
   import Left from "$comp/Left.svelte";
   import { f, s, focus, warning, sat, sats, btc } from "$lib/utils";
   import { t } from "$lib/translations";
@@ -18,6 +19,8 @@
     isUSDT = false,
     minAmount = 0, // Optional: minimum sats to display warning
     compactClear = false,
+    showBalance = false, // Show a compact "Your Balance" line under the amount
+    inlineClear = false, // Put a small Clear pill beside the unit toggle instead of a full-width bar
   } = $props();
 
   // ---- Simple state ----
@@ -442,15 +445,18 @@
           spellcheck="false"
           onpaste={handlePaste}
           onfocus={(e) => {
+            // Put the caret after the amount instead of selecting it, so the
+            // desktop auto-focus does not paint a highlight over the "0".
             const range = document.createRange();
             range.selectNodeContents(e.target);
+            range.collapse(false);
             const sel = getSelection();
             sel.removeAllRanges();
             sel.addRange(range);
           }}
           oninput={handleManualInput}
           onkeydown={handleKeydown}
-          class="outline-none my-auto"
+          class="outline-none my-auto dg-amount-input"
           bind:this={element}
         ></div>
 
@@ -535,51 +541,75 @@
           </div>
         {/if}
       </div>
-      {#if !isUSDT}
-        <div
-          class="dg-unit-toggle"
-          role="group"
-          aria-label="Amount unit"
-          data-testid="unit-toggle"
-        >
+      <div
+        class="dg-numpad-toggle-row"
+        class:dg-numpad-toggle-row-inline={inlineClear}
+      >
+        {#if !isUSDT}
+          <div
+            class="dg-unit-toggle"
+            role="group"
+            aria-label="Amount unit"
+            data-testid="unit-toggle"
+          >
+            <button
+              type="button"
+              class="dg-unit-option"
+              class:dg-unit-active={fiat}
+              aria-pressed={fiat}
+              onclick={() => setUnit("fiat")}
+            >
+              {currency}
+            </button>
+            <button
+              type="button"
+              class="dg-unit-option"
+              class:dg-unit-active={!fiat && $unitPreference === "sats"}
+              aria-pressed={!fiat && $unitPreference === "sats"}
+              onclick={() => setUnit("sats")}
+            >
+              sats
+            </button>
+            <button
+              type="button"
+              class="dg-unit-option"
+              class:dg-unit-active={!fiat && $unitPreference === "btc"}
+              aria-pressed={!fiat && $unitPreference === "btc"}
+              onclick={() => setUnit("btc")}
+            >
+              BTC
+            </button>
+          </div>
+        {:else}
           <button
             type="button"
-            class="dg-unit-option"
-            class:dg-unit-active={fiat}
-            aria-pressed={fiat}
-            onclick={() => setUnit("fiat")}
+            class="text-xs text-white/60 underline mt-2"
+            onclick={swap}
           >
-            {currency}
+            Switch to {nextUnitLabel}
           </button>
+        {/if}
+        {#if inlineClear}
           <button
             type="button"
-            class="dg-unit-option"
-            class:dg-unit-active={!fiat && $unitPreference === "sats"}
-            aria-pressed={!fiat && $unitPreference === "sats"}
-            onclick={() => setUnit("sats")}
+            class="dg-numpad-clear-pill"
+            onclick={() => handleInput("clear")}>Clear</button
           >
-            sats
-          </button>
-          <button
-            type="button"
-            class="dg-unit-option"
-            class:dg-unit-active={!fiat && $unitPreference === "btc"}
-            aria-pressed={!fiat && $unitPreference === "btc"}
-            onclick={() => setUnit("btc")}
-          >
-            BTC
-          </button>
-        </div>
-      {:else}
-        <button
-          type="button"
-          class="text-xs text-white/60 underline mt-2"
-          onclick={swap}
-        >
-          Switch to {nextUnitLabel}
-        </button>
-      {/if}
+        {/if}
+      </div>
     </div>
+    {#if showBalance}
+      <p class="dg-numpad-balance text-xs text-white/60 text-center">
+        Your Balance
+        <iconify-icon
+          noobserver
+          icon="ph:lightning-fill"
+          class="text-yellow-300 align-middle"
+          width="12"
+        ></iconify-icon>
+        {isFinite($walletBalance) ? s($walletBalance, locale) : "0"} sats
+      </p>
+    {/if}
     {#if minAmount}
       <div
         class="flex flex-row justify-center gap-2 w-full text-2xl text-secondary break-all text-yellow-500"
@@ -594,15 +624,17 @@
       </div>
     {/if}
     <!-- Clear button (full width) -->
-    <button
-      type="button"
-      class="btn w-full bg-red-500/10 hover:bg-red-500/20 text-red-400 {compactClear
-        ? '!text-xs sm:!text-sm !py-2 sm:!py-2.5 !min-h-0'
-        : ''}"
-      onclick={() => handleInput("clear")}
-    >
-      Clear
-    </button>
+    {#if !inlineClear}
+      <button
+        type="button"
+        class="btn w-full bg-red-500/10 hover:bg-red-500/20 text-red-400 {compactClear
+          ? '!text-xs sm:!text-sm !py-2 sm:!py-2.5 !min-h-0'
+          : ''}"
+        onclick={() => handleInput("clear")}
+      >
+        Clear
+      </button>
+    {/if}
 
     <!-- Numpad 3x4 grid -->
     <div class="grid grid-cols-3 gap-2 w-full mx-auto">
@@ -676,5 +708,33 @@
   .dg-unit-option.dg-unit-active {
     background: #74ebd5;
     color: #06231d;
+  }
+  /* Small Clear pill beside the USD/sats/BTC toggle (inlineClear). */
+  .dg-numpad-toggle-row-inline {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dg-numpad-clear-pill {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    color: #f87171;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+  }
+  /* Desktop auto-focus draws the global blue focus-visible outline around
+     the amount. Keep the amount clean; the caret still shows where typing goes. */
+  .dg-amount-input:focus,
+  .dg-amount-input:focus-visible {
+    outline: none !important;
   }
 </style>
