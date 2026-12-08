@@ -7,6 +7,7 @@
   import Menu from "$comp/Menu.svelte";
   import { loading, t } from "$lib/translations";
   import { page } from "$app/stores";
+  import { goto } from "$app/navigation";
 
   let { user, subject = $bindable() } = $props();
 
@@ -85,7 +86,10 @@
       return;
     }
     event.preventDefault();
-    window.location.assign(href);
+    // A full page reload here threw away the in-memory PIN unlock, so tapping
+    // Home asked for the PIN again. Navigate inside the app and refresh the
+    // page data instead.
+    void goto(href, { invalidateAll: true });
   };
 
   let opacity = $derived((href) =>
@@ -110,7 +114,7 @@
 
 {#if !$loading}
   <header
-    class="glass backdrop-blur-xl h-[175px] w-full relative mb-16 lg:mb-8 !z-30 border-b dark:border-white/10 border-gray-300/50 {bg
+    class="dg-app-header glass backdrop-blur-xl h-[175px] w-full relative mb-16 lg:mb-5 !z-30 border-b dark:border-white/10 border-gray-300/50 {bg
       ? 'dark:bg-black/40 bg-white/40'
       : ''}"
     style:background-image={bg}
@@ -195,7 +199,7 @@
         lg+    : mb-8  (32) vs -bottom-4   -> 16px clear, content sits higher
       -->
       <div
-        class="absolute md:w-[64px] md:mx-auto lg:left-[154px] xl:left-[194px] left-[calc(50vw-64px)] -bottom-[64px] lg:-bottom-4 z-30"
+        class="dg-header-avatar absolute md:w-[64px] md:mx-auto lg:left-[154px] xl:left-[194px] left-[calc(50vw-64px)] -bottom-[64px] lg:-bottom-4 z-30"
       >
         <Avatar user={subject} size={avatarSize} />
       </div>
@@ -233,6 +237,27 @@
     border-radius: 10px;
     background: rgba(0, 0, 0, 0.55);
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  }
+  /* Small phones: a shorter header and a 72px avatar pull the wallet panel
+     up so the action buttons are easier to reach. The pair rule above still
+     holds: header margin-bottom (40px) equals the avatar overhang (40px),
+     and the avatar top (110px) sits just under the beta note and card row. */
+  @media (max-width: 425px) {
+    .dg-app-header {
+      height: 150px;
+      margin-bottom: 40px;
+    }
+    .dg-header-avatar {
+      bottom: -40px;
+      left: calc(50vw - 48px);
+    }
+    .dg-header-avatar :global(a > div) {
+      width: 72px;
+      height: 72px;
+    }
+    .dg-beta-note {
+      bottom: 43px;
+    }
   }
   @media (min-width: 768px) {
     .dg-beta-note {

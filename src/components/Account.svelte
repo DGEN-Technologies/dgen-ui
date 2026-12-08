@@ -172,7 +172,7 @@
 {#if mounted}
   <div
     class="premium-card group border-2 {assetColors()
-      .border} relative overflow-visible transition-all duration-500"
+      .border} relative !overflow-clip transition-all duration-500"
     onmouseenter={() => (isHovered = true)}
     onmouseleave={() => (isHovered = false)}
     in:fly={{ y: 20, duration: 500, delay: 100 }}

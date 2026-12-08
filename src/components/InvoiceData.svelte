@@ -214,43 +214,38 @@
 </div>
 
 {#if invoice.type === types.liquid}
-  {#if invoice.selectedAsset === "usdt"}
-    <div class="p-4 shadow text-center">
+  <!-- Compact warning so the QR code stays on the first screen -->
+  <div
+    class="mx-auto mt-2 max-w-[360px] rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-center"
+    data-testid="liquid-asset-warning"
+  >
+    <div class="flex items-center justify-center gap-2 text-sm text-secondary">
       <iconify-icon
         noobserver
         icon="ph:warning-bold"
-        width="48"
-        class="text-warning mb-2"
+        width="16"
+        class="text-warning shrink-0"
       ></iconify-icon>
-      <div class="text-xl text-secondary">
-        Only send <span class="text-green-500 font-bold">Tether (USDT)</span> to
-        this address
-        <br />
-        <span class="text-sm"
-          >If you want to receive L-BTC, select the L-BTC option on the previous
-          screen</span
+      {#if invoice.selectedAsset === "usdt"}
+        <span
+          >Only send <span class="text-green-500 font-bold">Tether (USDT)</span>
+          to this address</span
         >
-      </div>
-    </div>
-  {:else}
-    <div class="p-4 shadow text-center">
-      <iconify-icon
-        noobserver
-        icon="ph:warning-bold"
-        width="48"
-        class="text-warning mb-2"
-      ></iconify-icon>
-      <div class="text-xl text-secondary">
-        Only send <span class="text-teal-500 font-bold">L-BTC</span>, NOT Tether
-        (USDT) to this address
-        <br />
-        <span class="text-sm"
-          >If you want to send Tether (USDT) to this wallet, select the Tether
-          option on the previous screen</span
+      {:else}
+        <span
+          >Only send <span class="text-teal-500 font-bold">L-BTC</span>, NOT
+          Tether (USDT)</span
         >
-      </div>
+      {/if}
     </div>
-  {/if}
+    <div class="mt-0.5 text-xs text-white/60">
+      {#if invoice.selectedAsset === "usdt"}
+        To receive L-BTC, pick the L-BTC option on the previous screen
+      {:else}
+        To receive Tether (USDT), pick the Tether option on the previous screen
+      {/if}
+    </div>
+  </div>
 {/if}
 
 {#if showQr && txt && txt.length <= 120 && !updating}

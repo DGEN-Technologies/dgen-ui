@@ -426,7 +426,7 @@
 <div class="min-h-screen relative">
   <form
     method="POST"
-    class="relative z-10 pb-32"
+    class="relative z-10 pb-52"
     onsubmit={handleSubmit}
     bind:this={formElement}
   >
