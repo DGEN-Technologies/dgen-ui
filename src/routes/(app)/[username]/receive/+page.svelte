@@ -1839,6 +1839,19 @@
       0 0 14px rgba(45, 212, 191, 0.55) !important;
   }
 
+  /* Phones: keep the Liquid, Bitcoin and LN Address buttons on one row so
+     the Liquid warning and QR code fit on the first screen. */
+  @media (max-width: 425px) {
+    .dg-deposit-row {
+      flex-wrap: nowrap;
+      padding-left: 0;
+      padding-right: 0;
+    }
+    .dg-deposit-btn {
+      padding: 0.5rem 0.75rem;
+    }
+  }
+
   /* Short phones (for example 360x640): tighten the space above the QR code
      so the Liquid warning and the QR code show together on the first screen. */
   @media (max-width: 425px) and (max-height: 700px) {
