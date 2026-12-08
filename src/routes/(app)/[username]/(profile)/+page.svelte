@@ -129,23 +129,25 @@
               width="20"
             ></iconify-icon>
             <div class="flex-1 min-w-0">
-              <div class="text-sm font-semibold text-yellow-300 mb-1">
+              <div class="text-sm font-semibold text-yellow-300 mb-0.5 sm:mb-1">
                 Back up your 12 words
               </div>
-              <p class="text-xs sm:text-sm text-white/70 mb-2 sm:mb-3">
+              <p
+                class="text-xs sm:text-sm leading-snug sm:leading-normal text-white/70 mb-2 sm:mb-3"
+              >
                 Write down your 12 words. They are the only way to get your
                 money back on a new device.
               </p>
               <div class="flex flex-wrap gap-2">
                 <a
                   href="/settings/security?backup=1"
-                  class="inline-block px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 transition-all"
+                  class="inline-block px-3 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 transition-all"
                 >
                   Back up now
                 </a>
                 <button
                   type="button"
-                  class="inline-block px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white/5 hover:bg-white/10 text-white/80 transition-all"
+                  class="inline-block px-3 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white/5 hover:bg-white/10 text-white/80 transition-all"
                   onclick={laterBackup}
                 >
                   I'll Do It Later
