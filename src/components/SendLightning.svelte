@@ -956,6 +956,11 @@
     :global(header.dg-app-header:has(~ main .dg-ln-amount)) {
       margin-bottom: 26px !important;
     }
+    /* The opened note adds a slim input under the buttons. Drop the page's
+       bottom padding on this screen so that still fits without scrolling. */
+    :global(main:has(.dg-ln-amount)) {
+      padding-bottom: 0 !important;
+    }
     .dg-ln-amount.space-y-6 > :global(* + *) {
       margin-top: 0.3rem;
     }
