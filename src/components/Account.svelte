@@ -218,7 +218,7 @@
         <div class="mt-4 text-left"><DepositClaims /></div>
 
         <!-- Beautiful Toggle for Fiat/BTC/Sats (3 options) -->
-        <div class="flex items-center justify-center mt-4">
+        <div class="dg-unit-row flex items-center justify-center mt-4">
           <div
             class="relative bg-black/30 backdrop-blur-xl rounded-full p-1.5 border border-white/10"
           >
@@ -419,7 +419,7 @@
       </div>
 
       {#if children}
-        <div class="mt-4">
+        <div class="dg-account-extra mt-4">
           {@render children()}
         </div>
       {/if}
@@ -624,6 +624,31 @@
     .dg-quick-actions > button {
       padding-top: 0.5rem;
       padding-bottom: 0.5rem;
+    }
+  }
+  /* Short phones: smaller gaps around the balance and the Add Bitcoin card
+     so that card clears the price bar at the bottom. */
+  @media (max-width: 425px) and (max-height: 700px) {
+    .dg-balance-block {
+      margin-bottom: 0.25rem;
+    }
+    .dg-unit-row {
+      margin-top: 0.5rem;
+    }
+    .dg-quick-actions {
+      margin-top: 0.375rem;
+      padding-top: 0.375rem;
+    }
+    .dg-account-extra {
+      margin-top: 0.5rem;
+    }
+  }
+  /* Phones: slimmer side padding so the Add Bitcoin card has room for its
+     coin and full title on one line. */
+  @media (max-width: 425px) {
+    .dg-balance-card {
+      padding-left: 0.625rem;
+      padding-right: 0.625rem;
     }
   }
 </style>

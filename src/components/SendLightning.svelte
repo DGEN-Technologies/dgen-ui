@@ -449,7 +449,7 @@
       <p class="text-white/60">Processing payment...</p>
     </div>
   {:else if parsed || error}
-    <div class="space-y-6">
+    <div class="space-y-6" class:dg-ln-amount={!!parsed && isLightningAddress}>
       {#if parsed}
         <div>
           <h1 class="text-2xl font-bold mb-2">
@@ -459,11 +459,13 @@
                 ? "Set Amount for Invoice"
                 : `${$t("payments.send")} Lightning Payment`}
           </h1>
-          <p class="text-white/60">
-            {isLightningAddress || isAmountlessInvoice
-              ? "Enter amount and confirm"
-              : "Confirm payment details"}
-          </p>
+          {#if !isLightningAddress}
+            <p class="text-white/60">
+              {isAmountlessInvoice
+                ? "Enter amount and confirm"
+                : "Confirm payment details"}
+            </p>
+          {/if}
         </div>
       {:else if error}
         <div>
@@ -482,12 +484,14 @@
             </div>
 
             <div class="text-left">
-              <Numpad
-                bind:amount={amountSat}
-                {rate}
-                {currency}
-                skipBalanceCheck={true}
-              />
+              <div class="dg-ln-numpad">
+                <Numpad
+                  bind:amount={amountSat}
+                  {rate}
+                  {currency}
+                  skipBalanceCheck={true}
+                />
+              </div>
               <p class="text-xs text-white/40 mt-2 text-center">
                 Min: {formatSats(minSendable)} sats | Max: {maxSendable ===
                 Infinity
@@ -503,6 +507,32 @@
                 </p>
               {/if}
             </div>
+
+            {#if !preparedPayment}
+              <!-- On the amount screen the confirm control sits right under
+                   the keypad, above the optional note, so it stays on screen
+                   without scrolling on phones. -->
+              <div class="dg-ln-buttons dg-ln-buttons-inline">
+                <button
+                  class="btn btn-primary w-full"
+                  onclick={prepareLightningAddressPayment}
+                  disabled={loading || !!amountProblem}
+                >
+                  {#if loading}
+                    <Spinner />
+                  {:else}
+                    Prepare Payment
+                  {/if}
+                </button>
+                <button
+                  class="btn btn-ghost w-full"
+                  onclick={() => history.back()}
+                  disabled={loading}
+                >
+                  Cancel
+                </button>
+              </div>
+            {/if}
 
             {#if isLightningAddress || lnUrlData?.commentAllowed > 0}
               <div class="text-left">
@@ -593,7 +623,7 @@
             {/if}
           {/if}
 
-          <div class="pt-4 border-t border-white/10">
+          <div class="pt-4 border-t border-white/10 dg-ln-balance">
             <p class="text-sm text-white/60 mb-1">Your Balance</p>
             <p class="text-xl font-bold">
               ⚡ {formatSats($walletBalance)} sats
@@ -602,7 +632,12 @@
         </div>
       {/if}
 
-      <div class="space-y-3">
+      <div
+        class="space-y-3 dg-ln-buttons"
+        class:dg-ln-buttons-bottom-hidden={!!parsed &&
+          isLightningAddress &&
+          !preparedPayment}
+      >
         {#if parsed && (isLightningAddress || isAmountlessInvoice) && !preparedPayment}
           <button
             class="btn btn-primary w-full"
@@ -680,5 +715,154 @@
 
   .glass {
     backdrop-filter: blur(12px);
+  }
+
+  /* Send to Lightning Address amount screen: a smaller keypad and tighter
+     spacing so the amount, unit toggle, Clear, keypad, min/max and the
+     Prepare Payment button all fit on one screen without scrolling. */
+  .dg-ln-amount {
+    --ln-gap: 0.6rem;
+  }
+  .dg-ln-amount.space-y-6 > :global(* + *) {
+    margin-top: 0.75rem;
+  }
+  .dg-ln-amount :global(.glass.rounded-2xl) {
+    padding: 0.9rem 1rem;
+  }
+  .dg-ln-amount :global(.glass.rounded-2xl.space-y-4 > * + *) {
+    margin-top: 0.6rem;
+  }
+  .dg-ln-amount :global(h1) {
+    margin-bottom: 0;
+  }
+  .dg-ln-numpad :global(.space-y-5 > * + *) {
+    margin-top: 0.5rem;
+  }
+  .dg-ln-numpad :global(.text-3xl) {
+    font-size: 1.75rem;
+    line-height: 2.1rem;
+  }
+  .dg-ln-numpad :global(.btn) {
+    height: 2.5rem;
+    min-height: 2.5rem;
+    font-size: 1.1rem;
+  }
+  .dg-ln-numpad :global(.grid.grid-cols-3) {
+    gap: 0.4rem;
+  }
+  .dg-ln-numpad :global(.dg-unit-toggle) {
+    margin-top: 0.35rem;
+  }
+  .dg-ln-numpad :global(.dg-unit-option) {
+    padding: 4px 12px;
+  }
+  .dg-ln-amount .btn {
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+  }
+  .dg-ln-amount > :global(.space-y-3 > * + *) {
+    margin-top: 0.5rem;
+  }
+  .dg-ln-amount :global(.input) {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .dg-ln-amount :global(.pt-4) {
+    padding-top: 0.6rem;
+  }
+  @media (max-height: 720px) {
+    .dg-ln-numpad :global(.btn) {
+      height: 2.15rem;
+      min-height: 2.15rem;
+    }
+    .dg-ln-amount.space-y-6 > :global(* + *) {
+      margin-top: 0.5rem;
+    }
+  }
+
+  /* Short phones (360x640): tighter still, with Prepare Payment and Cancel
+     side by side, so the confirm control is on screen without scrolling. */
+  @media (max-width: 425px) and (max-height: 700px) {
+    .dg-ln-amount.space-y-6 > :global(* + *) {
+      margin-top: 0.4rem;
+    }
+    .dg-ln-amount :global(h1) {
+      font-size: 1.25rem;
+      line-height: 1.6rem;
+    }
+    .dg-ln-amount :global(.glass.rounded-2xl) {
+      padding: 0.6rem 0.75rem;
+    }
+    .dg-ln-amount :global(.glass.rounded-2xl.space-y-4 > * + *) {
+      margin-top: 0.4rem;
+    }
+    .dg-ln-numpad :global(.space-y-5 > * + *) {
+      margin-top: 0.35rem;
+    }
+    .dg-ln-numpad :global(.text-3xl) {
+      font-size: 1.5rem;
+      line-height: 1.8rem;
+    }
+    .dg-ln-numpad :global(.btn) {
+      height: 1.9rem;
+      min-height: 1.9rem;
+      font-size: 1rem;
+    }
+    .dg-ln-numpad :global(.grid.grid-cols-3) {
+      gap: 0.3rem;
+    }
+    .dg-ln-amount :global(.dg-ln-balance) {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 0.5rem;
+      padding-top: 0.4rem;
+    }
+    .dg-ln-amount :global(.dg-ln-balance p) {
+      margin-bottom: 0;
+    }
+    .dg-ln-amount :global(.dg-ln-balance .text-xl) {
+      font-size: 1rem;
+    }
+  }
+  .dg-ln-amount .dg-ln-buttons.space-y-3 {
+    display: flex;
+    flex-direction: row-reverse;
+    gap: 0.5rem;
+  }
+  .dg-ln-amount .dg-ln-buttons.space-y-3 > :global(* + *) {
+    margin-top: 0;
+  }
+  .dg-ln-amount .dg-ln-buttons .btn {
+    flex: 1 1 0;
+    min-height: 2.6rem;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+  }
+
+  .dg-ln-buttons-inline {
+    display: flex;
+    flex-direction: row-reverse;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+  }
+  .dg-ln-buttons-inline .btn {
+    flex: 1 1 0;
+    min-height: 2.6rem;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+  }
+  /* Two classes plus the amount-screen class so this beats the side-by-side
+     rule above (.dg-ln-amount .dg-ln-buttons.space-y-3), which would
+     otherwise show a second Prepare Payment and Cancel at the bottom. */
+  .dg-ln-amount .dg-ln-buttons.dg-ln-buttons-bottom-hidden {
+    display: none;
+  }
+  /* At $0 the button is disabled, and the default disabled style fades the
+     label to 20 percent, which is hard to read. Keep the label readable. */
+  .dg-ln-buttons .btn-primary:disabled {
+    opacity: 0.8;
+    color: #fff;
+    --tw-text-opacity: 1;
   }
 </style>

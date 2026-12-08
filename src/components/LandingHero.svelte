@@ -367,7 +367,7 @@
         >
           <span
             class="dg-tagline font-medium text-base sm:text-xl whitespace-nowrap"
-            >💎 Self custody Bitcoin, simple to use</span
+            >Self custody Crypto, simple to use</span
           >
         </div>
       </div>
