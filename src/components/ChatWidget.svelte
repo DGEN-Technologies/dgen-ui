@@ -768,6 +768,19 @@
     .chat-hide-on-phone-form {
       display: none;
     }
+
+    /* Get-started sits in the page flow; hide the launcher so it cannot
+       cover that card's Buy / Receive buttons on a short phone screen. */
+    :global(body.dgen-get-started-open) .floating-button,
+    :global(body.dgen-get-started-open) .prompt-bubble {
+      display: none;
+    }
+  }
+
+  /* Hide the launcher while the install card is on screen (any size). */
+  :global(body.dgen-install-open) .floating-button,
+  :global(body.dgen-install-open) .prompt-bubble {
+    display: none;
   }
 
   .widget-container {
