@@ -115,11 +115,12 @@
   <div
     class="w-full px-3 sm:px-6 lg:px-8 sm:pt-4 pb-4 sm:py-6 pb-40 sm:pb-44 relative z-10"
   >
-    <div class="max-w-4xl mx-auto space-y-6">
+    <div class="max-w-4xl mx-auto space-y-3 sm:space-y-6">
       {#if user && subject?.username === user?.username && showBackupBanner}
         <div
-          class="glass p-3 sm:p-4 rounded-2xl border border-yellow-500/40 bg-yellow-500/5 animate-scaleIn"
+          class="glass p-2.5 sm:p-4 rounded-2xl border border-yellow-500/40 bg-yellow-500/5 animate-scaleIn"
           data-testid="backup-banner"
+          data-install-protect
         >
           <div class="flex items-start gap-3">
             <iconify-icon
@@ -128,23 +129,25 @@
               width="20"
             ></iconify-icon>
             <div class="flex-1 min-w-0">
-              <div class="text-sm font-semibold text-yellow-300 mb-1">
+              <div class="text-sm font-semibold text-yellow-300 mb-0.5 sm:mb-1">
                 Back up your 12 words
               </div>
-              <p class="text-xs sm:text-sm text-white/70 mb-3">
+              <p
+                class="text-xs sm:text-sm leading-snug sm:leading-normal text-white/70 mb-2 sm:mb-3"
+              >
                 Write down your 12 words. They are the only way to get your
                 money back on a new device.
               </p>
               <div class="flex flex-wrap gap-2">
                 <a
                   href="/settings/security?backup=1"
-                  class="inline-block px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 transition-all"
+                  class="inline-block px-3 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 transition-all"
                 >
                   Back up now
                 </a>
                 <button
                   type="button"
-                  class="inline-block px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white/5 hover:bg-white/10 text-white/80 transition-all"
+                  class="inline-block px-3 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white/5 hover:bg-white/10 text-white/80 transition-all"
                   onclick={laterBackup}
                 >
                   I'll Do It Later
@@ -268,7 +271,7 @@
         <div class="space-y-6" data-sveltekit-preload-data="false">
           {#each accounts as account, i}
             <div
-              class="premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl hover:shadow-dgen-aqua/20 animate-scaleIn"
+              class="premium-card !overflow-clip backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl hover:shadow-dgen-aqua/20 animate-scaleIn"
               style="animation-delay: {0.15 * i}s;"
             >
               <Account

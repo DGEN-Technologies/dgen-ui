@@ -382,7 +382,7 @@
 
   <div class="w-full">
     <div
-      class="mx-auto space-y-5 lg:max-w-xl xl:max-w-2xl mt-5 lg:mt-0 lg:ml-80 xl:ml-96"
+      class="mx-auto space-y-5 lg:max-w-xl xl:max-w-2xl mt-2 sm:mt-5 lg:mt-0 lg:ml-80 xl:ml-96"
     >
       {@render children?.()}
     </div>

@@ -54,6 +54,7 @@
   <div
     class="dg-get-started"
     data-testid="get-started-card"
+    data-install-protect
     role="region"
     aria-label="Get started"
   >

@@ -686,6 +686,21 @@
       checkSocket();
       document.addEventListener("visibilitychange", handleVisibilityForSdk);
 
+      // Count real use as activity so the auto-lock timer restarts while the
+      // person is working in the wallet (throttled to once every 5 seconds).
+      let lastActivityPing = 0;
+      activityListener = () => {
+        const now = Date.now();
+        if (now - lastActivityPing < 5000) return;
+        lastActivityPing = now;
+        import("$lib/walletService")
+          .then((m) => m.resetLockTimer())
+          .catch(() => {});
+      };
+      for (const evt of ["pointerdown", "keydown", "touchstart", "scroll"]) {
+        window.addEventListener(evt, activityListener, { passive: true });
+      }
+
       // Enable NFC scanning for mobile devices
       if (window.NDEFReader) {
         try {
@@ -758,6 +773,7 @@
 
   let checkTimer,
     counter = 0;
+  let activityListener = null;
 
   const handleVisibilityForSdk = async () => {
     if (!browser) return;
@@ -934,6 +950,12 @@
       }
 
       document.removeEventListener("visibilitychange", handleVisibilityForSdk);
+      if (activityListener) {
+        for (const evt of ["pointerdown", "keydown", "touchstart", "scroll"]) {
+          window.removeEventListener(evt, activityListener);
+        }
+        activityListener = null;
+      }
     }
   });
 </script>

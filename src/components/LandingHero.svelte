@@ -427,20 +427,27 @@
   /* When the install card is on screen, tighten the hero so the
      tagline sits in the clear space above the card on first paint. */
   @media (max-width: 768px) {
-    :global(body.dgen-install-open) .dg-hero-pad {
+    :global(body.dgen-install-pending) .dg-hero-pad {
       padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 160px);
     }
-    :global(body.dgen-install-open) .dg-hero-chip {
-      margin-top: 4rem;
-    }
-    :global(body.dgen-install-open) .dg-hero-logo-img {
+    :global(body.dgen-install-pending) .dg-hero-logo-img {
       width: 9rem;
       height: 9rem;
     }
-    :global(body.dgen-install-open) .dg-hero-title {
+    :global(body.dgen-install-pending) .dg-hero-title {
       margin-bottom: 1rem;
     }
-    :global(body.dgen-install-open) .dg-tagline-row {
+    :global(body.dgen-install-pending) .dg-tagline-row {
+      margin-bottom: 0.5rem;
+    }
+  }
+  /* Short phones: tighten a little more so the tagline still clears the card. */
+  @media (max-width: 768px) and (max-height: 700px) {
+    :global(body.dgen-install-pending) .dg-hero-logo-img {
+      width: 4.5rem;
+      height: 4.5rem;
+    }
+    :global(body.dgen-install-pending) .dg-hero-title {
       margin-bottom: 0.5rem;
     }
   }

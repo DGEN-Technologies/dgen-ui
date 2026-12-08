@@ -7,7 +7,22 @@ export class SecureStorage {
   private readonly STORE_NAME = "vault";
   private lockTimeout: number = 15 * 60 * 1000; // Default: 15 minutes
 
-  private constructor() {}
+  private static readonly TIMEOUT_KEY = "dgen_lock_timeout_ms";
+
+  private constructor() {
+    // Keep the auto-lock choice across reloads so Security shows, and the
+    // timer uses, what the user picked.
+    try {
+      if (typeof localStorage !== "undefined") {
+        const saved = Number(localStorage.getItem(SecureStorage.TIMEOUT_KEY));
+        if (Number.isFinite(saved) && saved >= 60_000 && saved <= 86_400_000) {
+          this.lockTimeout = saved;
+        }
+      }
+    } catch {
+      // storage unavailable: keep the default
+    }
+  }
 
   static getInstance(): SecureStorage {
     if (!SecureStorage.instance) {
@@ -76,7 +91,9 @@ export class SecureStorage {
     }
   }
 
-  private resetLockTimer(): void {
+  resetLockTimer(): void {
+    // Only an unlocked vault has a timer to restart.
+    if (!this.encryptionKey) return;
     if (this.lockTimer) clearTimeout(this.lockTimer);
     this.lockTimer = window.setTimeout(() => this.lock(), this.lockTimeout);
   }
@@ -84,6 +101,13 @@ export class SecureStorage {
   // Set lock timeout (in milliseconds)
   setLockTimeout(milliseconds: number): void {
     this.lockTimeout = milliseconds;
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(SecureStorage.TIMEOUT_KEY, String(milliseconds));
+      }
+    } catch {
+      // storage unavailable: the choice lasts until reload
+    }
     // Reset timer with new timeout if already running
     if (this.encryptionKey && this.lockTimer) {
       this.resetLockTimer();
