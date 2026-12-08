@@ -104,11 +104,12 @@
             }
           });
 
-          // Timeout after 30 seconds
+          // Don't hold the spinner for long: an empty account has nothing to
+          // wait for, and later syncs refresh the list on their own.
           setTimeout(() => {
             unsubscribe();
             resolve();
-          }, 30000);
+          }, 6000);
         });
       }
 
@@ -125,9 +126,13 @@
       console.warn("[PaymentsList] SDK not ready, showing empty state");
     }
 
+    // Show the list (or "No transactions yet" for an empty account) right away.
+    isInitialLoad = false;
+
     // The rails can report "connected" before their payment list is ready,
-    // which left history on "No transactions found" until Reload. Retry a
-    // few times while the list is still empty.
+    // which left history on the empty state until Reload. Keep retrying a few
+    // times in the background while the list is still empty, without holding
+    // the spinner.
     for (
       let retry = 0;
       retry < 4 && get(allTransactions).length === 0;
@@ -140,8 +145,6 @@
         console.warn("[PaymentsList] Retry failed:", error);
       }
     }
-
-    isInitialLoad = false;
 
     // Note: Auto-refresh is now handled by PollManager in wallet.ts
     // No need for component-level polling - reduces duplicate API calls
@@ -981,7 +984,11 @@
             <iconify-icon icon="ph:receipt-x" width="64" class="text-white/20"
             ></iconify-icon>
             <div class="text-center">
-              <h3 class="text-lg font-semibold mb-2">No transactions found</h3>
+              <h3 class="text-lg font-semibold mb-2">
+                {typeFilter !== "all" || fromTimestamp || toTimestamp
+                  ? "No transactions found"
+                  : "No transactions yet"}
+              </h3>
               <p class="text-sm text-white/60">
                 {#if typeFilter !== "all" || fromTimestamp || toTimestamp}
                   Try adjusting your filters
