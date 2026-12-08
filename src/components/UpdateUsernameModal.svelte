@@ -333,10 +333,15 @@
      colours and keep the two action buttons side by side and fully visible. */
   .uma-title {
     color: #ffffff;
+    -webkit-text-fill-color: #ffffff;
+    background: none;
   }
 
   .uma-btn {
     min-width: 0;
+    /* The global .btn is full width (btn-block); override so the two
+       buttons share one row inside the dialog. */
+    width: auto;
     flex: 1 1 0;
     flex-shrink: 1;
     justify-content: center;
