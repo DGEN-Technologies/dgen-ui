@@ -139,7 +139,7 @@
             href={DGENCardUrl}
             target="_blank"
             rel="noopener noreferrer"
-            class="btn-menu dg-card-link"
+            class="btn-menu dg-card-link flex-col gap-1"
             aria-label="DGEN CARD"
           >
             <span class="btn-menu dg-card-circle">
