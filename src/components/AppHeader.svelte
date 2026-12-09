@@ -3,8 +3,8 @@
   import { browser } from "$app/environment";
   import { banner, theme, newPayment } from "$lib/store";
   import { getImageUrl } from "$lib/utils";
-  import Avatar from "$comp/Avatar.svelte";
   import Menu from "$comp/Menu.svelte";
+  import { OutClick } from "svelte-outclick";
   import { loading, t } from "$lib/translations";
   import { page } from "$app/stores";
   import { goto } from "$app/navigation";
@@ -98,43 +98,105 @@
       : "opacity-90 hover:opacity-none",
   );
 
-  let avatarSize = $derived(
-    w !== undefined && w < 426 ? 24 : 32, // mobile vs desktop
-  );
+  // Phones: only the menu button shows at first. Tapping it slides the other
+  // buttons out to its left, and tapping it again, choosing a button, tapping
+  // outside, pressing Escape or changing page folds them away again.
+  let navOpen = $state(false);
+  const closeNav = () => (navOpen = false);
+  const toggleNav = () => (navOpen = !navOpen);
+  $effect(() => {
+    $page.url.pathname;
+    navOpen = false;
+  });
 </script>
 
-<svelte:window bind:innerWidth={w} />
+<svelte:window
+  bind:innerWidth={w}
+  onkeydown={(e) => e.key === "Escape" && closeNav()}
+/>
 
 {#if !$loading}
   <header
-    class="dg-app-header glass backdrop-blur-xl h-[175px] w-full relative mb-16 lg:mb-5 !z-30 border-b dark:border-white/10 border-gray-300/50 {bg
+    class="dg-app-header glass backdrop-blur-xl h-[165px] w-full relative mb-3 lg:mb-5 !z-30 border-b dark:border-white/10 border-gray-300/50 {bg
       ? 'dark:bg-black/40 bg-white/40'
       : ''}"
     style:background-image={bg}
   >
-    <nav
-      class="flex justify-end items-center space-x-2 sm:space-x-4 p-3 sm:p-5 pr-2 sm:pr-5"
+    <!-- DGEN wordmark, top left, plain (no circle). -->
+    <a
+      href={user ? `/${user.username}` : "/"}
+      class="dg-header-logo"
+      aria-label="DGEN Wallet home"
+      data-sveltekit-preload-data="off"
     >
+      <img src="/images/dgen-logo-white.svg" alt="DGEN" />
+    </a>
+    <nav class="dg-nav flex justify-end items-center gap-1.5 md:gap-4">
       {#if user}
-        {#each links as { href, icon, flip, label, reload }}
+        <OutClick onOutClick={closeNav} class="dg-nav-group">
+          <!-- DGEN Card: compact card icon with a small label. -->
           <a
-            {href}
-            class="btn-menu {opacity(href)} flex-col gap-1"
-            aria-label={label}
-            data-sveltekit-preload-data="off"
-            onclick={reload
-              ? (event) => handleHomeClick(event, href)
-              : undefined}
+            href={DGENCardUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-menu dg-card-link flex-col gap-1"
+            aria-label="DGEN CARD"
           >
-            <iconify-icon noobserver {icon} width={w > 640 ? 32 : 24} {flip}
-            ></iconify-icon>
-            <span
-              class="hidden md:block text-xs font-semibold whitespace-nowrap"
-              >{label}</span
-            >
+            <span class="btn-menu dg-card-circle">
+              <iconify-icon
+                noobserver
+                icon="ph:credit-card-bold"
+                width={w > 640 ? 32 : 22}
+              ></iconify-icon>
+            </span>
+            <span class="dg-card-label">DGEN CARD</span>
           </a>
-        {/each}
-        <Menu {opacity} {user} t={$t} {w} />
+          <div id="dg-nav-links" class="dg-nav-links" class:dg-open={navOpen}>
+            {#each links as { href, icon, flip, label, reload }}
+              <a
+                {href}
+                class="btn-menu {opacity(href)} flex-col gap-1"
+                aria-label={label}
+                data-sveltekit-preload-data="off"
+                onclick={(event) => {
+                  closeNav();
+                  if (reload) handleHomeClick(event, href);
+                }}
+              >
+                <iconify-icon noobserver {icon} width={w > 640 ? 32 : 22} {flip}
+                ></iconify-icon>
+                <span
+                  class="hidden md:block text-xs font-semibold whitespace-nowrap"
+                  >{label}</span
+                >
+              </a>
+            {/each}
+            <!-- Phones: Settings, Sign out and the website link stay in the
+                 existing menu, reached from the gear at the end of the row. -->
+            <div class="md:hidden">
+              <Menu {opacity} {user} t={$t} {w} mode="phone" />
+            </div>
+          </div>
+          <!-- Phones: the one button that is always there. -->
+          <button
+            type="button"
+            class="btn-menu dg-hamburger md:!hidden"
+            aria-label={navOpen ? "Close menu" : "Open menu"}
+            aria-expanded={navOpen}
+            aria-controls="dg-nav-links"
+            onclick={toggleNav}
+          >
+            <iconify-icon
+              noobserver
+              icon={navOpen ? "ph:x-bold" : "ph:list-bold"}
+              width="22"
+            ></iconify-icon>
+          </button>
+          <!-- Desktop: the labelled buttons and Settings menu, unchanged. -->
+          <div class="hidden md:block">
+            <Menu {opacity} {user} t={$t} {w} mode="desktop" />
+          </div>
+        </OutClick>
       {:else}
         <a href={`/login?redirect=${$page.url.pathname}`}>
           <button
@@ -144,33 +206,9 @@
         </a>
       {/if}
     </nav>
-    <!-- DGEN Card -->
-    <div class="mr-2 sm:mr-5 flex justify-end">
-      <a
-        href={DGENCardUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-xl bg-gradient-to-r from-blue-600/20 to-purple-600/20 border-2 border-blue-500/30"
-      >
-        <div>
-          <iconify-icon
-            icon="ph:credit-card-bold"
-            class="text-blue-400"
-            width="16"
-          ></iconify-icon>
-        </div>
-        <div class="flex flex-col items-center">
-          <span class="text-xs sm:text-sm font-semibold text-blue-300"
-            >DGEN Card is live</span
-          >
-          <span class="text-[7px] sm:text-xs font-semibold text-blue-300"
-            >(click here to see it)</span
-          >
-        </div>
-      </a>
-    </div>
-    <!-- Beta notice on every signed-in app page. Phones: a plain gold pill
-         (Cole's pick). Desktop: a frosted glass pill with a BETA badge. -->
+    <!-- Beta notice on every signed-in app page, centred under the top row.
+         Phones: a plain gold pill. Desktop: a frosted glass pill with a BETA
+         badge. -->
     {#if user}
       <p class="dg-beta-note" data-testid="beta-note">
         <span class="dg-beta-inner">
@@ -200,28 +238,6 @@
         </span>
       </p>
     {/if}
-    {#if subject}
-      <!--
-        The avatar straddles the header's bottom edge, so its overhang is
-        space the page below cannot use. That makes the two values here a
-        PAIR, and they must be changed together:
-
-            header mb-*  >  avatar -bottom-*
-
-        Break that and the avatar lands on top of whatever follows. It did:
-        mb-16 was reduced to mb-6 at lg while the overhang stayed at 64px,
-        and the profile username — which is left-aligned, directly beneath
-        the avatar, not centred — was overlapped.
-
-        mobile : mb-16 (64) vs -bottom-64  -> straddles half out, unchanged
-        lg+    : mb-8  (32) vs -bottom-4   -> 16px clear, content sits higher
-      -->
-      <div
-        class="dg-header-avatar absolute md:w-[64px] md:mx-auto lg:left-[154px] xl:left-[194px] left-[calc(50vw-64px)] -bottom-[64px] lg:-bottom-4 z-30"
-      >
-        <Avatar user={subject} size={avatarSize} />
-      </div>
-    {/if}
   </header>
 {/if}
 
@@ -235,29 +251,175 @@
     view-transition-name: header;
   }
 
-  /* Phone beta notice: Cole's pick. A plain dark pill with a thin gold
-     border and gold text, sitting in the open space at the top left of the
-     "DGEN Card is live" chip. */
-  .dg-beta-note {
+  /* Wordmark, top left, in line with the buttons on the right. */
+  .dg-header-logo {
     position: absolute;
-    left: 10px;
-    right: 150px;
-    top: 62px;
-    bottom: 62px;
+    left: 12px;
+    top: 18px;
+    z-index: 2;
+    display: block;
+    line-height: 0;
+  }
+  .dg-header-logo img {
+    display: block;
+    height: 22px;
+    width: auto;
+  }
+
+  /* Top row: padding, and the group that holds Card, the button row and the
+     menu button. */
+  .dg-nav {
+    padding: 10px 8px 0 8px;
+  }
+  .dg-nav :global(.dg-nav-group) {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .dg-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Phones and small tablets (under 768px): one menu button, the rest fold
+     out to its left. Every button here is one 38px circle. */
+  @media (max-width: 767px) {
+    .dg-nav :global(.btn-menu) {
+      width: 38px;
+      height: 38px;
+      min-width: 38px;
+      min-height: 38px;
+      padding: 0;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+    .dg-nav-links {
+      gap: 4px;
+      overflow: hidden;
+      max-width: 0;
+      opacity: 0;
+      visibility: hidden;
+      transition:
+        max-width 0.22s ease,
+        opacity 0.18s ease,
+        visibility 0s linear 0.22s;
+    }
+    .dg-nav-links.dg-open {
+      max-width: 260px;
+      opacity: 1;
+      visibility: visible;
+      transition:
+        max-width 0.22s ease,
+        opacity 0.18s ease 0.04s,
+        visibility 0s;
+    }
+    /* The card icon makes room while the row is open. */
+    .dg-nav :global(.dg-nav-group:has(.dg-open) .dg-card-link) {
+      display: none;
+    }
+    /* DGEN Card on phones: the same 38px glass circle as the other header
+       buttons, with the icon centred and a small label under the circle. The
+       label is placed below the circle without taking space, so the circle
+       lines up with the hamburger and the header does not grow. */
+    .dg-nav :global(.btn-menu.dg-card-link) {
+      position: relative;
+      display: block;
+      flex: none;
+      width: auto;
+      height: auto;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      filter: none;
+      backdrop-filter: none;
+      line-height: 0;
+    }
+    .dg-card-label {
+      position: absolute;
+      top: calc(100% + 3px);
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .dg-card-label {
+      color: #74ebd5;
+      font-size: 7.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      line-height: 1;
+      white-space: nowrap;
+    }
+  }
+  /* Desktop: the card button looks like the other labelled buttons. */
+  @media (min-width: 768px) {
+    .dg-nav {
+      padding: 20px 20px 0 20px;
+    }
+    .dg-nav :global(.dg-nav-group) {
+      gap: 16px;
+    }
+    .dg-nav-links {
+      gap: 16px;
+    }
+    /* Desktop: the outer card link is a normal labelled button (icon over
+       label), so the inner circle is neutralised. */
+    .dg-nav :global(.btn-menu.dg-card-circle) {
+      display: flex;
+      width: auto;
+      height: auto;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      filter: none;
+      backdrop-filter: none;
+    }
+    .dg-card-label {
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1rem;
+      white-space: nowrap;
+    }
+    .dg-header-logo {
+      left: 24px;
+      top: 30px;
+    }
+    .dg-header-logo img {
+      height: 36px;
+    }
+  }
+
+  /* Beta notice, centred under the top row and 24px lower than before.
+     Phones: Cole's plain dark pill with a thin gold border and gold text. */
+  .dg-beta-note {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 86px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
     margin: 0;
+    padding: 0 16px;
     pointer-events: none;
   }
   .dg-beta-inner {
     display: flex;
     align-items: center;
     justify-content: center;
-    max-width: 100%;
+    max-width: 300px;
     padding: 6px 12px;
     border-radius: 18px;
     text-align: center;
+    text-wrap: balance;
     color: #e0bb6a;
     background: linear-gradient(
       180deg,
@@ -275,76 +437,42 @@
   .dg-beta-badge {
     display: none;
   }
-  /* Small phones: a shorter header and a 72px avatar pull the wallet panel
-     up so the action buttons are easier to reach. The pair rule above still
-     holds: header margin-bottom (40px) equals the avatar overhang (40px),
-     and the avatar top (110px) sits just under the beta note and card row. */
-  @media (max-width: 425px) {
+  /* Phones: a shorter header, since there is no round avatar to make room
+     for any more. */
+  @media (max-width: 767px) {
     .dg-app-header {
-      height: 150px;
-      margin-bottom: 40px;
-    }
-    .dg-header-avatar {
-      bottom: -40px;
-      left: calc(50vw - 48px);
-    }
-    .dg-header-avatar :global(a > div) {
-      width: 72px;
-      height: 72px;
-    }
-    .dg-beta-note {
-      bottom: 40px;
+      height: 136px;
+      margin-bottom: 12px;
     }
   }
-  /* Short phones (for example 360x640): pull the wallet panel up so the
-     Receive, Send, Swap, Buy and Scan buttons are on the first screen, above
-     the price bar at the bottom. Taller phones are not changed. The note
-     moves up beside the menu buttons, left of the Home button. */
+  /* Short phones (for example 360x640): a little tighter so the wallet panel
+     and the send keypad still fit on the first screen. */
   @media (max-width: 425px) and (max-height: 700px) {
     .dg-app-header {
-      height: 112px;
-      margin-bottom: 34px;
+      height: 128px;
+      margin-bottom: 8px;
     }
-    .dg-header-avatar {
-      bottom: -34px;
-    }
-    .dg-header-avatar :global(a > div) {
-      width: 68px;
-      height: 68px;
-    }
-    /* Below the menu buttons, in the open space left of the centered
-       avatar, so the note never covers the Home button. */
     .dg-beta-note {
-      top: 64px;
-      bottom: auto;
-      left: 8px;
-      right: auto;
-      width: 124px;
+      top: 88px;
     }
     .dg-beta-inner {
-      width: 100%;
-      padding: 4px 6px;
-      border-radius: 12px;
+      padding: 4px 10px;
+      border-radius: 14px;
     }
     .dg-beta-text {
-      font-size: 9px;
+      font-size: 10px;
       line-height: 1.2;
     }
   }
-  /* Desktop beta notice: Cole's pick. A frosted glass pill with an
-     aqua-to-violet edge and a flask BETA badge, centred in the header
-     between the DGEN logo and the DGEN Card chip. The whole sentence is one
-     colour. */
+  /* Desktop beta notice: a frosted glass pill with an aqua-to-violet edge and
+     a flask BETA badge, centred in the header and 24px lower than before. */
   @media (min-width: 768px) {
     .dg-beta-note {
-      top: 84px;
-      bottom: auto;
-      left: 50%;
-      right: auto;
-      transform: translateX(-50%);
-      justify-content: center;
+      top: 108px;
+      padding: 0;
     }
     .dg-beta-inner {
+      max-width: none;
       gap: 14px;
       padding: 5px 24px 5px 6px;
       border-radius: 999px;
