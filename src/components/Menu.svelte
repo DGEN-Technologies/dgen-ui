@@ -4,7 +4,9 @@
   import { theme } from "$lib/store";
   import DarkToggle from "$comp/DarkToggle.svelte";
   import { OutClick } from "svelte-outclick";
-  let { t, user, w, opacity } = $props();
+  // mode "phone": a gear button inside the phone button row. mode "desktop":
+  // the labelled SETTINGS button. Both open the same menu.
+  let { t, user, w, opacity, mode = "desktop" } = $props();
 
   let dark = () => ($theme = $theme === "dark" ? "light" : "dark");
   let showMenu = $state(false);
@@ -37,16 +39,28 @@
 
 <div>
   <OutClick onOutClick={hideMenu}>
-    <button
-      class="btn-menu {opacity('/support')} flex-col gap-1"
-      onclick={toggleMenu}
-      aria-label="Open menu"
-      ><iconify-icon noobserver icon="ph:list-bold" width={w > 640 ? 32 : 24}
-      ></iconify-icon>
-      <span class="hidden md:block text-xs font-semibold whitespace-nowrap"
-        >SETTINGS</span
-      >
-    </button>
+    {#if mode === "phone"}
+      <button
+        type="button"
+        class="btn-menu {opacity('/support')} flex-col gap-1"
+        onclick={toggleMenu}
+        aria-label="Settings and account"
+        aria-expanded={showMenu}
+        ><iconify-icon noobserver icon="ph:gear-bold" width="22"></iconify-icon>
+      </button>
+    {:else}
+      <button
+        class="btn-menu {opacity('/support')} flex-col gap-1"
+        onclick={toggleMenu}
+        aria-label="Open menu"
+        aria-expanded={showMenu}
+        ><iconify-icon noobserver icon="ph:list-bold" width={w > 640 ? 32 : 24}
+        ></iconify-icon>
+        <span class="hidden md:block text-xs font-semibold whitespace-nowrap"
+          >SETTINGS</span
+        >
+      </button>
+    {/if}
 
     <div
       class="absolute top-14 right-0 backdrop-blur-xl dark:bg-black/90 bg-white/90 dark:border-white/20 border-gray-300/50 border rounded-3xl p-8 shadow-xl z-50"

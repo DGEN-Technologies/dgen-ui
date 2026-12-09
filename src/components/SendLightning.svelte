@@ -935,24 +935,12 @@
     }
   }
 
-  /* At $0 the button is disabled, and the default disabled style fades the
-     label to 20 percent, which is hard to read. Keep the label readable. */
-  .dg-ln-buttons .btn-primary:disabled {
-    opacity: 0.8;
-    color: #fff;
-    --tw-text-opacity: 1;
-  }
   /* Short screens (700px tall or less, for example 360x640): hide the
      Min | Max line and pull the screen up under the header, so Cancel,
      Prepare Payment and "+ Add note" are all on screen without scrolling. */
   @media (max-height: 700px) {
     .dg-ln-amount .dg-ln-minmax {
       display: none;
-    }
-    /* Pull the screen up by 8px only. More makes the avatar cover the
-       "Send to Lightning Address" title. */
-    :global(header.dg-app-header:has(~ main .dg-ln-amount)) {
-      margin-bottom: 26px !important;
     }
     /* The opened note adds a slim input under the buttons. Drop the page's
        bottom padding on this screen so that still fits without scrolling. */
@@ -975,9 +963,23 @@
      row, one smaller shared height for the USD/sats/BTC toggle and Clear, and
      one corner radius for all of them, so they read as one simple set. */
   .dg-ln-amount {
-    --ln-key-h: 3rem;
-    --ln-pill-h: 2.25rem;
-    --ln-radius: 1rem;
+    --ln-key-h: 2.5rem;
+    --ln-pill-h: 2rem;
+    --ln-radius: 0.875rem;
+  }
+  /* Round 2: a slimmer, shorter keypad box, centred with side margins
+     instead of stretching edge to edge. */
+  .dg-ln-amount :global(.glass.rounded-2xl) {
+    max-width: 19.5rem;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 0.7rem 0.75rem;
+  }
+  .dg-ln-numpad :global(.grid.grid-cols-3) {
+    gap: 0.35rem;
+  }
+  .dg-ln-numpad :global(.space-y-5 > * + *) {
+    margin-top: 0.3rem;
   }
   /* The global .btn is full width (btn-block) and daisyUI .btn does not
      shrink, so two .btn in one flex row cannot share it. Reset the width so
@@ -998,8 +1000,29 @@
     min-height: var(--ln-key-h);
     padding: 0 0.5rem;
     border-radius: var(--ln-radius);
-    font-size: 1.05rem;
+    font-size: 0.9rem;
+    letter-spacing: 0;
     white-space: nowrap;
+  }
+  /* Prepare Payment uses the wallet aqua, like the active unit pill. */
+  .dg-ln-amount .dg-ln-buttons .btn-primary {
+    background: linear-gradient(135deg, #74ebd5 0%, #5fe5d0 100%);
+    border-color: transparent;
+    color: #06231d;
+    font-weight: 700;
+  }
+  .dg-ln-amount .dg-ln-buttons .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #8cf0de 0%, #74ebd5 100%);
+    color: #06231d;
+  }
+  /* Disabled (no amount yet): a quiet aqua outline with aqua text, so the
+     label stays easy to read. */
+  .dg-ln-amount .dg-ln-buttons .btn-primary:disabled {
+    background: rgba(116, 235, 213, 0.12);
+    border: 1px solid rgba(116, 235, 213, 0.5);
+    color: #8cf0de;
+    opacity: 1;
+    cursor: not-allowed;
   }
   /* Cancel: a solid dark button like the keypad keys, so it looks like a
      proper button of the same size instead of a faint bar. */
@@ -1017,10 +1040,7 @@
     height: var(--ln-key-h);
     min-height: var(--ln-key-h);
     border-radius: var(--ln-radius);
-    font-size: 1.25rem;
-  }
-  .dg-ln-numpad :global(.grid.grid-cols-3) {
-    gap: 0.5rem;
+    font-size: 1.1rem;
   }
   /* Unit toggle and Clear: same height, same pill shape, Clear in the normal
      flow on the right, with an equal empty column on the left so the toggle
@@ -1042,7 +1062,7 @@
   .dg-ln-numpad :global(.dg-numpad-toggle-row-inline .dg-unit-option) {
     min-width: 0;
     height: calc(var(--ln-pill-h) - 8px);
-    padding: 0 0.8rem;
+    padding: 0 0.6rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1056,16 +1076,8 @@
     right: auto;
     transform: none;
     height: var(--ln-pill-h);
-    padding: 0 0.75rem;
+    padding: 0 0.65rem;
     border-radius: var(--ln-radius);
     font-size: 0.8rem;
-  }
-  /* Short phones (for example 360x640): slightly smaller keys so the opened
-     note still fits without scrolling. */
-  @media (max-height: 700px) {
-    .dg-ln-amount {
-      --ln-key-h: 2.75rem;
-      --ln-pill-h: 2.125rem;
-    }
   }
 </style>
