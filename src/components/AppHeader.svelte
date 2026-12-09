@@ -139,11 +139,16 @@
             href={DGENCardUrl}
             target="_blank"
             rel="noopener noreferrer"
-            class="btn-menu dg-card-link flex-col gap-1"
+            class="btn-menu dg-card-link"
             aria-label="DGEN CARD"
           >
-            <iconify-icon noobserver icon="ph:credit-card-bold" width="22"
-            ></iconify-icon>
+            <span class="btn-menu dg-card-circle">
+              <iconify-icon
+                noobserver
+                icon="ph:credit-card-bold"
+                width={w > 640 ? 32 : 22}
+              ></iconify-icon>
+            </span>
             <span class="dg-card-label">DGEN CARD</span>
           </a>
           <div id="dg-nav-links" class="dg-nav-links" class:dg-open={navOpen}>
@@ -314,22 +319,35 @@
     .dg-nav :global(.dg-nav-group:has(.dg-open) .dg-card-link) {
       display: none;
     }
-    /* DGEN Card on phones: a quiet icon with a tiny label, no circle. */
+    /* DGEN Card on phones: the same 38px glass circle as the other header
+       buttons, with the icon centred and a small label under the circle. The
+       label is placed below the circle without taking space, so the circle
+       lines up with the hamburger and the header does not grow. */
     .dg-nav :global(.btn-menu.dg-card-link) {
+      position: relative;
+      display: block;
+      flex: none;
       width: auto;
-      min-width: 44px;
-      height: 38px;
-      padding: 0 2px;
-      gap: 1px;
+      height: auto;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
       background: transparent;
-      border-color: transparent;
       box-shadow: none;
       filter: none;
       backdrop-filter: none;
-      border-radius: 8px;
-      opacity: 0.92;
+      line-height: 0;
     }
     .dg-card-label {
+      position: absolute;
+      top: calc(100% + 3px);
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .dg-card-label {
+      color: #74ebd5;
       font-size: 7.5px;
       font-weight: 700;
       letter-spacing: 0.08em;
@@ -347,6 +365,22 @@
     }
     .dg-nav-links {
       gap: 16px;
+    }
+    /* Desktop: the outer card link is a normal labelled button (icon over
+       label), so the inner circle is neutralised. */
+    .dg-nav :global(.btn-menu.dg-card-circle) {
+      display: flex;
+      width: auto;
+      height: auto;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      filter: none;
+      backdrop-filter: none;
     }
     .dg-card-label {
       font-size: 12px;
