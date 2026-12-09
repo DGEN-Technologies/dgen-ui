@@ -1015,12 +1015,17 @@
     background: linear-gradient(135deg, #8cf0de 0%, #74ebd5 100%);
     color: #06231d;
   }
-  /* Disabled (no amount yet): a quiet aqua outline with aqua text, so the
-     label stays easy to read. */
+  /* Not ready yet (no amount, or more than the balance): the same aqua fill
+     and dark label, just a little softer, so it still matches the colour
+     scheme and the label stays easy to read. */
   .dg-ln-amount .dg-ln-buttons .btn-primary:disabled {
-    background: rgba(116, 235, 213, 0.12);
-    border: 1px solid rgba(116, 235, 213, 0.5);
-    color: #8cf0de;
+    background: linear-gradient(
+      135deg,
+      rgba(116, 235, 213, 0.78) 0%,
+      rgba(95, 229, 208, 0.78) 100%
+    );
+    border-color: transparent;
+    color: #06231d;
     opacity: 1;
     cursor: not-allowed;
   }
