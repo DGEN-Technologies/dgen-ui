@@ -37,6 +37,8 @@
   });
 </script>
 
+<svelte:window onkeydown={(e) => e.key === "Escape" && hideMenu()} />
+
 <div>
   <OutClick onOutClick={hideMenu}>
     {#if mode === "phone"}
