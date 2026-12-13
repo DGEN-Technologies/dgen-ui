@@ -115,6 +115,7 @@
   // the page, so opening it never moves anything else.
   let acctOpen = $state(false);
   const closeAcct = () => (acctOpen = false);
+  let acctEl = $state();
   const toggleAcct = () => (acctOpen = !acctOpen);
   let acctLnAddress = $derived(
     $lnAddressStore.lnAddress || user?.lightningAddress,
@@ -128,6 +129,11 @@
 
 <svelte:window
   bind:innerWidth={w}
+  onpointerdown={(e) => {
+    // Close the account panel on any press outside it, even where a button
+    // swallows the click.
+    if (acctOpen && acctEl && !acctEl.contains(e.target)) closeAcct();
+  }}
   onkeydown={(e) => {
     if (e.key === "Escape") {
       closeNav();
@@ -228,8 +234,8 @@
       {/if}
     </nav>
     {#if user}
-      <div class="dg-acct" data-testid="account-chip">
-        <OutClick onOutClick={closeAcct}>
+      <div class="dg-acct" data-testid="account-chip" bind:this={acctEl}>
+        <div>
           <button
             type="button"
             class="dg-acct-btn"
@@ -283,7 +289,7 @@
               {/if}
             </div>
           {/if}
-        </OutClick>
+        </div>
       </div>
     {/if}
     <!-- Beta notice on every signed-in app page, centred under the top row.
