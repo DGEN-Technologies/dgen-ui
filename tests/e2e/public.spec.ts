@@ -126,6 +126,34 @@ test("wrong password is rejected", async ({ page }) => {
   await expect(page).toHaveURL(/\/login/);
 });
 
+test.describe("anti-phishing @smoke", () => {
+  test("sign-in shows the official address and the user's code", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem("dgen.antiPhishingCode", "robot check 7");
+      } catch {}
+    });
+    await open(page, "/login");
+    await expect(page.getByTestId("security-check")).toContainText(
+      "wallet.dgentech.io",
+    );
+    await expect(page.getByTestId("anti-phishing-code")).toContainText(
+      "robot check 7",
+    );
+    await expect(page.getByTestId("phishing-warning")).toHaveCount(0);
+  });
+
+  test("pages carry the security headers", async ({ request }) => {
+    const res = await request.get("/login");
+    const h = res.headers();
+    expect(h["x-frame-options"]).toBe("DENY");
+    expect(h["x-content-type-options"]).toBe("nosniff");
+    expect(h["x-robots-tag"]).toContain("noindex");
+  });
+});
+
 // Lightning addresses on dgentech.io. Turned on once the switch-on checklist
 // in doc/lightning-address-domain.md is done (E2E_LNURL_DOMAIN_LIVE=1).
 test("dgentech.io: website redirect and Lightning address lookup", async ({

@@ -15,5 +15,33 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   const response = await resolve(event);
-  return response;
+  return withSecurityHeaders(response);
 };
+
+/**
+ * Security headers on every page and API answer. netlify.toml's [[headers]]
+ * only reach static files, so server-rendered pages (the home page, sign-in,
+ * the wallet) went out without them (audit finding). The CSP itself is set by
+ * SvelteKit (svelte.config.js).
+ */
+export const SECURITY_HEADERS: Record<string, string> = {
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "geolocation=(), microphone=(), camera=(self)",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  // Keep the wallet out of search engines.
+  "X-Robots-Tag": "noindex, nofollow, noarchive",
+};
+
+export function withSecurityHeaders(response: Response): Response {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    try {
+      if (!response.headers.has(k)) response.headers.set(k, v);
+    } catch {
+      // Some responses (for example redirects from fetch) have fixed headers.
+    }
+  }
+  return response;
+}

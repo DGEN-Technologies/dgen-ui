@@ -1,0 +1,17 @@
+# Leaked secret scan settings (see .github/workflows/security.yml).
+# Uses gitleaks' standard rules. The only exceptions are the documented
+# placeholder values in example and sample config files, which are not real
+# secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented placeholder values"
+regexes = [
+  '''0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef''',
+  '''change-this-admin-password''',
+]
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)config\.ts\.sample$''',
+]
