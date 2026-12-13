@@ -9,11 +9,20 @@ const BACKEND_URL = PUBLIC_DGEN_URL || "http://localhost:3119";
 
 console.log(`[Backend Proxy] Using backend: ${BACKEND_URL}`);
 
+function safeIp(getClientAddress: () => string): string {
+  try {
+    return getClientAddress() || "";
+  } catch {
+    return "";
+  }
+}
+
 async function handleRequest(
   method: string,
   path: string,
   request: Request,
   cookies: any,
+  clientIp = "",
 ) {
   try {
     // Get the query string from the original request URL
@@ -40,6 +49,12 @@ async function handleRequest(
     // Forward CF-Connecting-IP if available
     const cfIp = request.headers.get("cf-connecting-ip");
     if (cfIp) headers["cf-connecting-ip"] = cfIp;
+
+    // Swaps: the provider needs the visitor's own IP (country checks). Only
+    // sent on swap calls; the backend never uses it for access or limits.
+    if (path.startsWith("swap/") && clientIp) {
+      headers["x-dgen-client-ip"] = clientIp;
+    }
 
     // Forward authorization if available
     const auth = request.headers.get("authorization");
@@ -132,22 +147,52 @@ async function handleRequest(
   }
 }
 
-export async function GET({ params, request, cookies }) {
-  return handleRequest("GET", params.path, request, cookies);
+export async function GET({ params, request, cookies, getClientAddress }) {
+  return handleRequest(
+    "GET",
+    params.path,
+    request,
+    cookies,
+    safeIp(getClientAddress),
+  );
 }
 
-export async function POST({ params, request, cookies }) {
-  return handleRequest("POST", params.path, request, cookies);
+export async function POST({ params, request, cookies, getClientAddress }) {
+  return handleRequest(
+    "POST",
+    params.path,
+    request,
+    cookies,
+    safeIp(getClientAddress),
+  );
 }
 
-export async function PUT({ params, request, cookies }) {
-  return handleRequest("PUT", params.path, request, cookies);
+export async function PUT({ params, request, cookies, getClientAddress }) {
+  return handleRequest(
+    "PUT",
+    params.path,
+    request,
+    cookies,
+    safeIp(getClientAddress),
+  );
 }
 
-export async function DELETE({ params, request, cookies }) {
-  return handleRequest("DELETE", params.path, request, cookies);
+export async function DELETE({ params, request, cookies, getClientAddress }) {
+  return handleRequest(
+    "DELETE",
+    params.path,
+    request,
+    cookies,
+    safeIp(getClientAddress),
+  );
 }
 
-export async function PATCH({ params, request, cookies }) {
-  return handleRequest("PATCH", params.path, request, cookies);
+export async function PATCH({ params, request, cookies, getClientAddress }) {
+  return handleRequest(
+    "PATCH",
+    params.path,
+    request,
+    cookies,
+    safeIp(getClientAddress),
+  );
 }

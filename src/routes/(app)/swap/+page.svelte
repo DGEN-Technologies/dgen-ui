@@ -1,234 +1,943 @@
-<script>
-  import { back } from "$lib/utils";
-  import { env } from "$env/dynamic/public";
-  import { fade, scale } from "svelte/transition";
-  import { t } from "$lib/translations";
+<script lang="ts">
+  import { onDestroy, onMount } from "svelte";
+  import { fade } from "svelte/transition";
+  import { back, copy } from "$lib/utils";
+  import { rate } from "$lib/store";
+  import { sparkBalance } from "$lib/stores/rails";
+  import CoinPicker from "$comp/swap/CoinPicker.svelte";
+  import Qr from "$comp/Qr.svelte";
+  import {
+    BTC_ONCHAIN,
+    DGEN_CARD_ASSET,
+    POLL_MS,
+    STATUS_TEXT,
+    STOP_POLLING,
+    preciseBtcToSats,
+    supportsPrivate,
+    addressOk,
+    bestOutQuote,
+    btcToSats,
+    createSwap,
+    getCardAddress,
+    getHistory,
+    label,
+    loadCurrencies,
+    quote as fetchQuote,
+    readError,
+    saveHistory,
+    satsToBtc,
+    setCardAddress,
+    swapStatus,
+    updateHistoryStatus,
+    usable,
+    type SwapCurrency,
+    type SwapExchange,
+    type SwapHistoryItem,
+    type SwapMode,
+    type SwapQuote,
+  } from "$lib/swap";
 
-  let isLoading = $state(true);
-  let hasError = $state(false);
-  let showSwapInfo = $state(false);
+  let { data } = $props();
+  const username: string = data?.user?.username || "me";
+  const currency: string = data?.user?.currency || "USD";
 
-  /**
-   * The widget URL, normalised to the query form and themed.
-   *
-   * Two things make this less trivial than appending a parameter. The
-   * configured value uses SwapSpace's /widget/<key> path form, which answers
-   * 308 to /widget?key=<key> and DROPS the query string on the way — a theme
-   * appended to the path form silently disappears. And without a theme the
-   * widget's own <body> is #333, a light grey slab that sits badly on this
-   * app's near-black background.
-   *
-   * Converting to the query form first keeps the parameter, and any theme
-   * value clears that grey to #110B12. The iframe is cross-origin, so this is
-   * the only lever we have over its background — CSS on our side cannot reach
-   * inside it.
-   */
-  const widgetSrc = $derived.by(() => {
-    const raw = env.PUBLIC_SWAPSPACE_WIDGET_URL;
-    if (!raw) return "";
+  type Flavor = "swap" | "private" | "card";
+  type View = "home" | "form" | "review" | "status";
+
+  let view: View = $state("home");
+  let mode: SwapMode = $state("out");
+  let flavor: Flavor = $state("swap");
+
+  let currencies: SwapCurrency[] = $state([]);
+  let listError = $state("");
+  let picking: null | "from" | "to" = $state(null);
+
+  let fromCoin: SwapCurrency | null = $state(null);
+  let toCoin: SwapCurrency | null = $state(null);
+  let amount = $state("");
+  let destination = $state("");
+  let extraId = $state("");
+  let refund = $state("");
+  let refundExtraId = $state("");
+  let privateRoute = $state(false);
+  let saveCard = $state(true);
+  let lockRate = $state(false);
+
+  let quotes: SwapQuote[] = $state([]);
+  let via: "ln" | "btc" = $state("ln");
+  let limits: { min: number; max: number } | null = $state(null);
+  let quoting = $state(false);
+  let quoteError = $state("");
+  let quoteTimer: ReturnType<typeof setTimeout> | undefined;
+  let quoteSeq = 0;
+
+  let busy = $state(false);
+  let actionError = $state("");
+  let exchange: SwapExchange | null = $state(null);
+  let prepared: any = $state(null);
+  let paid = $state(false);
+  let history: SwapHistoryItem[] = $state([]);
+  let pollTimer: ReturnType<typeof setInterval> | undefined;
+  let showInfo = $state(false);
+
+  const amountNum = $derived(Number(String(amount).replace(",", ".")) || 0);
+  const chosen: SwapQuote | null = $derived.by(() => {
+    const ok = usable(quotes, amountNum);
+    if (!ok.length) return null;
+    if (lockRate) return ok.find((q) => q.fixed) || null;
+    return ok[0];
+  });
+  const hasFixed = $derived(usable(quotes, amountNum).some((q) => q.fixed));
+  /** Private routing: no public on-chain link between payment and payout. */
+  const privateAvailable = $derived(
+    supportsPrivate(fromCoin) && supportsPrivate(toCoin),
+  );
+  const routing = $derived(
+    privateRoute && privateAvailable
+      ? ("private" as const)
+      : ("public" as const),
+  );
+  const amountSats = $derived(mode === "out" ? btcToSats(amountNum) : 0);
+  const fiatValue = $derived(
+    mode === "out" && $rate ? (amountSats / 1e8) * Number($rate) : 0,
+  );
+  const destCoin = $derived(mode === "in" ? null : toCoin);
+  const destOk = $derived(
+    mode === "in" || (destCoin ? addressOk(destination, destCoin) : false),
+  );
+  const refundCoin = $derived(mode === "out" ? null : fromCoin);
+  const refundOk = $derived(
+    !refundCoin ||
+      (refund.trim()
+        ? addressOk(refund, refundCoin)
+        : !(chosen && chosen.needsRefund)),
+  );
+  const balanceOk = $derived(
+    mode !== "out" || amountSats <= Number($sparkBalance || 0),
+  );
+  const canReview = $derived(
+    !!chosen &&
+      !!toCoin &&
+      !!fromCoin &&
+      amountNum > 0 &&
+      destOk &&
+      refundOk &&
+      balanceOk &&
+      !quoting,
+  );
+
+  const findCoin = (c: { code: string; network: string }) =>
+    currencies.find((x) => x.code === c.code && x.network === c.network) ||
+    null;
+
+  onMount(async () => {
+    history = getHistory(username);
     try {
-      const url = new URL(raw);
-      const keyInPath = url.pathname.match(/^\/widget\/([^/]+)\/?$/);
-      if (keyInPath) {
-        url.pathname = "/widget";
-        url.searchParams.set("key", keyInPath[1]);
-      }
-      if (!url.searchParams.has("theme")) {
-        url.searchParams.set("theme", "dark");
-      }
-      return url.toString();
-    } catch {
-      // Malformed value: hand it back untouched. isValidUrl below still gates
-      // whether it is rendered at all.
-      return raw;
+      currencies = await loadCurrencies();
+    } catch (e) {
+      listError = readError(e);
     }
   });
+
+  onDestroy(() => {
+    clearTimeout(quoteTimer);
+    clearInterval(pollTimer);
+  });
+
+  function start(m: SwapMode, f: Flavor = "swap") {
+    mode = m;
+    flavor = f;
+    actionError = "";
+    quoteError = "";
+    quotes = [];
+    exchange = null;
+    prepared = null;
+    paid = false;
+    amount = "";
+    extraId = "";
+    refund = "";
+    refundExtraId = "";
+    lockRate = false;
+    privateRoute = f === "private";
+    destination = "";
+    const btc = findCoin(BTC_ONCHAIN);
+    if (m === "out") {
+      fromCoin = btc;
+      toCoin = f === "card" ? findCoin(DGEN_CARD_ASSET) : null;
+      if (f === "card") destination = getCardAddress(username);
+    } else if (m === "in") {
+      fromCoin = null;
+      toCoin = btc;
+    } else {
+      fromCoin = null;
+      toCoin = null;
+    }
+    view = "form";
+  }
+
+  function scheduleQuote() {
+    clearTimeout(quoteTimer);
+    quoteError = "";
+    if (!fromCoin || !toCoin || amountNum <= 0) {
+      quotes = [];
+      return;
+    }
+    quoteTimer = setTimeout(runQuote, 600);
+  }
+
+  async function runQuote() {
+    if (!fromCoin || !toCoin || amountNum <= 0) return;
+    const seq = ++quoteSeq;
+    quoting = true;
+    try {
+      if (mode === "out") {
+        const res = await bestOutQuote(toCoin, amountNum, routing);
+        if (seq !== quoteSeq) return;
+        via = res.via;
+        quotes = res.quotes;
+        limits = res.limits;
+      } else {
+        const all = await fetchQuote(fromCoin, toCoin, amountNum, routing);
+        if (seq !== quoteSeq) return;
+        quotes = all;
+        limits = all.length
+          ? {
+              min: Math.min(...all.map((q) => q.min)),
+              max: Math.max(...all.map((q) => q.max)),
+            }
+          : null;
+      }
+      if (!usable(quotes, amountNum).length) {
+        quoteError = limits
+          ? `Amount must be between ${limits.min} and ${limits.max || "any"} ${fromCoin.code.toUpperCase()}`
+          : "No rate available for this pair right now";
+      }
+    } catch (e) {
+      if (seq !== quoteSeq) return;
+      quotes = [];
+      quoteError = readError(e);
+    } finally {
+      if (seq === quoteSeq) quoting = false;
+    }
+  }
+
+  $effect(() => {
+    // Re-quote when the pair or amount changes.
+    void fromCoin;
+    void toCoin;
+    void amountNum;
+    void routing;
+    if (view === "form") scheduleQuote();
+  });
+
+  function setMax() {
+    const bal = Number($sparkBalance || 0);
+    // Leave room for the Lightning or network fee.
+    const spendable = Math.max(0, Math.floor(bal * 0.98) - 500);
+    amount = String(satsToBtc(spendable));
+  }
+
+  function pick(c: SwapCurrency) {
+    if (picking === "from") fromCoin = c;
+    else {
+      toCoin = c;
+      extraId = "";
+    }
+    picking = null;
+  }
+
+  async function review() {
+    if (!canReview || !chosen || !fromCoin || !toCoin) return;
+    busy = true;
+    actionError = "";
+    try {
+      let address = destination.trim();
+      let refundAddr = refund.trim();
+      const rails = await import("$lib/rails");
+      if (mode === "in") {
+        // BTC lands in this wallet: a fresh on-chain deposit address, which
+        // the wallet claims automatically.
+        address = (await rails.createReceiveRequest("bitcoin")).destination;
+      }
+      if (mode === "out" && via === "btc") {
+        refundAddr = (await rails.createReceiveRequest("bitcoin")).destination;
+      }
+      const ex = await createSwap({
+        partner: chosen.partner,
+        fromCurrency: mode === "out" ? "btc" : fromCoin.code,
+        fromNetwork: mode === "out" ? via : fromCoin.network,
+        toCurrency: toCoin.code,
+        toNetwork: toCoin.network,
+        amount: amountNum,
+        fixed: chosen.fixed,
+        rateId: chosen.fixed ? chosen.rateId : "",
+        address,
+        extraId: toCoin.hasExtraId ? extraId.trim() : "",
+        refund: refundAddr,
+        refundExtraId:
+          mode !== "out" && fromCoin.hasExtraId ? refundExtraId.trim() : "",
+        routingType: routing,
+      });
+      exchange = ex;
+      if (flavor === "card") {
+        setCardAddress(username, saveCard ? destination : null);
+      }
+      saveHistory(username, {
+        id: ex.id,
+        mode: flavor === "swap" ? mode : flavor,
+        from: label(fromCoin),
+        to: label(toCoin),
+        fromAmount: ex.from.amount || amountNum,
+        toAmount: ex.to.amount || chosen.toAmount,
+        destination: mode === "in" ? "This wallet" : address,
+        status: ex.status,
+        createdAt: ex.createdAt || new Date().toISOString(),
+      });
+      history = getHistory(username);
+
+      if (mode === "out") {
+        const deposit = ex.from.address;
+        const expectSats = preciseBtcToSats(
+          ex.from.preciseAmount || ex.from.amount || amountNum,
+        );
+        prepared =
+          via === "ln"
+            ? await rails.prepareSend(deposit)
+            : await rails.prepareSend(deposit, expectSats);
+        // Never pay more than the agreed amount, whatever the invoice says.
+        if (prepared.amountSat > Math.ceil(expectSats * 1.01) + 10) {
+          prepared = null;
+          throw new Error(
+            "The exchange asked for more than agreed, so nothing was sent. Try again.",
+          );
+        }
+        if (prepared.amountSat + prepared.feeSat > Number($sparkBalance || 0)) {
+          prepared = null;
+          throw new Error("Not enough balance to cover the amount and fee.");
+        }
+        view = "review";
+      } else {
+        view = "status";
+        startPolling();
+      }
+    } catch (e) {
+      actionError = readError(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function payNow() {
+    if (!prepared || !exchange || paid) return;
+    busy = true;
+    actionError = "";
+    try {
+      const rails = await import("$lib/rails");
+      await rails.sendPayment(prepared);
+      paid = true;
+      view = "status";
+      startPolling();
+    } catch (e) {
+      actionError = readError(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function startPolling() {
+    clearInterval(pollTimer);
+    const tick = async () => {
+      if (!exchange) return;
+      try {
+        const next = await swapStatus(exchange.id);
+        exchange = next;
+        updateHistoryStatus(username, next.id, next.status);
+        history = getHistory(username);
+        if (STOP_POLLING.has(next.status)) clearInterval(pollTimer);
+      } catch {
+        // Keep the last known status and try again on the next tick.
+      }
+    };
+    tick();
+    pollTimer = setInterval(tick, POLL_MS);
+  }
+
+  async function openHistory(item: SwapHistoryItem) {
+    busy = true;
+    actionError = "";
+    try {
+      exchange = await swapStatus(item.id);
+      mode = item.mode === "in" ? "in" : item.mode === "any" ? "any" : "out";
+      paid = true;
+      view = "status";
+      if (!STOP_POLLING.has(exchange.status)) startPolling();
+    } catch (e) {
+      actionError = readError(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  const title = $derived(
+    flavor === "card"
+      ? "Send to DGEN Card"
+      : flavor === "private"
+        ? "Private Send"
+        : mode === "in"
+          ? "Swap into DGEN"
+          : mode === "any"
+            ? "Swap any coin"
+            : "Swap from DGEN",
+  );
+
+  const fmt = (n: number, d = 8) =>
+    Number.isFinite(n) ? Number(n.toFixed(d)).toString() : "0";
 </script>
 
-<div class="flex flex-col h-full w-full max-w-3xl mx-auto p-4">
-  <!-- Header -->
-  <div class="flex items-center mb-3">
+<div
+  class="flex flex-col w-full max-w-xl mx-auto p-4 pb-16"
+  data-testid="swap-page"
+>
+  <div class="flex items-center mb-4">
     <button
       class="btn btn-circle btn-ghost mr-2"
-      onclick={back}
+      onclick={() => {
+        if (view === "home") back();
+        else {
+          clearInterval(pollTimer);
+          view = "home";
+        }
+      }}
       aria-label="Go back"
     >
       <iconify-icon icon="ph:arrow-left-bold" width="24"></iconify-icon>
     </button>
-    <h1 class="text-2xl font-bold">Swap Crypto</h1>
+    <h1 class="text-2xl font-bold">{view === "home" ? "Swap" : title}</h1>
+    <button
+      class="btn btn-ghost btn-sm ml-auto"
+      aria-label="How swaps work"
+      onclick={() => (showInfo = true)}
+    >
+      <iconify-icon icon="ph:info-bold" width="20"></iconify-icon>
+    </button>
   </div>
 
-  <button
-    onclick={() => {
-      showSwapInfo = true;
-    }}
-    class="mx-auto mb-3 px-3 py-2 w-fit items-center rounded-md text-xs sm:text-sm font-bold text-center bg-gradient-to-r bg-yellow-400/70 border border-yellow-400/50 shadow-lg shadow-yellow-400/50"
-  >
-    READ THIS Before Using This Swap / Buy Feature
-  </button>
-
-  {#if showSwapInfo}
-    <div
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-      transition:fade
-    >
-      <div
-        class="max-w-md w-full mx-4 rounded-2xl bg-neutral-900
-             border border-white/20 p-5 text-sm text-white"
-        transition:scale
-      >
-        <h3 class="font-bold text-dgen-aqua mb-3">
-          Read Before Using This Feature
-        </h3>
-        <div class="overflow-y-auto h-60 sm:h-96">
-          <p class="mb-3">
-            This is a crypto exchange aggregator allowing you to trade thousands
-            of cryptocurrencies across hundreds of blockchains/networks.
-          </p>
-
-          <p class="mb-3 font-semibold">To swap:</p>
-          <ul class="mb-3 list-disc list-inside space-y-1 opacity-90">
-            <li>
-              Choose the 2 cryptocurrencies you want to swap &amp; the amount.
-            </li>
-            <li>
-              On the next screen, you enter your 'Receive address' (where your
-              funds will arrive), and a 'Refund address' (in case of your swap
-              failing) which is usually the same as your address you're sending
-              from.
-            </li>
-          </ul>
-
-          <div class="mb-3">
-            <div class="font-semibold" style="font-size: 1.5em;">TIPS:</div>
-            <p class="mt-1">
-              Prepare in advance - Have your wallet addresses ready to
-              copy/paste.
-            </p>
-          </div>
-
-          <div class="mb-3">
-            <div class="font-semibold" style="font-size: 1.5em;">EXAMPLE:</div>
-            <p class="mt-1">To swap BTC for USDT (on the Ethereum Network):</p>
-            <p class="mt-1">
-              Get your BTC sending address and USDT (ERC-20) receiving address
-              before starting.
-            </p>
-          </div>
-
-          <p class="mb-3 text-yellow-400">
-            SAVE YOUR EXCHANGE ID when it pops up, in the case of your swap
-            failing.
-          </p>
-          <p class="mb-3 text-yellow-400">
-            DO NOT USE MIXERS or COINJOINERS with any transaction that is
-            involved with a transaction on this DGEN platform or DGEN's
-            associated apps.
-          </p>
-        </div>
-        <button
-          class="mt-4 w-full py-2 rounded-xl
-               bg-dgen-aqua text-black font-bold"
-          onclick={() => (showSwapInfo = false)}
-        >
-          I Understand
-        </button>
-      </div>
+  {#if listError}
+    <div class="alert alert-warning mb-4" role="alert">{listError}</div>
+  {/if}
+  {#if actionError}
+    <div class="alert alert-error mb-4" role="alert" data-testid="swap-error">
+      {actionError}
     </div>
   {/if}
 
-  <h2 class="text-center text-lg sm:text-xl font-semibold mb-3 px-2">
-    {$t("payments.swapHeader")}
-  </h2>
+  {#if view === "home"}
+    <div class="grid grid-cols-2 gap-3 mb-4">
+      <button
+        class="glass rounded-2xl p-4 text-left border border-dgen-aqua/40 hover:border-dgen-aqua transition"
+        data-testid="swap-card-button"
+        disabled={!currencies.length}
+        onclick={() => start("out", "card")}
+      >
+        <iconify-icon
+          icon="ph:credit-card-bold"
+          width="26"
+          class="text-dgen-aqua"
+        ></iconify-icon>
+        <div class="font-bold mt-2">Send to DGEN Card</div>
+        <div class="text-xs opacity-70">BTC to USDC on Solana</div>
+      </button>
+      <button
+        class="glass rounded-2xl p-4 text-left border border-dgen-purple/40 hover:border-dgen-purple transition"
+        data-testid="swap-private-button"
+        disabled={!currencies.length}
+        onclick={() => start("out", "private")}
+      >
+        <iconify-icon
+          icon="ph:shield-check-bold"
+          width="26"
+          class="text-dgen-purple"
+        ></iconify-icon>
+        <div class="font-bold mt-2">Private Send</div>
+        <div class="text-xs opacity-70">Pay anyone in any coin, no account</div>
+      </button>
+    </div>
 
-  <!-- Widget Container -->
-  {#if env.PUBLIC_SWAPSPACE_WIDGET_URL}
-    {@const isValidUrl = env.PUBLIC_SWAPSPACE_WIDGET_URL.startsWith(
-      "https://swapspace.co/",
-    )}
-    <div
-      class="flex-1 bg-transparent rounded-3xl overflow-hidden relative min-h-[617px] min-[392px]:min-h-[536px] w-full max-w-[404px] mx-auto"
-    >
-      {#if !isValidUrl}
-        <div
-          class="flex flex-col items-center justify-center h-full text-center p-6 gap-4"
+    <div class="glass rounded-2xl p-2 flex flex-col gap-1 mb-6">
+      <button
+        class="flex items-center gap-3 p-3 rounded-xl hover:bg-white/10 text-left"
+        disabled={!currencies.length}
+        onclick={() => start("out")}
+      >
+        <iconify-icon icon="ph:arrow-up-right-bold" width="22"></iconify-icon>
+        <span class="flex flex-col"
+          ><span class="font-semibold">Swap BTC to another coin</span><span
+            class="text-xs opacity-70">Paid from your DGEN balance</span
+          ></span
         >
-          <iconify-icon
-            icon="ph:warning-circle-bold"
-            class="text-error"
-            width="48"
-          ></iconify-icon>
-          <div class="flex flex-col gap-2">
-            <p class="text-lg font-bold text-error">Security Warning</p>
-            <p class="text-sm opacity-60">
-              Invalid SwapSpace URL configuration. <br />URL must start with
-              https://swapspace.co/
-            </p>
-          </div>
-        </div>
-      {:else if hasError}
-        <div
-          class="flex flex-col items-center justify-center h-full text-center p-6 gap-4"
+      </button>
+      <button
+        class="flex items-center gap-3 p-3 rounded-xl hover:bg-white/10 text-left"
+        disabled={!currencies.length}
+        onclick={() => start("in")}
+      >
+        <iconify-icon icon="ph:arrow-down-left-bold" width="22"></iconify-icon>
+        <span class="flex flex-col"
+          ><span class="font-semibold">Swap another coin into BTC</span><span
+            class="text-xs opacity-70">Arrives in this wallet</span
+          ></span
         >
-          <iconify-icon
-            icon="ph:warning-circle-bold"
-            class="text-error"
-            width="48"
-          ></iconify-icon>
-          <div class="flex flex-col gap-2">
-            <p class="text-lg font-bold text-error">
-              Failed to load swap widget
-            </p>
-            <p class="text-sm opacity-60">
-              Please check your connection or try again later.
-            </p>
-          </div>
-          <button
-            class="btn btn-primary btn-sm"
-            onclick={() => {
-              hasError = false;
-              isLoading = true;
-              location.reload();
-            }}
-          >
-            Retry
-          </button>
+      </button>
+      <button
+        class="flex items-center gap-3 p-3 rounded-xl hover:bg-white/10 text-left"
+        disabled={!currencies.length}
+        onclick={() => start("any")}
+      >
+        <iconify-icon icon="ph:arrows-left-right-bold" width="22"
+        ></iconify-icon>
+        <span class="flex flex-col"
+          ><span class="font-semibold">Swap any coin to any coin</span><span
+            class="text-xs opacity-70">Thousands of coins and networks</span
+          ></span
+        >
+      </button>
+    </div>
+
+    {#if !currencies.length && !listError}
+      <div class="text-center opacity-70 py-4" aria-live="polite">
+        <span class="loading loading-spinner loading-sm"></span> Loading coins
+      </div>
+    {/if}
+
+    {#if history.length}
+      <h2 class="font-semibold mb-2 opacity-80">Recent swaps on this device</h2>
+      <ul class="flex flex-col gap-2" data-testid="swap-history">
+        {#each history.slice(0, 10) as h (h.id)}
+          <li>
+            <button
+              class="glass w-full rounded-xl p-3 text-left flex justify-between gap-2"
+              onclick={() => openHistory(h)}
+            >
+              <span class="min-w-0">
+                <span class="block font-semibold truncate"
+                  >{h.from.split(" ")[0]} → {h.to.split(" ")[0]}</span
+                >
+                <span class="block text-xs opacity-70 truncate"
+                  >{new Date(h.createdAt).toLocaleString()} · {h.id}</span
+                >
+              </span>
+              <span class="text-xs opacity-80 shrink-0"
+                >{STATUS_TEXT[h.status] || h.status}</span
+              >
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {:else if view === "form"}
+    <div class="flex flex-col gap-4">
+      {#if flavor === "private"}
+        <p class="text-sm opacity-80">
+          Pay someone straight from your DGEN balance in the coin they want.
+          They only need an address. No account or sign-up for either of you.
+        </p>
+      {:else if flavor === "card"}
+        <p class="text-sm opacity-80">
+          Turn BTC from your wallet into USDC on Solana and send it to your DGEN
+          Card's USDC (Solana) deposit address.
+        </p>
+      {/if}
+
+      <!-- From -->
+      <div class="glass rounded-2xl p-4">
+        <div class="text-xs opacity-70 mb-1">You send</div>
+        <div class="flex gap-2 items-center">
+          <input
+            class="input input-bordered flex-1 min-w-0 bg-black/40 text-lg"
+            inputmode="decimal"
+            placeholder="0.0"
+            aria-label="Amount to send"
+            data-testid="swap-amount"
+            bind:value={amount}
+          />
+          {#if mode === "out"}
+            <span class="btn btn-ghost no-animation pointer-events-none"
+              >BTC</span
+            >
+          {:else}
+            <button
+              class="btn btn-outline"
+              data-testid="swap-from-coin"
+              onclick={() => (picking = "from")}
+              >{fromCoin ? fromCoin.code.toUpperCase() : "Choose"}</button
+            >
+          {/if}
         </div>
-      {:else}
-        <!-- Loading State -->
-        {#if isLoading}
-          <div
-            class="absolute inset-0 z-10 flex flex-col gap-4 items-center justify-center bg-base-100/50 backdrop-blur-sm transition-opacity duration-300"
-          >
-            <div
-              class="animate-spin rounded-full h-12 w-12 border-4 border-dgen-aqua border-t-transparent"
-            ></div>
-            <p class="text-lg font-semibold animate-pulse text-dgen-aqua">
-              Loading...
-            </p>
+        {#if mode === "out"}
+          <div class="flex justify-between text-xs opacity-70 mt-2">
+            <span
+              >{amountSats.toLocaleString()} sats{fiatValue
+                ? ` ≈ ${fiatValue.toFixed(2)} ${currency}`
+                : ""}</span
+            >
+            <button class="link" onclick={setMax}
+              >Max ({Number($sparkBalance || 0).toLocaleString()} sats)</button
+            >
+          </div>
+          {#if !balanceOk}
+            <div class="text-error text-xs mt-1">More than your balance</div>
+          {/if}
+        {:else if fromCoin}
+          <div class="text-xs opacity-70 mt-2">{label(fromCoin)}</div>
+        {/if}
+      </div>
+
+      <!-- To -->
+      <div class="glass rounded-2xl p-4">
+        <div class="text-xs opacity-70 mb-1">
+          {flavor === "private" ? "They receive" : "You receive"} (estimate)
+        </div>
+        <div class="flex gap-2 items-center">
+          <div class="flex-1 text-lg font-semibold" data-testid="swap-receive">
+            {#if quoting}
+              <span class="loading loading-dots loading-sm"></span>
+            {:else if chosen}
+              {fmt(chosen.toAmount)}
+            {:else}
+              <span class="opacity-50">—</span>
+            {/if}
+          </div>
+          {#if mode === "in" || flavor === "card"}
+            <span class="btn btn-ghost no-animation pointer-events-none"
+              >{toCoin ? toCoin.code.toUpperCase() : ""}</span
+            >
+          {:else}
+            <button
+              class="btn btn-outline"
+              data-testid="swap-to-coin"
+              onclick={() => (picking = "to")}
+              >{toCoin ? toCoin.code.toUpperCase() : "Choose"}</button
+            >
+          {/if}
+        </div>
+        {#if toCoin}
+          <div class="text-xs opacity-70 mt-2">{label(toCoin)}</div>
+        {/if}
+        {#if chosen}
+          <div class="text-xs opacity-70 mt-1">
+            {chosen.fixed
+              ? "Locked rate"
+              : "Market rate, final amount can vary slightly"}
+            {chosen.duration ? ` · about ${chosen.duration} min` : ""}
+            {mode === "out"
+              ? ` · via ${via === "ln" ? "Lightning" : "Bitcoin network"}`
+              : ""}
           </div>
         {/if}
+        {#if hasFixed && !(chosen?.fixed && usable(quotes, amountNum)[0]?.fixed)}
+          <label class="label cursor-pointer justify-start gap-2 mt-1 p-0">
+            <input
+              type="checkbox"
+              class="checkbox checkbox-xs"
+              bind:checked={lockRate}
+            />
+            <span class="text-xs">Lock the rate (may give a little less)</span>
+          </label>
+        {/if}
+        {#if privateAvailable && flavor !== "card"}
+          <label class="label cursor-pointer justify-start gap-2 mt-1 p-0">
+            <input
+              type="checkbox"
+              class="checkbox checkbox-xs"
+              data-testid="swap-private-toggle"
+              bind:checked={privateRoute}
+            />
+            <span class="text-xs"
+              >Private route: no public on-chain link between the payment and
+              the payout (fewer partners, rate may be lower)</span
+            >
+          </label>
+        {:else if flavor === "private" && toCoin && !privateAvailable}
+          <div class="text-xs text-warning mt-1">
+            {toCoin.code.toUpperCase()} on {toCoin.networkName} has no private route,
+            so this uses a regular route. Pick another coin or network for a private
+            one.
+          </div>
+        {/if}
+        {#if quoteError}
+          <div class="text-warning text-xs mt-2" data-testid="swap-quote-error">
+            {quoteError}
+          </div>
+        {/if}
+      </div>
 
-        <iframe
-          src={widgetSrc}
-          onload={() => (isLoading = false)}
-          onerror={() => {
-            isLoading = false;
-            hasError = true;
-          }}
-          title="SwapSpace Widget"
-          class="w-full h-full absolute inset-0 border-0 transition-opacity duration-500 {isLoading
-            ? 'opacity-0'
-            : 'opacity-100'}"
-          allow="clipboard-read; clipboard-write"
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-top-navigation-by-user-activation"
-          referrerpolicy="no-referrer-when-downgrade"
-        ></iframe>
+      {#if mode !== "in" && toCoin}
+        <div class="glass rounded-2xl p-4 flex flex-col gap-2">
+          <label class="text-xs opacity-70" for="swap-dest"
+            >{flavor === "card"
+              ? "DGEN Card USDC (Solana) deposit address"
+              : flavor === "private"
+                ? `Recipient's ${label(toCoin)} address`
+                : `Your ${label(toCoin)} address`}</label
+          >
+          <input
+            id="swap-dest"
+            class="input input-bordered w-full bg-black/40 font-mono text-sm"
+            autocomplete="off"
+            spellcheck="false"
+            data-testid="swap-destination"
+            bind:value={destination}
+          />
+          {#if destination && !destOk}
+            <div class="text-error text-xs">
+              This is not a valid {label(toCoin)} address
+            </div>
+          {/if}
+          {#if flavor === "card"}
+            <label class="label cursor-pointer justify-start gap-2 p-0">
+              <input
+                type="checkbox"
+                class="checkbox checkbox-xs"
+                bind:checked={saveCard}
+              />
+              <span class="text-xs"
+                >Remember this card address on this device</span
+              >
+            </label>
+          {/if}
+          {#if toCoin.hasExtraId}
+            <label class="text-xs opacity-70" for="swap-memo"
+              >{toCoin.extraIdName || "Memo"} (only if the receiving wallet or exchange
+              asks for one)</label
+            >
+            <input
+              id="swap-memo"
+              class="input input-bordered w-full bg-black/40 text-sm"
+              bind:value={extraId}
+            />
+          {/if}
+        </div>
       {/if}
+
+      {#if mode !== "out" && fromCoin}
+        <div class="glass rounded-2xl p-4 flex flex-col gap-2">
+          <label class="text-xs opacity-70" for="swap-refund"
+            >Refund address for {label(fromCoin)}{chosen?.needsRefund
+              ? " (required)"
+              : " (recommended)"}</label
+          >
+          <input
+            id="swap-refund"
+            class="input input-bordered w-full bg-black/40 font-mono text-sm"
+            autocomplete="off"
+            spellcheck="false"
+            bind:value={refund}
+          />
+          <div class="text-xs opacity-60">
+            If the swap fails, your coins go back here. Usually the address you
+            send from.
+          </div>
+          {#if refund && !addressOk(refund, fromCoin)}
+            <div class="text-error text-xs">
+              Not a valid {label(fromCoin)} address
+            </div>
+          {/if}
+          {#if fromCoin.hasExtraId}
+            <label class="text-xs opacity-70" for="swap-refund-memo"
+              >Refund {fromCoin.extraIdName || "memo"} (only if your refund wallet
+              needs one)</label
+            >
+            <input
+              id="swap-refund-memo"
+              class="input input-bordered w-full bg-black/40 text-sm"
+              bind:value={refundExtraId}
+            />
+          {/if}
+        </div>
+      {/if}
+
+      <button
+        class="btn bg-dgen-aqua text-black hover:bg-dgen-aqua/80 border-0 rounded-xl h-14 text-base font-bold disabled:opacity-40"
+        data-testid="swap-continue"
+        disabled={!canReview || busy}
+        onclick={review}
+      >
+        {#if busy}<span class="loading loading-spinner"></span>{/if}
+        Continue
+      </button>
     </div>
-  {:else}
-    <div class="flex items-center justify-center h-full text-error">
-      Swap feature not configured
+  {:else if view === "review" && exchange && prepared}
+    <div
+      class="glass rounded-2xl p-4 flex flex-col gap-3"
+      data-testid="swap-review"
+    >
+      <div class="flex justify-between">
+        <span class="opacity-70">You pay</span>
+        <span class="font-semibold"
+          >{prepared.amountSat.toLocaleString()} sats</span
+        >
+      </div>
+      <div class="flex justify-between">
+        <span class="opacity-70">Network fee</span>
+        <span>{prepared.feeSat.toLocaleString()} sats</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="opacity-70"
+          >{flavor === "private" ? "They get" : "You get"}</span
+        >
+        <span class="font-semibold"
+          >{fmt(exchange.to.amount || chosen?.toAmount || 0)}
+          {exchange.to.code.toUpperCase()}</span
+        >
+      </div>
+      <div class="flex flex-col">
+        <span class="opacity-70 text-sm">Sent to</span>
+        <span class="font-mono text-xs break-all">{exchange.to.address}</span>
+      </div>
+      <div class="text-xs opacity-60">Swap ID {exchange.id}</div>
+      <button
+        class="btn bg-dgen-aqua text-black hover:bg-dgen-aqua/80 border-0 rounded-xl h-14 text-base font-bold"
+        data-testid="swap-confirm"
+        disabled={busy || paid}
+        onclick={payNow}
+      >
+        {#if busy}<span class="loading loading-spinner"></span>{/if}
+        Confirm and send
+      </button>
+      <button class="btn btn-ghost" onclick={() => (view = "form")}
+        >Cancel</button
+      >
+    </div>
+  {:else if view === "status" && exchange}
+    <div
+      class="glass rounded-2xl p-4 flex flex-col gap-3"
+      data-testid="swap-status"
+    >
+      <div class="text-center">
+        <div class="text-xs opacity-70">Status</div>
+        <div class="text-xl font-bold" aria-live="polite">
+          {STATUS_TEXT[exchange.status] || exchange.status}
+        </div>
+        {#if !exchange.final}
+          <span class="loading loading-dots loading-sm mt-1"></span>
+        {/if}
+      </div>
+
+      {#if mode !== "out" && exchange.status === "waiting"}
+        <p class="text-sm">
+          Send exactly <b
+            >{exchange.from.preciseAmount || fmt(exchange.from.amount)}
+            {label(exchange.from)}</b
+          >
+          to this address from your other wallet:
+        </p>
+        <Qr text={exchange.from.address} />
+        <button
+          class="font-mono text-xs break-all text-left glass rounded-lg p-2"
+          onclick={() => copy(exchange!.from.address)}
+          data-testid="swap-deposit-address">{exchange.from.address}</button
+        >
+        {#if exchange.from.extraId}
+          <p class="text-sm text-warning">
+            Also enter this memo or you may lose the payment:
+          </p>
+          <button
+            class="font-mono text-sm glass rounded-lg p-2"
+            onclick={() => copy(exchange!.from.extraId)}
+            >{exchange.from.extraId}</button
+          >
+        {/if}
+        {#if exchange.expiresAt}
+          <p class="text-xs opacity-60">
+            Send before {new Date(exchange.expiresAt).toLocaleTimeString()}
+          </p>
+        {/if}
+      {/if}
+
+      {#if exchange.warnings?.from || exchange.warnings?.to}
+        <div class="alert alert-warning text-sm" role="alert">
+          {exchange.warnings.from}
+          {exchange.warnings.to}
+        </div>
+      {/if}
+      {#if exchange.routingType === "private"}
+        <div class="text-xs opacity-70">Private route</div>
+      {/if}
+      <div class="flex justify-between text-sm">
+        <span class="opacity-70">Sending</span>
+        <span
+          >{fmt(exchange.from.amount)} {exchange.from.code.toUpperCase()}</span
+        >
+      </div>
+      <div class="flex justify-between text-sm">
+        <span class="opacity-70">Receiving</span>
+        <span>{fmt(exchange.to.amount)} {exchange.to.code.toUpperCase()}</span>
+      </div>
+      {#if exchange.explorer.toTx}
+        <a
+          class="link text-sm"
+          href={exchange.explorer.toTx}
+          target="_blank"
+          rel="noopener noreferrer">View delivery transaction</a
+        >
+      {/if}
+      <button
+        class="text-xs opacity-70 text-left"
+        onclick={() => copy(exchange!.id)}
+        >Swap ID {exchange.id} (tap to copy, keep it for support)</button
+      >
+      <button
+        class="btn btn-ghost"
+        onclick={() => {
+          clearInterval(pollTimer);
+          view = "home";
+        }}>Done</button
+      >
     </div>
   {/if}
 </div>
+
+{#if picking}
+  <CoinPicker
+    {currencies}
+    side={picking}
+    title={picking === "from" ? "You send" : "You receive"}
+    onpick={pick}
+    onclose={() => (picking = null)}
+  />
+{/if}
+
+{#if showInfo}
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/70"
+    transition:fade={{ duration: 120 }}
+  >
+    <div
+      class="max-w-md w-full mx-4 rounded-2xl bg-neutral-900 border border-white/20 p-5 text-sm"
+    >
+      <h3 class="font-bold text-dgen-aqua mb-3">Before you swap</h3>
+      <ul class="list-disc list-inside space-y-2 opacity-90">
+        <li>
+          Swaps are carried out by independent exchange partners at the best
+          rate we find.
+        </li>
+        <li>
+          Double-check every address. Crypto sent to a wrong address cannot be
+          recovered.
+        </li>
+        <li>Keep your Swap ID until the swap says Done. Support needs it.</li>
+        <li>
+          Market rates can move a little before delivery. Lock the rate when
+          offered if you need an exact amount.
+        </li>
+        <li class="text-yellow-400">
+          Do not use mixers or coinjoins with any transaction involving DGEN.
+        </li>
+      </ul>
+      <button
+        class="mt-4 w-full py-2 rounded-xl bg-dgen-aqua text-black font-bold"
+        onclick={() => (showInfo = false)}>I understand</button
+      >
+    </div>
+  </div>
+{/if}

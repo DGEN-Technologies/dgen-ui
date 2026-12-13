@@ -153,3 +153,25 @@ test.describe("anti-phishing @smoke", () => {
     expect(h["x-robots-tag"]).toContain("noindex");
   });
 });
+
+// Lightning addresses on dgentech.io. Turned on once the switch-on checklist
+// in doc/lightning-address-domain.md is done (E2E_LNURL_DOMAIN_LIVE=1).
+test("dgentech.io: website redirect and Lightning address lookup", async ({
+  request,
+}) => {
+  test.skip(
+    process.env.E2E_LNURL_DOMAIN_LIVE !== "1",
+    "dgentech.io Lightning addresses not switched on yet",
+  );
+  const home = await request.get("https://dgentech.io/", { maxRedirects: 0 });
+  expect(home.status()).toBe(301);
+  expect(home.headers()["location"]).toMatch(/^https:\/\/www\.dgentech\.io\/?/);
+  const user = process.env.E2E_LNURL_TEST_USER || "orbitsentry";
+  const res = await request.get(
+    `https://dgentech.io/.well-known/lnurlp/${user}`,
+  );
+  expect(res.status()).toBe(200);
+  const body = await res.json();
+  expect(body.tag).toBe("payRequest");
+  expect(String(body.callback)).toMatch(/^https:\/\/dgentech\.io\//);
+});

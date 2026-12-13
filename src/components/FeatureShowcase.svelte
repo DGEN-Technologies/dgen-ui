@@ -33,7 +33,7 @@
       title: "Swap Coins",
       subtitle: "Through a partner exchange",
       description:
-        "Swap Bitcoin for other coins, or other coins for Bitcoin, through our partner exchange SwapSpace, right from your wallet.",
+        "Swap Bitcoin for other coins, or other coins for Bitcoin, right from your wallet, including Private Sends and loading your DGEN Card.",
       icon: "ph:swap-bold",
       color: "purple",
       stats: ["Partner", "Exchange", "Many coins"],
