@@ -41,6 +41,7 @@
   } = $derived(data);
 
   let { currency, npub, username: n, display } = $derived(subject);
+  let own = $derived(!!user && subject.id === user.id);
   let locale = $derived(loc(user));
 
   let list = $state([]);
@@ -133,87 +134,69 @@
 </script>
 
 <div class="container mx-auto w-full px-4 flex flex-wrap lg:flex-nowrap">
-  <div
-    class="w-full lg:w-[280px] xl:w-[360px] lg:absolute space-y-2 lg:left-20 mx-auto sm:pb-8 lg:pb-0"
-  >
-    <div class="space-y-1">
-      <div
-        class="flex text-lg sm:text-3xl font-bold text-center mx-auto justify-center gap-1 items-center"
-      >
-        <button class="flex gap-1 items-center" onclick={toggleDetails}>
-          <div class="break-words">{display || username}</div>
-          <iconify-icon noobserver icon="ph:list-bold"></iconify-icon>
-        </button>
-        <!-- <a href={`/${subject.pubkey}/notes`}> -->
-        <!--   <iconify-icon noobserver icon="ph:note-bold" width="32"></iconify-icon> -->
-        <!-- </a> -->
+  <!-- Your own home page has no side column: your username and Lightning
+       Address live in the small account button in the header, so the wallet
+       box can sit dead centre. Other people's profiles keep the side column. -->
+  {#if !own}
+    <div
+      class="w-full lg:w-[280px] xl:w-[360px] lg:absolute space-y-2 lg:left-20 mx-auto sm:pb-8 lg:pb-0"
+    >
+      <div class="space-y-1">
+        <div
+          class="flex text-lg sm:text-3xl font-bold text-center mx-auto justify-center gap-1 items-center"
+        >
+          <button class="flex gap-1 items-center" onclick={toggleDetails}>
+            <div class="break-words">{display || username}</div>
+            <iconify-icon noobserver icon="ph:list-bold"></iconify-icon>
+          </button>
+          <!-- <a href={`/${subject.pubkey}/notes`}> -->
+          <!--   <iconify-icon noobserver icon="ph:note-bold" width="32"></iconify-icon> -->
+          <!-- </a> -->
+        </div>
       </div>
-      {#if subject.id === user?.id}
-        <div class="flex justify-center">
-          {#if displayLightningAddress}
-            <button
-              class="text-xs text-white/90 hover:text-white hover:underline cursor-pointer transition-all"
-              onclick={toggleDetails}
-            >
-              (click here to show your Lightning Address)
-            </button>
-          {:else if $lnAddressLoading}
-            <div class="text-xs text-white/60 flex items-center gap-1">
-              <iconify-icon
-                noobserver
-                icon="ph:spinner"
-                width="14"
-                class="animate-spin"
-              ></iconify-icon>
-              <span>Setting up your Lightning Address...</span>
+
+      {#if subject.about}
+        <div
+          class="text-secondary mx-auto text-center lg:mx-0 break-words space-y-1"
+          class:line-clamp-2={!showBio}
+          onclick={toggleBio}
+          onkeydown={toggleBio}
+        >
+          <div>
+            {subject.about}
+          </div>
+
+          {#if subject.website}
+            <div>
+              <a href={subject.website} class="underline">{subject.website}</a>
             </div>
           {/if}
         </div>
       {/if}
-    </div>
 
-    {#if subject.about}
-      <div
-        class="text-secondary mx-auto text-center lg:mx-0 break-words space-y-1"
-        class:line-clamp-2={!showBio}
-        onclick={toggleBio}
-        onkeydown={toggleBio}
-      >
-        <div>
-          {subject.about}
-        </div>
+      <!-- <div> -->
+      <!--   <div class="flex justify-center gap-2"> -->
+      <!--     <a -->
+      <!--       href={`/${subject.pubkey}/follows`} -->
+      <!--       data-sveltekit-preload-data="tap" -->
+      <!--       rel="nofollow" -->
+      <!--       ><b>{si(follows, 0, 0)}</b> -->
+      <!--       <span class="text-secondary">{$t("user.following")}</span></a -->
+      <!--     > -->
+      <!--     <a -->
+      <!--       href={`/${subject.pubkey}/followers`} -->
+      <!--       data-sveltekit-preload-data="tap" -->
+      <!--       rel="nofollow" -->
+      <!--       ><b>{si(followers, 0, 0)}</b> -->
+      <!--       <span class="text-secondary">{$t("user.followers")}</span></a -->
+      <!--     > -->
+      <!--   </div> -->
+      <!-- </div> -->
 
-        {#if subject.website}
-          <div>
-            <a href={subject.website} class="underline">{subject.website}</a>
-          </div>
-        {/if}
-      </div>
-    {/if}
-
-    <!-- <div> -->
-    <!--   <div class="flex justify-center gap-2"> -->
-    <!--     <a -->
-    <!--       href={`/${subject.pubkey}/follows`} -->
-    <!--       data-sveltekit-preload-data="tap" -->
-    <!--       rel="nofollow" -->
-    <!--       ><b>{si(follows, 0, 0)}</b> -->
-    <!--       <span class="text-secondary">{$t("user.following")}</span></a -->
-    <!--     > -->
-    <!--     <a -->
-    <!--       href={`/${subject.pubkey}/followers`} -->
-    <!--       data-sveltekit-preload-data="tap" -->
-    <!--       rel="nofollow" -->
-    <!--       ><b>{si(followers, 0, 0)}</b> -->
-    <!--       <span class="text-secondary">{$t("user.followers")}</span></a -->
-    <!--     > -->
-    <!--   </div> -->
-    <!-- </div> -->
-
-    {#if showDetails}
-      <div class="space-y-5">
-        <!-- Lightning Address - Coming Soon -->
-        <!-- {#if lnaddr}
+      {#if showDetails}
+        <div class="space-y-5">
+          <!-- Lightning Address - Coming Soon -->
+          <!-- {#if lnaddr}
           <div>
             <div class="text-secondary">{$t("user.lightningAddress")}</div>
             <div class="flex gap-4">
@@ -234,8 +217,8 @@
           </div>
         {/if} -->
 
-        <!-- Public URL - Commented out per request -->
-        <!-- <div class="flex flex-col items-center lg:items-start">
+          <!-- Public URL - Commented out per request -->
+          <!-- <div class="flex flex-col items-center lg:items-start">
           <div class="text-secondary">{$t("user.url")}</div>
           <div class="flex gap-4">
             <div class="break-all grow text-xl">
@@ -260,38 +243,8 @@
           </div>
         </div> -->
 
-        {#if displayLightningAddress && subject.id === user?.id}
-          <div class="flex flex-col items-center lg:items-start">
-            <div class="text-secondary">
-              {$t("user.settings.LIGHTNING_ADDRESS")}
-            </div>
-            <div class="flex gap-4">
-              <div class="break-all grow text-xl">
-                {displayLightningAddress}
-              </div>
-              <div class="flex mb-auto gap-1">
-                <button
-                  class="my-auto"
-                  onclick={() => copy(displayLightningAddress)}
-                  aria-label="Copy Lightning address"
-                  ><iconify-icon noobserver icon="ph:copy-bold" width="32"
-                  ></iconify-icon></button
-                >
-                <a
-                  href={`/${subject.username}/receive?show=lightning-address`}
-                  aria-label="View QR code"
-                  class="my-auto"
-                >
-                  <iconify-icon noobserver icon="ph:qr-code-bold" width="32"
-                  ></iconify-icon>
-                </a>
-              </div>
-            </div>
-          </div>
-        {/if}
-
-        <!-- Payment Code (LNURL) - Coming Soon -->
-        <!-- <div>
+          <!-- Payment Code (LNURL) - Coming Soon -->
+          <!-- <div>
           <div class="text-secondary">{$t("user.lnurl")}</div>
           <div class="flex gap-4">
             <div class="break-all grow text-xl">
@@ -312,78 +265,86 @@
             </div>
           </div>
         </div> -->
-        <!-- <div> -->
-        <!--   <div class="text-secondary">{$t("user.nostrPubkey")}</div> -->
-        <!--   <div class="flex gap-4"> -->
-        <!--     <div class="break-all grow text-xl"> -->
-        <!--       {npub} -->
-        <!--     </div> -->
-        <!--     <div class="flex my-auto gap-1"> -->
-        <!--       <button class="my-auto" onclick={() => copy(npub)} -->
-        <!--         ><iconify-icon noobserver icon="ph:copy-bold" width="32" -->
-        <!--         ></iconify-icon></button -->
-        <!--       > -->
-        <!--       <a href={`/qr/${encodeURIComponent(npub)}`} class="my-auto"> -->
-        <!--         <iconify-icon noobserver icon="ph:qr-code-bold" width="32" -->
-        <!--         ></iconify-icon> -->
-        <!--       </a> -->
-        <!--     </div> -->
-        <!--   </div> -->
-        <!-- </div> -->
-      </div>
-    {/if}
-
-    <div class="flex flex-wrap gap-2 w-full text-lg">
-      <!-- {#if user &#38;&#38; user.username !== subject.username &#38;&#38; subject.pubkey} -->
-      <!--   {#if following} -->
-      <!--     <button class="btn" onclick={unfollow}> -->
-      <!--       <iconify-icon noobserver icon="ph:user-bold" width="32" -->
-      <!--       ></iconify-icon> -->
-      <!--       <div class="my-auto">{$t("user.unfollow")}</div> -->
-      <!--     </button> -->
-      <!--   {:else} -->
-      <!--     <button class="btn" onclick={follow}> -->
-      <!--       <iconify-icon noobserver icon="ph:user-bold" width="32" -->
-      <!--       ></iconify-icon> -->
-      <!--       <div class="my-auto">{$t("user.follow")}</div> -->
-      <!--     </button> -->
-      <!--   {/if} -->
-      <!-- {/if} -->
-
-      <!-- {#if user &#38;&#38; user.username !== subject.username &#38;&#38; subject.pubkey} -->
-      <!--   <a href={`/messages/${subject.username}`} class="contents"> -->
-      <!--     <button -->
-      <!--       class="rounded-2xl border py-5 px-6 font-bold hover:opacity-80 flex w-60 grow" -->
-      <!--     > -->
-      <!--       <div class="mx-auto flex"> -->
-      <!--         <Icon icon="message" style="w-8 mr-2 my-auto" /> -->
-      <!--         <div class="mt-1 my-auto">{$t("user.message")}</div> -->
-      <!--       </div> -->
-      <!--     </button> -->
-      <!--   </a> -->
-      <!-- {/if} -->
-
-      {#if user?.admin && user.username !== subject.username}
-        <form class="w-full flex" onsubmit={reset}>
-          <input placeholder="Password reset" bind:value={password} />
-          <button
-            type="submit"
-            class="rounded-2xl border py-5 px-6 font-bold hover:opacity-80 flex w-60"
-          >
-            <div class="mx-auto flex">
-              <iconify-icon noobserver icon="ph:clock" width="32"
-              ></iconify-icon>
-            </div>
-          </button>
-        </form>
+          <!-- <div> -->
+          <!--   <div class="text-secondary">{$t("user.nostrPubkey")}</div> -->
+          <!--   <div class="flex gap-4"> -->
+          <!--     <div class="break-all grow text-xl"> -->
+          <!--       {npub} -->
+          <!--     </div> -->
+          <!--     <div class="flex my-auto gap-1"> -->
+          <!--       <button class="my-auto" onclick={() => copy(npub)} -->
+          <!--         ><iconify-icon noobserver icon="ph:copy-bold" width="32" -->
+          <!--         ></iconify-icon></button -->
+          <!--       > -->
+          <!--       <a href={`/qr/${encodeURIComponent(npub)}`} class="my-auto"> -->
+          <!--         <iconify-icon noobserver icon="ph:qr-code-bold" width="32" -->
+          <!--         ></iconify-icon> -->
+          <!--       </a> -->
+          <!--     </div> -->
+          <!--   </div> -->
+          <!-- </div> -->
+        </div>
       {/if}
+
+      <div class="flex flex-wrap gap-2 w-full text-lg">
+        <!-- {#if user &#38;&#38; user.username !== subject.username &#38;&#38; subject.pubkey} -->
+        <!--   {#if following} -->
+        <!--     <button class="btn" onclick={unfollow}> -->
+        <!--       <iconify-icon noobserver icon="ph:user-bold" width="32" -->
+        <!--       ></iconify-icon> -->
+        <!--       <div class="my-auto">{$t("user.unfollow")}</div> -->
+        <!--     </button> -->
+        <!--   {:else} -->
+        <!--     <button class="btn" onclick={follow}> -->
+        <!--       <iconify-icon noobserver icon="ph:user-bold" width="32" -->
+        <!--       ></iconify-icon> -->
+        <!--       <div class="my-auto">{$t("user.follow")}</div> -->
+        <!--     </button> -->
+        <!--   {/if} -->
+        <!-- {/if} -->
+
+        <!-- {#if user &#38;&#38; user.username !== subject.username &#38;&#38; subject.pubkey} -->
+        <!--   <a href={`/messages/${subject.username}`} class="contents"> -->
+        <!--     <button -->
+        <!--       class="rounded-2xl border py-5 px-6 font-bold hover:opacity-80 flex w-60 grow" -->
+        <!--     > -->
+        <!--       <div class="mx-auto flex"> -->
+        <!--         <Icon icon="message" style="w-8 mr-2 my-auto" /> -->
+        <!--         <div class="mt-1 my-auto">{$t("user.message")}</div> -->
+        <!--       </div> -->
+        <!--     </button> -->
+        <!--   </a> -->
+        <!-- {/if} -->
+
+        {#if user?.admin && user.username !== subject.username}
+          <form class="w-full flex" onsubmit={reset}>
+            <input placeholder="Password reset" bind:value={password} />
+            <button
+              type="submit"
+              class="rounded-2xl border py-5 px-6 font-bold hover:opacity-80 flex w-60"
+            >
+              <div class="mx-auto flex">
+                <iconify-icon noobserver icon="ph:clock" width="32"
+                ></iconify-icon>
+              </div>
+            </button>
+          </form>
+        {/if}
+      </div>
     </div>
-  </div>
+  {/if}
 
   <div class="w-full">
     <div
-      class="mx-auto space-y-5 lg:max-w-xl xl:max-w-2xl mt-2 sm:mt-5 lg:mt-0 lg:ml-80 xl:ml-96"
+      class="mx-auto space-y-5 lg:max-w-xl xl:max-w-2xl mt-2 sm:mt-5 lg:mt-0 {own
+        ? ''
+        : 'lg:ml-80 xl:ml-96'}"
     >
+      {#if own && subject.about}
+        <div class="text-secondary text-center break-words">
+          {subject.about}
+        </div>
+      {/if}
       {@render children?.()}
     </div>
   </div>
