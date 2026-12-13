@@ -63,9 +63,9 @@ jobs:
           curl -sSL -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
           tar -xzf gl.tgz gitleaks
           if [ "$EVENT" = "pull_request" ]; then
-            ./gitleaks git --redact --no-banner --log-opts="${BASE}..HEAD" .
+            ./gitleaks git --redact --verbose --no-banner --log-opts="${BASE}..HEAD" .
           else
-            ./gitleaks git --redact --no-banner .
+            ./gitleaks git --redact --verbose --no-banner .
           fi
 
   codeql:
