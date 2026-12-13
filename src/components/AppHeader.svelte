@@ -714,4 +714,20 @@
       font-size: 12px;
     }
   }
+
+  /* Small desktop windows and tablets: the beta notice wraps to two lines so
+     it stays clear of the account button under Settings. */
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .dg-app-header {
+      height: 176px;
+    }
+    .dg-beta-inner {
+      max-width: 480px;
+      border-radius: 28px;
+    }
+    .dg-beta-text {
+      white-space: normal;
+      text-wrap: balance;
+    }
+  }
 </style>
