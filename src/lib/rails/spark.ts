@@ -37,8 +37,10 @@ async function initWasm(): Promise<void> {
  * another — the displayed address simply did not exist.
  *
  * `breez.tips` is Spark's mainnet default, verified against
- * `defaultConfig("mainnet")`. Set VITE_LNURL_DOMAIN once the DGEN subdomain
- * is CNAMEd and allowlisted by Breez.
+ * `defaultConfig("mainnet")`. Set VITE_LNURL_DOMAIN=dgentech.io once Breez
+ * has allowlisted the domain and dgentech.io forwards the LNURL paths (see
+ * doc/lightning-address-domain.md). Existing addresses then move over on the
+ * user's next visit (moveToCurrentDomain).
  */
 export const LNURL_DOMAIN: string =
   import.meta.env.VITE_LNURL_DOMAIN || "breez.tips";
@@ -400,8 +402,54 @@ export async function getLightningAddress(): Promise<SparkLightningAddress | nul
   const sdk = getSparkSdk();
   if (!sdk) return null;
   const info = await sdk.getLightningAddress();
-  return info ? toAddressResult(info) : null;
+  if (!info) return null;
+  const current = toAddressResult(info);
+  return await moveToCurrentDomain(current);
 }
+
+/** Usernames already moved (or tried) this session, so it happens once. */
+const domainMoveTried = new Set<string>();
+
+/**
+ * Move an address registered on an older domain (for example
+ * name@breez.tips) to the current LNURL_DOMAIN (for example name@dgentech.io),
+ * keeping the same username. If the move fails (name taken, network), the old
+ * address is kept and still works, so nobody is left without an address.
+ */
+export async function moveToCurrentDomain(
+  current: SparkLightningAddress,
+  register: typeof registerLightningAddress = registerLightningAddress,
+): Promise<SparkLightningAddress> {
+  const domain = current.lightningAddress.split("@")[1]?.toLowerCase();
+  if (!domain || !current.username || domain === LNURL_DOMAIN.toLowerCase())
+    return current;
+  if (domainMoveTried.has(current.username)) return current;
+  domainMoveTried.add(current.username);
+  try {
+    const moved = await register(
+      current.username,
+      current.description || undefined,
+    );
+    if (
+      moved.lightningAddress
+        .toLowerCase()
+        .endsWith(`@${LNURL_DOMAIN.toLowerCase()}`)
+    ) {
+      sdkLogger.info(
+        `[rails/spark] Lightning address moved to ${LNURL_DOMAIN}`,
+      );
+      return moved;
+    }
+  } catch (e) {
+    sdkLogger.warn(
+      `[rails/spark] could not move Lightning address to ${LNURL_DOMAIN}: ${(e as Error)?.message}`,
+    );
+  }
+  return current;
+}
+
+/** Tests only. */
+export const _resetDomainMove = () => domainMoveTried.clear();
 
 export async function deleteLightningAddress(): Promise<void> {
   const sdk = getSparkSdk();

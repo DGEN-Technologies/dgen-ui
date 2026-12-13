@@ -1,0 +1,10 @@
+# Lightning addresses on dgentech.io (name@dgentech.io).
+# Only active on the site that has dgentech.io attached (the live wallet site).
+# The three LNURL paths go to dgen-server, which forwards them to Breez with
+# the shared secret (dgen-server routes/lnproxy.ts). Everything else on the
+# bare domain goes to the company website at www.dgentech.io, as before.
+# See doc/lightning-address-domain.md.
+https://dgentech.io/.well-known/lnurlp/*  https://dgen-server-staging-21ee.up.railway.app/ln-proxy/.well-known/lnurlp/:splat  200!
+https://dgentech.io/lnurlp/*              https://dgen-server-staging-21ee.up.railway.app/ln-proxy/lnurlp/:splat              200!
+https://dgentech.io/lnurlpay/*            https://dgen-server-staging-21ee.up.railway.app/ln-proxy/lnurlpay/:splat            200!
+https://dgentech.io/*                     https://www.dgentech.io/:splat                                                       301!
