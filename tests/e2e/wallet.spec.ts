@@ -152,7 +152,8 @@ test("settings: security tools open", async () => {
 test("swap: native screen loads coins with no third-party frame", async () => {
   await gotoApp(page, "/swap");
   await expect(page.getByTestId("swap-page")).toBeVisible();
-  await expect(page.locator("iframe")).toHaveCount(0);
+  // No embedded swap provider (the support chat may still use its own frame).
+  await expect(page.getByTestId("swap-page").locator("iframe")).toHaveCount(0);
   // The swap provider's name must never show. Kept in a repo variable so it
   // is not written in this public code.
   const hidden = process.env.E2E_HIDDEN_PROVIDER_NAME;
