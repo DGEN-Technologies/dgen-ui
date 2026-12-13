@@ -153,7 +153,13 @@ test("swap: native screen loads coins with no third-party frame", async () => {
   await gotoApp(page, "/swap");
   await expect(page.getByTestId("swap-page")).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
-  await expect(page.locator("body")).not.toContainText(/swapspace/i);
+  // The swap provider's name must never show. Kept in a repo variable so it
+  // is not written in this public code.
+  const hidden = process.env.E2E_HIDDEN_PROVIDER_NAME;
+  if (hidden)
+    await expect(page.locator("body")).not.toContainText(
+      new RegExp(hidden, "i"),
+    );
   await expect(page.getByTestId("swap-card-button")).toBeEnabled({
     timeout: 30_000,
   });
