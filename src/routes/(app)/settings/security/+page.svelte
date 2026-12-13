@@ -1,4 +1,5 @@
 <script>
+  import AntiPhishingSetting from "$comp/security/AntiPhishingSetting.svelte";
   import { getContext, onDestroy, onMount } from "svelte";
   import { tick } from "svelte";
   import { t } from "$lib/translations";
@@ -652,6 +653,8 @@
   </div>
 
   <div class="space-y-3 lg:space-y-6">
+    <AntiPhishingSetting />
+
     <!-- PIN Security Section -->
     <div
       class="premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-red-500/40 transition-all duration-500 animate-scaleIn p-3 lg:p-6"

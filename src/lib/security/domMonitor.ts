@@ -79,8 +79,8 @@ class DOMSecurityMonitor {
       //
       // It counted every <script> or <iframe> added to the DOM as an attack.
       // This app is a code-splitting SvelteKit SPA: each route navigation and
-      // each lazy import() injects a <script>, as do the chat widget, the
-      // SwapSpace iframe, and any browser extension the user has installed.
+      // each lazy import() injects a <script>, as do the chat widget and any
+      // browser extension the user has installed.
       // Ten within five seconds is ordinary hydration, and ten was the
       // threshold — so it fired `lockWallet()` and a blocking alert() during
       // normal use. Confirmed firing on the public landing page, where no

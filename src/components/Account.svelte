@@ -118,8 +118,6 @@
     balanceUnavailable ? "—" : formatSats(headlineSats),
   );
 
-  let liquidTotal = $derived.by(() => formatSats(liquidTotalSats));
-
   let assetIcon = $derived(() => {
     switch (account?.asset) {
       case "bitcoin":
@@ -351,30 +349,29 @@
             >
           </span>
         </button>
-        {#if env.PUBLIC_SWAPSPACE_WIDGET_URL}
-          <button
-            class="glass rounded-xl py-4 sm:py-3 px-3 sm:px-2 font-bold hover:bg-white/10 transition-all duration-300 hover:scale-105 border border-white/20 hover:border-white/40 min-w-0 flex-1 max-w-[150px]"
-            onclick={(e) => {
-              e.stopPropagation();
-              goto("/swap");
-            }}
+        <button
+          class="glass rounded-xl py-4 sm:py-3 px-3 sm:px-2 font-bold hover:bg-white/10 transition-all duration-300 hover:scale-105 border border-white/20 hover:border-white/40 min-w-0 flex-1 max-w-[150px]"
+          onclick={(e) => {
+            e.stopPropagation();
+            goto("/swap");
+          }}
+        >
+          <span
+            class="flex flex-col items-center justify-center gap-1.5 sm:gap-1"
           >
-            <span
-              class="flex flex-col items-center justify-center gap-1.5 sm:gap-1"
-            >
-              <iconify-icon
-                icon="ph:arrows-left-right-bold"
-                width="22"
-                class="flex-shrink-0"
-              ></iconify-icon>
-              <div class="flex flex-col gap-[1px]">
-                <span class="text-[11px] sm:text-xs sm:truncate sm:w-full"
-                  >Swap</span
-                >
-              </div>
-            </span>
-          </button>
-        {/if}
+            <iconify-icon
+              icon="ph:arrows-left-right-bold"
+              width="22"
+              class="flex-shrink-0"
+            ></iconify-icon>
+            <div class="flex flex-col gap-[1px]">
+              <span class="text-[11px] sm:text-xs sm:truncate sm:w-full"
+                >Swap</span
+              >
+            </div>
+          </span>
+        </button>
+
         <!-- Buy Bitcoin with MoonPay -->
         <button
           type="button"
@@ -424,14 +421,20 @@
         </div>
       {/if}
 
-      <!-- Asset Details - Flattened for better mobile -->
-      <div class="mt-6 pt-6 border-t border-white/10">
-        <p class="text-xs opacity-60 mb-4 px-1">Liquid</p>
-
-        {#if lbtcBalance > 0 || usdtBalance > 0}
+      <!-- Assets: only shown once you hold something on Liquid. A wallet with
+           just Bitcoin ends cleanly after the buttons. When Liquid assets are
+           held, Bitcoin is listed first, then each Liquid asset you hold. -->
+      {#if lbtcBalance > 0 || usdtBalance > 0}
+        <div
+          class="mt-6 pt-6 border-t border-white/10"
+          data-testid="home-assets"
+        >
+          <p class="text-xs opacity-60 mb-4 px-1">Your assets</p>
           <div class="space-y-3">
-            <!-- Bitcoin Balance -->
-            <div class="flex items-center justify-between gap-3 px-1">
+            <div
+              class="flex items-center justify-between gap-3 px-1"
+              data-testid="asset-row-btc"
+            >
               <div class="flex items-center gap-2 min-w-0 flex-shrink">
                 <div
                   class="w-8 h-8 rounded-full bg-orange-500/20 flex items-center justify-center flex-shrink-0"
@@ -444,84 +447,84 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-sm font-semibold truncate">BTC</p>
-                  <p class="text-xs opacity-60 truncate">Bitcoin</p>
+                  <p class="text-xs opacity-60 truncate">
+                    Bitcoin (Lightning and on-chain)
+                  </p>
                 </div>
               </div>
               <div class="text-right flex-shrink-0">
                 <p class="font-bold text-orange-400 text-sm sm:text-base">
-                  {unit === "btc"
-                    ? btc(lbtcBalance)
-                    : unit === "sats"
-                      ? sat(lbtcBalance)
-                      : f((lbtcBalance / 100000000) * rate, currency)}
+                  {formatSats(headlineSats)}
                 </p>
-                {#if unit === currency}
-                  <p class="text-xs opacity-60">{sat(lbtcBalance)}</p>
-                {:else}
-                  <p class="text-xs opacity-60 truncate">
-                    {f((lbtcBalance / 100000000) * rate, currency)}
+                <p class="text-xs opacity-60 truncate">{sat(headlineSats)}</p>
+              </div>
+            </div>
+            {#if lbtcBalance > 0}
+              <div
+                class="flex items-center justify-between gap-3 px-1"
+                data-testid="asset-row-l-btc"
+              >
+                <div class="flex items-center gap-2 min-w-0 flex-shrink">
+                  <div
+                    class="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0"
+                  >
+                    <iconify-icon
+                      icon="cryptocurrency:lbtc"
+                      class="text-blue-400"
+                      width="16"
+                    ></iconify-icon>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate">L-BTC</p>
+                    <p class="text-xs opacity-60 truncate">Bitcoin on Liquid</p>
+                  </div>
+                </div>
+                <div class="text-right flex-shrink-0">
+                  <p class="font-bold text-blue-400 text-sm sm:text-base">
+                    {formatSats(lbtcBalance)}
                   </p>
-                {/if}
-              </div>
-            </div>
-
-            <!-- USDT Balance -->
-            <div class="flex items-center justify-between gap-3 px-1">
-              <div class="flex items-center gap-2 min-w-0 flex-shrink">
-                <div
-                  class="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0"
-                >
-                  <iconify-icon
-                    icon="cryptocurrency:usdt"
-                    class="text-green-400"
-                    width="16"
-                  ></iconify-icon>
-                </div>
-                <div class="min-w-0">
-                  <p class="text-sm font-semibold truncate">USDT</p>
-                  <p class="text-xs opacity-60 truncate">Tether USD</p>
+                  <p class="text-xs opacity-60 truncate">{sat(lbtcBalance)}</p>
                 </div>
               </div>
-              <div class="text-right flex-shrink-0">
-                <p class="font-bold text-green-400 text-sm sm:text-base">
-                  {#if unit === "btc"}
-                    {(() => {
-                      const usdtInUSD = usdtBalance / 100000000;
-                      const usdtInBTC = usdtInUSD / rate;
-                      return btc(Math.floor(usdtInBTC * 100000000));
-                    })()}
-                  {:else if unit === "sats"}
-                    {(() => {
-                      const usdtInUSD = usdtBalance / 100000000;
-                      const usdtInBTC = usdtInUSD / rate;
-                      return sat(Math.floor(usdtInBTC * 100000000));
-                    })()}
-                  {:else}
-                    ${(usdtBalance / 100000000).toFixed(2)}
-                  {/if}
-                </p>
-                <p class="text-xs opacity-60 truncate">
-                  {(usdtBalance / 100000000).toFixed(2)} USDT
-                </p>
+            {/if}
+            {#if usdtBalance > 0}
+              <div
+                class="flex items-center justify-between gap-3 px-1"
+                data-testid="asset-row-usdt"
+              >
+                <div class="flex items-center gap-2 min-w-0 flex-shrink">
+                  <div
+                    class="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0"
+                  >
+                    <iconify-icon
+                      icon="cryptocurrency:usdt"
+                      class="text-green-400"
+                      width="16"
+                    ></iconify-icon>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate">USDT</p>
+                    <p class="text-xs opacity-60 truncate">
+                      Tether USD on Liquid
+                    </p>
+                  </div>
+                </div>
+                <div class="text-right flex-shrink-0">
+                  <p class="font-bold text-green-400 text-sm sm:text-base">
+                    {"$" + (usdtBalance / 100000000).toFixed(2)}
+                  </p>
+                  <p class="text-xs opacity-60 truncate">
+                    {(usdtBalance / 100000000).toFixed(2) + " USDT"}
+                  </p>
+                </div>
               </div>
-            </div>
-
-            <!-- Total Line -->
-            <div class="pt-3 mt-3 border-t border-white/10">
-              <div class="flex items-center justify-between px-1">
-                <p class="text-sm font-semibold opacity-80">Liquid total</p>
-                <p class="font-bold text-base sm:text-lg gradient-text">
-                  {liquidTotal}
-                </p>
-              </div>
-            </div>
+            {/if}
           </div>
-        {:else}
-          <p class="text-sm opacity-60 px-1">No Liquid assets yet</p>
-        {/if}
+        </div>
+      {/if}
 
-        <!-- Pending Transactions -->
-        <!-- {#if $walletInfo?.walletInfo?.pendingReceiveSat || $walletInfo?.walletInfo?.pendingSendSat}
+      <!-- Pending Transactions -->
+      <!-- {#if $walletInfo?.walletInfo?.pendingReceiveSat || $walletInfo?.walletInfo?.pendingSendSat}
           <div class="mt-4 pt-3 border-t border-dgen-aqua/30">
             {#if $walletInfo.walletInfo.pendingReceiveSat > 0}
               <div class="flex justify-between items-center mb-2 px-1">
@@ -543,7 +546,6 @@
             {/if}
           </div>
         {/if} -->
-      </div>
     </div>
 
     <!-- Corner decoration -->

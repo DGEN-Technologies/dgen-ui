@@ -284,7 +284,7 @@ from ever passing in CI.
 - **Spark tokens / Stable Balance.** USDB is a Spark-native token and Stable Balance
   is a whole-balance mode, not a second asset. Neither is a replacement for L-USDT,
   which is why Liquid is retained.
-- **SwapSpace API integration.** The existing widget at `/swap` is unchanged.
+- **Swap provider API integration.** The existing swap screen at `/swap` is unchanged.
   Orthogonal to this work and expands compliance surface.
 - **Cross-chain USDC/USDT send.**
 - **Android keystore credential rotation.** Tracked separately; unrelated to payments.

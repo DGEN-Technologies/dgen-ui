@@ -1,0 +1,21 @@
+# Leaked secret scan settings (see .github/workflows/security.yml).
+# Uses gitleaks' standard rules. The only exceptions are the documented
+# placeholder values in example and sample config files, which are not real
+# secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented placeholder values and public test keys"
+regexes = [
+  '''0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef''',
+  '''change-this-admin-password''',
+  # Google's published reCAPTCHA test site key, used only in CI.
+  '''6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI''',
+  # Names of the robot's GitHub secrets (names only, never values).
+  '''E2E_TEST_WALLET_[AB]_(USERNAME|PASSWORD|MNEMONIC)''',
+]
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)config\.ts\.sample$''',
+]

@@ -1,0 +1,380 @@
+/**
+ * DGEN Swap: client side.
+ *
+ * Every call goes to dgen-server's /swap/* routes through the wallet's own
+ * backend proxy. The swap provider's API key never reaches the browser.
+ *
+ * Three ways to use it:
+ * - "out":  pay from the DGEN balance (Lightning first, on-chain fallback) and
+ *           deliver another coin to any address. A Private Send is this mode
+ *           with someone else's address. Send to DGEN Card is this mode with
+ *           USDC on Solana to the user's saved card address.
+ * - "in":   send any coin from another wallet, receive BTC in the DGEN wallet.
+ * - "any":  any coin to any coin, both sides outside the wallet.
+ */
+import { get as httpGet, post as httpPost } from "$lib/utils";
+
+export type SwapMode = "out" | "in" | "any";
+
+export interface SwapCurrency {
+  code: string;
+  network: string;
+  name: string;
+  networkName: string;
+  hasExtraId: boolean;
+  extraIdName: string;
+  validationRegexp: string;
+  deposit: boolean;
+  withdrawal: boolean;
+  popular: boolean;
+  routingTypes: string[];
+}
+
+export type Routing = "public" | "private";
+
+export interface SwapQuote {
+  partner: string;
+  fixed: boolean;
+  fromAmount: number;
+  toAmount: number;
+  min: number;
+  max: number;
+  duration: string;
+  rateId: string;
+  needsRefund: boolean;
+  routingType: Routing;
+}
+
+interface SwapSide {
+  code: string;
+  network: string;
+  amount: number;
+  /** Exact decimal string. Always pay this, not the rounded number. */
+  preciseAmount: string;
+  address: string;
+  extraId: string;
+  transactionHash: string;
+}
+
+export interface SwapExchange {
+  id: string;
+  status: string;
+  final: boolean;
+  fixed: boolean;
+  routingType: Routing;
+  rate: number;
+  from: SwapSide;
+  to: SwapSide;
+  createdAt: string;
+  expiresAt: string;
+  warnings: { from: string; to: string };
+  explorer: { fromTx: string; toTx: string };
+}
+
+export const BTC_ONCHAIN = { code: "btc", network: "btc" } as const;
+export const BTC_LIGHTNING = { code: "btc", network: "ln" } as const;
+export const DGEN_CARD_ASSET = { code: "usdc", network: "sol" } as const;
+
+/** Coins shown first in the picker. */
+export const POPULAR = [
+  "usdc:sol",
+  "usdt:trx",
+  "usdt:eth",
+  "usdc:eth",
+  "eth:eth",
+  "sol:sol",
+  "usdt:sol",
+  "xmr:xmr",
+  "usdc:base",
+  "ltc:ltc",
+  "bnb:bnb",
+  "doge:doge",
+];
+
+export const STATUS_TEXT: Record<string, string> = {
+  waiting: "Waiting for your payment",
+  confirming: "Payment received, confirming",
+  exchanging: "Swapping",
+  sending: "Sending to the destination",
+  finished: "Done",
+  failed: "Failed",
+  refunded: "Refunded",
+  verifying: "Being checked by the exchange partner",
+  expired: "Expired, no payment arrived in time",
+};
+
+/**
+ * Polling stops on these. finished and refunded never change; expired and
+ * failed can still turn into refunded for 12 hours, which the history list
+ * picks up when the swap is opened again.
+ */
+export const STOP_POLLING = new Set([
+  "finished",
+  "refunded",
+  "expired",
+  "failed",
+]);
+
+/** Provider refreshes statuses about once a minute. */
+export const POLL_MS = 30_000;
+
+/** Sats from an exact decimal BTC string, without float rounding. */
+export function preciseBtcToSats(amount: string | number): number {
+  const s = String(amount).trim();
+  if (!/^[0-9]+(\.[0-9]+)?$/.test(s)) return btcToSats(Number(s) || 0);
+  const [whole, frac = ""] = s.split(".");
+  const f = (frac + "00000000").slice(0, 8);
+  const rest = frac.slice(8);
+  let sats = Number(whole) * 1e8 + Number(f);
+  // Never round down: paying a sat short can leave a swap unpaid.
+  if (/[1-9]/.test(rest)) sats += 1;
+  return sats;
+}
+
+export const supportsPrivate = (c?: { routingTypes?: string[] } | null) =>
+  !!c?.routingTypes?.includes("private");
+
+export const label = (c: {
+  code: string;
+  network: string;
+  networkName?: string;
+}) =>
+  `${c.code.toUpperCase()}${c.networkName ? ` (${c.networkName})` : ` (${c.network})`}`;
+
+export const keyOf = (c: { code: string; network: string }) =>
+  `${c.code}:${c.network}`;
+
+/** Round a BTC amount to whole sats. */
+export const btcToSats = (btc: number) => Math.round(btc * 1e8);
+export const satsToBtc = (sats: number) => Number((sats / 1e8).toFixed(8));
+
+/** Same check the server does, so mistakes show before a round trip. */
+export function addressOk(
+  address: string,
+  c?: Pick<SwapCurrency, "validationRegexp">,
+) {
+  const a = address.trim();
+  if (!a || a.length > 600 || /\s/.test(a)) return false;
+  if (!c?.validationRegexp) return true;
+  try {
+    return new RegExp(c.validationRegexp).test(a);
+  } catch {
+    return true;
+  }
+}
+
+export function sortCurrencies(list: SwapCurrency[]): SwapCurrency[] {
+  const rank = (c: SwapCurrency) => {
+    const i = POPULAR.indexOf(keyOf(c));
+    if (i >= 0) return i;
+    return c.popular ? 100 : 1000;
+  };
+  return [...list].sort(
+    (a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code),
+  );
+}
+
+export function searchCurrencies(list: SwapCurrency[], q: string, limit = 60) {
+  const s = q.trim().toLowerCase();
+  if (!s) return list.slice(0, limit);
+  return list
+    .filter(
+      (c) =>
+        c.code.includes(s) ||
+        c.name.toLowerCase().includes(s) ||
+        c.networkName.toLowerCase().includes(s),
+    )
+    .slice(0, limit);
+}
+
+let currencyPromise: Promise<SwapCurrency[]> | null = null;
+export function loadCurrencies(): Promise<SwapCurrency[]> {
+  if (!currencyPromise) {
+    currencyPromise = httpGet("/swap/currencies")
+      .then((list) => {
+        if (!Array.isArray(list)) throw new Error(readError(list));
+        return sortCurrencies(list);
+      })
+      .catch((e) => {
+        currencyPromise = null;
+        throw e;
+      });
+  }
+  return currencyPromise;
+}
+
+export function readError(e: unknown): string {
+  const raw = e instanceof Error ? e.message : String(e ?? "");
+  try {
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.message === "string") return parsed.message;
+  } catch {}
+  return raw && raw.length < 200 ? raw : "Something went wrong. Try again.";
+}
+
+export async function quote(
+  from: { code: string; network: string },
+  to: { code: string; network: string },
+  amount: number,
+  routingType: Routing = "public",
+): Promise<SwapQuote[]> {
+  const params = new URLSearchParams({
+    fromCurrency: from.code,
+    fromNetwork: from.network,
+    toCurrency: to.code,
+    toNetwork: to.network,
+    amount: String(amount),
+    routingType,
+  });
+  try {
+    const res = await httpGet(`/swap/quote?${params}`);
+    if (!Array.isArray(res)) throw new Error(readError(res));
+    return res;
+  } catch (e) {
+    throw new Error(readError(e));
+  }
+}
+
+/** Quotes the amount fits, best first. */
+export const usable = (quotes: SwapQuote[], amount: number) =>
+  quotes.filter((q) => amount >= q.min && (q.max === 0 || amount <= q.max));
+
+/**
+ * Pick the deposit route for paying out of the DGEN balance: Lightning when a
+ * partner can take it without a refund address (an invoice cannot be refunded
+ * to), otherwise on-chain Bitcoin.
+ */
+export async function bestOutQuote(
+  to: { code: string; network: string },
+  amountBtc: number,
+  routingType: Routing = "public",
+): Promise<{
+  via: "ln" | "btc";
+  quotes: SwapQuote[];
+  limits: { min: number; max: number } | null;
+}> {
+  let limits: { min: number; max: number } | null = null;
+  const note = (qs: SwapQuote[]) => {
+    for (const q of qs) {
+      limits = {
+        min: limits ? Math.min(limits.min, q.min) : q.min,
+        max: limits ? Math.max(limits.max, q.max) : q.max,
+      };
+    }
+  };
+  try {
+    const ln = (await quote(BTC_LIGHTNING, to, amountBtc, routingType)).filter(
+      (q) => !q.needsRefund,
+    );
+    note(ln);
+    const ok = usable(ln, amountBtc);
+    if (ok.length) return { via: "ln", quotes: ok, limits };
+  } catch {
+    // Lightning route unavailable for this coin; try on-chain.
+  }
+  const onchain = await quote(BTC_ONCHAIN, to, amountBtc, routingType);
+  note(onchain);
+  return { via: "btc", quotes: usable(onchain, amountBtc), limits };
+}
+
+export async function createSwap(body: {
+  partner: string;
+  fromCurrency: string;
+  fromNetwork: string;
+  toCurrency: string;
+  toNetwork: string;
+  amount: number;
+  fixed: boolean;
+  rateId: string;
+  address: string;
+  extraId?: string;
+  refund?: string;
+  refundExtraId?: string;
+  routingType?: Routing;
+}): Promise<SwapExchange> {
+  try {
+    // The provider asks for the person's own browser details with each swap.
+    const res = await httpPost("/swap/exchange", {
+      ...body,
+      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
+      userTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      userAcceptLanguage:
+        typeof navigator !== "undefined"
+          ? (navigator.languages || [navigator.language]).join(",")
+          : "",
+    });
+    if (!res?.id) throw new Error(readError(res));
+    return res;
+  } catch (e) {
+    throw new Error(readError(e));
+  }
+}
+
+export async function swapStatus(id: string): Promise<SwapExchange> {
+  try {
+    const res = await httpGet(`/swap/exchange/${encodeURIComponent(id)}`);
+    if (!res?.id) throw new Error(readError(res));
+    return res;
+  } catch (e) {
+    throw new Error(readError(e));
+  }
+}
+
+/* ---------- Saved on this device only ---------- */
+
+const safeGet = (k: string) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const safeSet = (k: string, v: string | null) => {
+  try {
+    if (v === null) localStorage.removeItem(k);
+    else localStorage.setItem(k, v);
+  } catch {}
+};
+
+const cardKey = (user: string) => `dgen.card.usdcSol.${user}`;
+
+export const getCardAddress = (user: string) => safeGet(cardKey(user)) || "";
+export const setCardAddress = (user: string, address: string | null) =>
+  safeSet(cardKey(user), address ? address.trim() : null);
+
+export interface SwapHistoryItem {
+  id: string;
+  mode: SwapMode | "card" | "private";
+  from: string;
+  to: string;
+  fromAmount: number;
+  toAmount: number;
+  destination: string;
+  status: string;
+  createdAt: string;
+}
+
+const historyKey = (user: string) => `dgen.swaps.${user}`;
+
+export function getHistory(user: string): SwapHistoryItem[] {
+  try {
+    const list = JSON.parse(safeGet(historyKey(user)) || "[]");
+    return Array.isArray(list) ? list.slice(0, 50) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHistory(user: string, item: SwapHistoryItem) {
+  const list = getHistory(user).filter((x) => x.id !== item.id);
+  list.unshift(item);
+  safeSet(historyKey(user), JSON.stringify(list.slice(0, 50)));
+}
+
+export function updateHistoryStatus(user: string, id: string, status: string) {
+  const list = getHistory(user);
+  const hit = list.find((x) => x.id === id);
+  if (!hit || hit.status === status) return;
+  hit.status = status;
+  safeSet(historyKey(user), JSON.stringify(list));
+}

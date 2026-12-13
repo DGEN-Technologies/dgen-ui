@@ -9,11 +9,20 @@ const BACKEND_URL = PUBLIC_DGEN_URL || "http://localhost:3119";
 
 console.log(`[Backend Proxy] Using backend: ${BACKEND_URL}`);
 
+function safeIp(getClientAddress: () => string): string {
+  try {
+    return getClientAddress() || "";
+  } catch {
+    return "";
+  }
+}
+
 async function handleRequest(
   method: string,
   path: string,
   request: Request,
   cookies: any,
+  clientIp = "",
 ) {
   try {
     // Get the query string from the original request URL
@@ -21,7 +30,8 @@ async function handleRequest(
     const queryString = requestUrl.search; // This includes the "?" if present
 
     const url = `${BACKEND_URL}/${path}${queryString}`;
-    console.log(`[Backend Proxy] ${method} ${url}`);
+    // Path only: query strings can hold personal data.
+    console.log(`[Backend Proxy] ${method} /${path.split("?")[0]}`);
 
     // For public files and uploads, don't override content-type headers
     const headers: HeadersInit = {};
@@ -40,6 +50,12 @@ async function handleRequest(
     const cfIp = request.headers.get("cf-connecting-ip");
     if (cfIp) headers["cf-connecting-ip"] = cfIp;
 
+    // Swaps: the provider needs the visitor's own IP (country checks). Only
+    // sent on swap calls; the backend never uses it for access or limits.
+    if (path.startsWith("swap/") && clientIp) {
+      headers["x-dgen-client-ip"] = clientIp;
+    }
+
     // Forward authorization if available
     const auth = request.headers.get("authorization");
     if (auth) headers["authorization"] = auth;
@@ -57,10 +73,6 @@ async function handleRequest(
       const contentType = request.headers.get("content-type");
       if (contentType?.includes("application/json")) {
         body = await request.text();
-        // Debug logging for registration
-        if (path === "register") {
-          console.log(`[Backend Proxy] Register request body:`, body);
-        }
       } else if (contentType?.includes("multipart/form-data")) {
         // For file uploads, get the raw body
         const formData = await request.formData();
@@ -107,13 +119,7 @@ async function handleRequest(
 
     const responseText = await response.text();
 
-    // Debug logging for registration
-    if (path === "register" && response.status >= 400) {
-      console.log(
-        `[Backend Proxy] Register response (${response.status}):`,
-        responseText,
-      );
-    }
+    // Never log request or response bodies: they hold passwords and tokens.
 
     // Try to parse as JSON, otherwise return as text
     let responseData;
@@ -141,22 +147,52 @@ async function handleRequest(
   }
 }
 
-export async function GET({ params, request, cookies }) {
-  return handleRequest("GET", params.path, request, cookies);
+export async function GET({ params, request, cookies, getClientAddress }) {
+  return handleRequest(
+    "GET",
+    params.path,
+    request,
+    cookies,
+    safeIp(getClientAddress),
+  );
 }
 
-export async function POST({ params, request, cookies }) {
-  return handleRequest("POST", params.path, request, cookies);
+export async function POST({ params, request, cookies, getClientAddress }) {
+  return handleRequest(
+    "POST",
+    params.path,
+    request,
+    cookies,
+    safeIp(getClientAddress),
+  );
 }
 
-export async function PUT({ params, request, cookies }) {
-  return handleRequest("PUT", params.path, request, cookies);
+export async function PUT({ params, request, cookies, getClientAddress }) {
+  return handleRequest(
+    "PUT",
+    params.path,
+    request,
+    cookies,
+    safeIp(getClientAddress),
+  );
 }
 
-export async function DELETE({ params, request, cookies }) {
-  return handleRequest("DELETE", params.path, request, cookies);
+export async function DELETE({ params, request, cookies, getClientAddress }) {
+  return handleRequest(
+    "DELETE",
+    params.path,
+    request,
+    cookies,
+    safeIp(getClientAddress),
+  );
 }
 
-export async function PATCH({ params, request, cookies }) {
-  return handleRequest("PATCH", params.path, request, cookies);
+export async function PATCH({ params, request, cookies, getClientAddress }) {
+  return handleRequest(
+    "PATCH",
+    params.path,
+    request,
+    cookies,
+    safeIp(getClientAddress),
+  );
 }

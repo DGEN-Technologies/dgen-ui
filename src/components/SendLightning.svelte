@@ -481,11 +481,9 @@
       {#if parsed}
         <div class="glass rounded-2xl p-6 space-y-4">
           {#if isLightningAddress}
-            <!-- Lightning Address Payment -->
-            <div class="text-left">
-              <p class="text-sm text-white/60 mb-1">Lightning Address</p>
-              <p class="break-all font-mono text-sm">{payreq}</p>
-            </div>
+            <!-- Lightning Address Payment. The address itself is not shown
+                 on this screen (amount step or prepared step); the page title
+                 "Send to Lightning Address" already says where it goes. -->
 
             <div class="text-left">
               <div class="dg-ln-numpad">
@@ -937,24 +935,12 @@
     }
   }
 
-  /* At $0 the button is disabled, and the default disabled style fades the
-     label to 20 percent, which is hard to read. Keep the label readable. */
-  .dg-ln-buttons .btn-primary:disabled {
-    opacity: 0.8;
-    color: #fff;
-    --tw-text-opacity: 1;
-  }
   /* Short screens (700px tall or less, for example 360x640): hide the
      Min | Max line and pull the screen up under the header, so Cancel,
      Prepare Payment and "+ Add note" are all on screen without scrolling. */
   @media (max-height: 700px) {
     .dg-ln-amount .dg-ln-minmax {
       display: none;
-    }
-    /* Pull the screen up by 8px only. More makes the avatar cover the
-       "Send to Lightning Address" title. */
-    :global(header.dg-app-header:has(~ main .dg-ln-amount)) {
-      margin-bottom: 26px !important;
     }
     /* The opened note adds a slim input under the buttons. Drop the page's
        bottom padding on this screen so that still fits without scrolling. */
@@ -970,5 +956,133 @@
     .dg-ln-amount .dg-ln-buttons-inline {
       margin-top: 0.35rem;
     }
+  }
+
+  /* Proportional controls on the Send to Lightning Address screen.
+     One control height for the keypad keys and the Cancel / Prepare Payment
+     row, one smaller shared height for the USD/sats/BTC toggle and Clear, and
+     one corner radius for all of them, so they read as one simple set. */
+  .dg-ln-amount {
+    --ln-key-h: 2.5rem;
+    --ln-pill-h: 2rem;
+    --ln-radius: 0.875rem;
+  }
+  /* Round 2: a slimmer, shorter keypad box, centred with side margins
+     instead of stretching edge to edge. */
+  .dg-ln-amount :global(.glass.rounded-2xl) {
+    max-width: 19.5rem;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 0.7rem 0.75rem;
+  }
+  .dg-ln-numpad :global(.grid.grid-cols-3) {
+    gap: 0.35rem;
+  }
+  .dg-ln-numpad :global(.space-y-5 > * + *) {
+    margin-top: 0.3rem;
+  }
+  /* The global .btn is full width (btn-block) and daisyUI .btn does not
+     shrink, so two .btn in one flex row cannot share it. Reset the width so
+     Cancel and Prepare Payment become two equal halves with a clear gap. */
+  .dg-ln-amount .dg-ln-buttons-inline,
+  .dg-ln-amount .dg-ln-buttons.space-y-3:not(.dg-ln-buttons-bottom-hidden) {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: stretch;
+    gap: 0.625rem;
+  }
+  .dg-ln-amount .dg-ln-buttons .btn,
+  .dg-ln-amount .dg-ln-buttons-inline .btn {
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    height: var(--ln-key-h);
+    min-height: var(--ln-key-h);
+    padding: 0 0.5rem;
+    border-radius: var(--ln-radius);
+    font-size: 0.9rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  /* Prepare Payment uses the wallet aqua, like the active unit pill. */
+  .dg-ln-amount .dg-ln-buttons .btn-primary {
+    background: linear-gradient(135deg, #74ebd5 0%, #5fe5d0 100%);
+    border-color: transparent;
+    color: #06231d;
+    font-weight: 700;
+  }
+  .dg-ln-amount .dg-ln-buttons .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #8cf0de 0%, #74ebd5 100%);
+    color: #06231d;
+  }
+  /* Not ready yet (no amount, or more than the balance): the same aqua fill
+     and dark label, just a little softer, so it still matches the colour
+     scheme and the label stays easy to read. */
+  .dg-ln-amount .dg-ln-buttons .btn-primary:disabled {
+    background: linear-gradient(
+      135deg,
+      rgba(116, 235, 213, 0.78) 0%,
+      rgba(95, 229, 208, 0.78) 100%
+    );
+    border-color: transparent;
+    color: #06231d;
+    opacity: 1;
+    cursor: not-allowed;
+  }
+  /* Cancel: a solid dark button like the keypad keys, so it looks like a
+     proper button of the same size instead of a faint bar. */
+  .dg-ln-amount .dg-ln-buttons .btn-ghost {
+    background-color: #141414;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  .dg-ln-amount .dg-ln-buttons .btn-ghost:hover {
+    background-color: #1d1d1d;
+  }
+  .dg-ln-numpad :global(.grid.grid-cols-3 .btn),
+  .dg-ln-numpad :global(button.btn.w-full),
+  .dg-ln-numpad :global(.btn) {
+    height: var(--ln-key-h);
+    min-height: var(--ln-key-h);
+    border-radius: var(--ln-radius);
+    font-size: 1.1rem;
+  }
+  /* Unit toggle and Clear: same height, same pill shape, Clear in the normal
+     flow on the right, with an equal empty column on the left so the toggle
+     stays centered on the card and the two never overlap. */
+  .dg-ln-numpad :global(.dg-numpad-toggle-row-inline) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.5rem;
+    width: 100%;
+  }
+  .dg-ln-numpad :global(.dg-numpad-toggle-row-inline .dg-unit-toggle) {
+    grid-column: 2;
+    justify-self: center;
+    margin: 0;
+    padding: 3px;
+    border-radius: var(--ln-radius);
+  }
+  .dg-ln-numpad :global(.dg-numpad-toggle-row-inline .dg-unit-option) {
+    min-width: 0;
+    height: calc(var(--ln-pill-h) - 8px);
+    padding: 0 0.6rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: calc(var(--ln-radius) - 3px);
+  }
+  .dg-ln-numpad :global(.dg-numpad-clear-pill) {
+    position: static;
+    grid-column: 3;
+    justify-self: start;
+    top: auto;
+    right: auto;
+    transform: none;
+    height: var(--ln-pill-h);
+    padding: 0 0.65rem;
+    border-radius: var(--ln-radius);
+    font-size: 0.8rem;
   }
 </style>

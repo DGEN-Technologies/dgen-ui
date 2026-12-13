@@ -29,9 +29,8 @@ const config = {
     port: parseInt(process.env.PORT) || 5173,
     https: process.env.HTTPS === "true" ? true : false,
     headers: {
-      // No Cross-Origin-Embedder-Policy here: require-corp blocks the
-      // SwapSpace iframe, and dev must match production or the breakage only
-      // shows up after a deploy.
+      // No Cross-Origin-Embedder-Policy here, to match production (see
+      // netlify.toml).
       "Cross-Origin-Opener-Policy": "same-origin",
     },
     proxy: {

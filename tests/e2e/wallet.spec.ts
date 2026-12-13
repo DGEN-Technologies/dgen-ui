@@ -149,23 +149,87 @@ test("settings: security tools open", async () => {
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
 });
 
-test("swap: provider can be shown inside the app", async ({ request }) => {
+test("swap: native screen loads coins with no third-party frame", async () => {
   await gotoApp(page, "/swap");
-  const src = await page.locator("iframe").first().getAttribute("src");
-  expect(src, "swap iframe present").toBeTruthy();
-  const res = await request.get(src!, { headers: { Referer: page.url() } });
-  const body = await res.text();
-  // SwapSpace puts test servers behind a Cloudflare bot check. That page is not
-  // what real visitors get, so report it instead of failing on it.
-  test.skip(
-    res.status() === 403 && body.includes("challenges.cloudflare.com"),
-    "SwapSpace bot check blocks test servers; verify Swap by hand",
-  );
-  const xfo = (res.headers()["x-frame-options"] || "").toLowerCase();
-  expect(
-    xfo,
-    `swap provider blocks embedding (X-Frame-Options: ${xfo})`,
-  ).not.toMatch(/sameorigin|deny/);
+  await expect(page.getByTestId("swap-page")).toBeVisible();
+  // No embedded swap provider (the support chat may still use its own frame).
+  await expect(page.getByTestId("swap-page").locator("iframe")).toHaveCount(0);
+  // The swap provider's name must never show. Kept in a repo variable so it
+  // is not written in this public code.
+  const hidden = process.env.E2E_HIDDEN_PROVIDER_NAME;
+  if (hidden)
+    await expect(page.locator("body")).not.toContainText(
+      new RegExp(hidden, "i"),
+    );
+  await expect(page.getByTestId("swap-card-button")).toBeEnabled({
+    timeout: 30_000,
+  });
+  for (const name of [
+    /Swap BTC to another coin/,
+    /Swap another coin into BTC/,
+    /Swap any coin to any coin/,
+  ])
+    await expect(page.getByRole("button", { name })).toBeVisible();
+});
+
+test("swap: Send to DGEN Card quotes BTC to USDC on Solana and checks the address", async () => {
+  await gotoApp(page, "/swap");
+  await page.getByTestId("swap-card-button").click();
+  await expect(
+    page.getByRole("heading", { name: "Send to DGEN Card" }),
+  ).toBeVisible();
+  await expect(page.locator("body")).toContainText("USDC (Solana)");
+  await page.getByTestId("swap-amount").fill("0.0005");
+  // A live quote from the provider, or a clear reason there is none.
+  await expect
+    .poll(
+      async () =>
+        (await page.getByTestId("swap-receive").innerText()).match(/\d/) ||
+        (await page.getByTestId("swap-quote-error").count()),
+      { timeout: 45_000 },
+    )
+    .toBeTruthy();
+  const quoteError = page.getByTestId("swap-quote-error");
+  if (await quoteError.count()) {
+    const text = await quoteError.innerText();
+    test.skip(/busy/i.test(text), `swap provider busy: ${text}`);
+    expect(text, "swap quote failed").not.toMatch(
+      /not set up|refused|went wrong/i,
+    );
+  }
+  const dest = page.getByTestId("swap-destination");
+  await dest.fill("0xnotasolanaaddress");
+  await expect(page.locator("body")).toContainText("not a valid");
+  await expect(page.getByTestId("swap-continue")).toBeDisabled();
+  await dest.fill("7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV");
+  await expect(page.locator("body")).not.toContainText("not a valid");
+});
+
+test("swap: Private Send uses a private route and the coin picker searches", async () => {
+  await gotoApp(page, "/swap");
+  await page.getByTestId("swap-private-button").click();
+  await expect(
+    page.getByRole("heading", { name: "Private Send" }),
+  ).toBeVisible();
+  await page.getByTestId("swap-to-coin").click();
+  await page.getByLabel("Search coin or network").fill("usdt");
+  const list = page.getByTestId("coin-list");
+  await expect(list).toContainText("USDT");
+  await list.getByRole("button", { name: /USDT/ }).first().click();
+  await expect(page.getByTestId("swap-private-toggle")).toBeChecked();
+  await expect(page.getByLabel(/Recipient's USDT/)).toBeVisible();
+});
+
+test("swap: coin into BTC asks for a refund address, not a destination", async () => {
+  await gotoApp(page, "/swap");
+  await page
+    .getByRole("button", { name: /Swap another coin into BTC/ })
+    .click();
+  await page.getByTestId("swap-from-coin").click();
+  await page.getByLabel("Search coin or network").fill("eth");
+  await page.getByTestId("coin-list").getByRole("button").first().click();
+  await expect(page.getByLabel(/Refund address/)).toBeVisible();
+  await expect(page.getByTestId("swap-destination")).toHaveCount(0);
 });
 
 test("pro mode is off in the logged-in wallet", async () => {

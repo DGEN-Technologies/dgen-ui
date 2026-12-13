@@ -1,4 +1,5 @@
 <script>
+  import SecurityCheck from "$comp/security/SecurityCheck.svelte";
   import { preserveBackupConfirmedFlags } from "$lib/backupStatus";
   import { browser } from "$app/environment";
   import handler from "$lib/handler";
@@ -144,7 +145,8 @@
   <h1 class="text-4xl font-bold text-center mb-2">
     <span class="holographic">Welcome Back</span>
   </h1>
-  <p class="text-center opacity-60 mb-6">Sign in to access your wallet</p>
+  <p class="text-center opacity-60 mb-2">Sign in to access your wallet</p>
+  <SecurityCheck />
   {#if form?.error && !form?.message.includes("2fa")}
     <div class="text-red-600 text-center" in:fly>
       {form.error}
