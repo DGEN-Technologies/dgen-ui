@@ -8,6 +8,11 @@
   import { loading, t } from "$lib/translations";
   import { page } from "$app/stores";
   import { goto } from "$app/navigation";
+  import { copy } from "$lib/utils";
+  import {
+    lnAddressStore,
+    isLoading as lnAddressLoading,
+  } from "$lib/stores/lightningAddress";
 
   let { user, subject = $bindable() } = $props();
 
@@ -104,6 +109,17 @@
   let navOpen = $state(false);
   const closeNav = () => (navOpen = false);
   const toggleNav = () => (navOpen = !navOpen);
+
+  // Small account button under the Settings button: your username, and a
+  // floating panel with your Lightning Address, Copy and QR. It floats over
+  // the page, so opening it never moves anything else.
+  let acctOpen = $state(false);
+  const closeAcct = () => (acctOpen = false);
+  const toggleAcct = () => (acctOpen = !acctOpen);
+  let acctLnAddress = $derived(
+    $lnAddressStore.lnAddress || user?.lightningAddress,
+  );
+  let acctName = $derived(user?.display || user?.username || "");
   $effect(() => {
     $page.url.pathname;
     navOpen = false;
@@ -112,7 +128,12 @@
 
 <svelte:window
   bind:innerWidth={w}
-  onkeydown={(e) => e.key === "Escape" && closeNav()}
+  onkeydown={(e) => {
+    if (e.key === "Escape") {
+      closeNav();
+      closeAcct();
+    }
+  }}
 />
 
 {#if !$loading}
@@ -206,6 +227,65 @@
         </a>
       {/if}
     </nav>
+    {#if user}
+      <div class="dg-acct" data-testid="account-chip">
+        <OutClick onOutClick={closeAcct}>
+          <button
+            type="button"
+            class="dg-acct-btn"
+            aria-haspopup="true"
+            aria-expanded={acctOpen}
+            aria-controls="dg-acct-panel"
+            onclick={toggleAcct}
+          >
+            <span class="dg-acct-name">{acctName}</span>
+            <iconify-icon
+              noobserver
+              icon="ph:caret-down-bold"
+              width="11"
+              class="dg-acct-caret"
+              class:dg-acct-flip={acctOpen}
+            ></iconify-icon>
+          </button>
+          {#if acctOpen}
+            <div id="dg-acct-panel" class="dg-acct-panel">
+              <div class="dg-acct-title">Lightning Address</div>
+              {#if acctLnAddress}
+                <div class="dg-acct-row">
+                  <span class="dg-acct-addr" data-testid="account-chip-address"
+                    >{acctLnAddress}</span
+                  >
+                  <button
+                    type="button"
+                    class="dg-acct-icon"
+                    aria-label="Copy Lightning address"
+                    onclick={() => copy(acctLnAddress)}
+                  >
+                    <iconify-icon noobserver icon="ph:copy-bold" width="18"
+                    ></iconify-icon>
+                  </button>
+                  <a
+                    href={`/${user.username}/receive?show=lightning-address`}
+                    class="dg-acct-icon"
+                    aria-label="View QR code"
+                    onclick={closeAcct}
+                  >
+                    <iconify-icon noobserver icon="ph:qr-code-bold" width="18"
+                    ></iconify-icon>
+                  </a>
+                </div>
+              {:else if $lnAddressLoading}
+                <div class="dg-acct-wait">
+                  Setting up your Lightning Address...
+                </div>
+              {:else}
+                <div class="dg-acct-wait">No Lightning Address yet</div>
+              {/if}
+            </div>
+          {/if}
+        </OutClick>
+      </div>
+    {/if}
     <!-- Beta notice on every signed-in app page, centred under the top row.
          Phones: a plain gold pill. Desktop: a frosted glass pill with a BETA
          badge. -->
@@ -514,6 +594,118 @@
       font-size: 15px;
       font-weight: 600;
       white-space: nowrap;
+    }
+  }
+
+  /* Account button: small, glass, right-aligned under the Settings button. */
+  .dg-acct {
+    position: absolute;
+    right: 8px;
+    top: 62px;
+    z-index: 60;
+  }
+  .dg-acct-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 120px;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(116, 235, 213, 0.3);
+    background: rgba(0, 0, 0, 0.45);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    color: #bff5ec;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease;
+  }
+  .dg-acct-btn:hover {
+    border-color: rgba(116, 235, 213, 0.6);
+    background: rgba(116, 235, 213, 0.1);
+  }
+  .dg-acct-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dg-acct-caret {
+    flex: none;
+    transition: transform 0.2s ease;
+  }
+  .dg-acct-flip {
+    transform: rotate(180deg);
+  }
+  .dg-acct-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 70;
+    width: 272px;
+    max-width: calc(100vw - 16px);
+    padding: 10px 12px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(12, 16, 20, 0.94);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    color: #fff;
+  }
+  .dg-acct-title {
+    margin-bottom: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(116, 235, 213, 0.85);
+  }
+  .dg-acct-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dg-acct-addr {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .dg-acct-icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #bff5ec;
+    transition: background 0.2s ease;
+  }
+  .dg-acct-icon:hover {
+    background: rgba(116, 235, 213, 0.2);
+  }
+  .dg-acct-wait {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.65);
+  }
+  /* Desktop: sits right under the labelled Settings button, same right edge. */
+  @media (min-width: 768px) {
+    .dg-acct {
+      right: 20px;
+      top: 94px;
+    }
+    .dg-acct-btn {
+      height: 24px;
+      max-width: 150px;
+      font-size: 12px;
     }
   }
 </style>
