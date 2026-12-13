@@ -49,10 +49,9 @@
     Permissions-Policy = "geolocation=(), microphone=(), camera=(self)"
     # Cross-Origin policies for additional isolation.
     # NOT Cross-Origin-Embedder-Policy: require-corp. It demands that every
-    # cross-origin resource opt in via CORP/COEP, and the SwapSpace widget
-    # sends neither, so the swap iframe was refused with "swapspace.co can not
-    # connect". Its only real benefit is cross-origin isolation for
-    # SharedArrayBuffer, and neither Breez SDK uses SAB.
+    # cross-origin resource opt in via CORP/COEP. Its only real benefit is
+    # cross-origin isolation for SharedArrayBuffer, and neither Breez SDK uses
+    # SAB, so it would only add risk of breaking third-party resources.
     Cross-Origin-Opener-Policy = "same-origin"
     Cross-Origin-Resource-Policy = "same-origin"
 
