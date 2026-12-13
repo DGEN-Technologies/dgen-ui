@@ -102,6 +102,7 @@ jobs:
         env:
           E2E_BASE_URL: ${{ steps.target.outputs.url }}
           E2E_MODE: full
+          E2E_HIDDEN_PROVIDER_NAME: ${{ vars.E2E_HIDDEN_PROVIDER_NAME }}
           # Payment wallets only on scheduled or manual runs, never on PRs or previews.
           E2E_TEST_WALLET_A_USERNAME: ${{ github.event_name != 'pull_request' && !inputs.target_url && secrets.E2E_TEST_WALLET_A_USERNAME || '' }}
           E2E_TEST_WALLET_A_PASSWORD: ${{ github.event_name != 'pull_request' && !inputs.target_url && secrets.E2E_TEST_WALLET_A_PASSWORD || '' }}
