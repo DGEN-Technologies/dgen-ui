@@ -1,4 +1,5 @@
 <script>
+  import SecurityCheck from "$comp/security/SecurityCheck.svelte";
   import { preserveBackupConfirmedFlags } from "$lib/backupStatus";
   import { onMount } from "svelte";
   import { browser } from "$app/environment";
@@ -242,7 +243,7 @@
   <p class="text-center opacity-60 mb-6">
     Create your Bitcoin wallet: Lightning, on-chain and Liquid
   </p>
-  <!-- Removed avatar selector for simplified registration -->
+  <SecurityCheck />
 
   {#if form?.error}
     <div

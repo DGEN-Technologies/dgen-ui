@@ -1,4 +1,5 @@
 <script>
+  import SecurityCheck from "$comp/security/SecurityCheck.svelte";
   /**
    * PIN screen shown before the wallet opens (security review H1).
    *
@@ -204,6 +205,7 @@
       <p class="text-white/80 text-center">
         Your PIN opens your wallet on this device.
       </p>
+      <SecurityCheck />
       <form class="space-y-4" onsubmit={submitEnter}>
         <input
           class="input input-bordered input-lg w-full text-center text-3xl tracking-[0.5em] bg-white/5 text-white"

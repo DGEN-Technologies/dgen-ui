@@ -21,7 +21,8 @@ async function handleRequest(
     const queryString = requestUrl.search; // This includes the "?" if present
 
     const url = `${BACKEND_URL}/${path}${queryString}`;
-    console.log(`[Backend Proxy] ${method} ${url}`);
+    // Path only: query strings can hold personal data.
+    console.log(`[Backend Proxy] ${method} /${path.split("?")[0]}`);
 
     // For public files and uploads, don't override content-type headers
     const headers: HeadersInit = {};
@@ -57,10 +58,6 @@ async function handleRequest(
       const contentType = request.headers.get("content-type");
       if (contentType?.includes("application/json")) {
         body = await request.text();
-        // Debug logging for registration
-        if (path === "register") {
-          console.log(`[Backend Proxy] Register request body:`, body);
-        }
       } else if (contentType?.includes("multipart/form-data")) {
         // For file uploads, get the raw body
         const formData = await request.formData();
@@ -107,13 +104,7 @@ async function handleRequest(
 
     const responseText = await response.text();
 
-    // Debug logging for registration
-    if (path === "register" && response.status >= 400) {
-      console.log(
-        `[Backend Proxy] Register response (${response.status}):`,
-        responseText,
-      );
-    }
+    // Never log request or response bodies: they hold passwords and tokens.
 
     // Try to parse as JSON, otherwise return as text
     let responseData;

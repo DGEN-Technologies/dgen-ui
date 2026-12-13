@@ -1,2 +1,3 @@
+# The wallet is not meant for search engines.
 User-agent: *
-Sitemap: https://dgentech.io/sitemap.xml
+Disallow: /
