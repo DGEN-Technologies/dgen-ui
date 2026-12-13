@@ -33,3 +33,14 @@ robot test passes on the preview and on dev.
   on the API key, then a small real amount).
 - A real payment to name@dgentech.io (after the switch-on checklist in
   doc/lightning-address-domain.md).
+
+## Swap provider features available but not built (waiting on a decision)
+
+- Partner fee: add a DGEN markup (0 to 10%) to each swap, paid out in BTC.
+- Fixed receive amount ("reverse" swaps): the user types how much should
+  arrive (for example exactly 50 USDC on the DGEN Card).
+- Email status updates from the provider for each swap.
+- Swap history for the whole DGEN account (all users' swaps) for an admin
+  report.
+- Hide exchange partners that do not serve the user's country.
+- Higher request limits (ask the provider).
