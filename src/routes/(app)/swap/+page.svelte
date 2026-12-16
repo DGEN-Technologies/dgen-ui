@@ -398,7 +398,7 @@
   class="flex flex-col w-full max-w-xl mx-auto p-4 pb-16"
   data-testid="swap-page"
 >
-  <div class="flex items-center mb-4">
+  <div class="swap-head flex items-center mb-4">
     <button
       class="btn btn-circle btn-ghost mr-2"
       onclick={() => {
@@ -551,7 +551,7 @@
       <!-- From -->
       <div class="glass rounded-2xl p-4">
         <div class="text-xs opacity-70 mb-1">You send</div>
-        <div class="flex gap-2 items-center">
+        <div class="swap-amount-row flex gap-2 items-center">
           <input
             class="input input-bordered flex-1 min-w-0 bg-black/40 text-lg"
             inputmode="decimal"
@@ -597,7 +597,7 @@
         <div class="text-xs opacity-70 mb-1">
           {flavor === "private" ? "They receive" : "You receive"} (estimate)
         </div>
-        <div class="flex gap-2 items-center">
+        <div class="swap-amount-row flex gap-2 items-center">
           <div class="flex-1 text-lg font-semibold" data-testid="swap-receive">
             {#if quoting}
               <span class="loading loading-dots loading-sm"></span>
@@ -941,3 +941,22 @@
     </div>
   </div>
 {/if}
+
+<style>
+  /* The global .btn is full width (btn-block) and daisyUI .btn does not
+     shrink, so the info button took the whole header row and squeezed the
+     title onto several lines, and the coin button beside the amount squeezed
+     the amount box down to a small square. Keep both at their natural width. */
+  .swap-head > .btn {
+    width: auto;
+    flex: 0 0 auto;
+  }
+  .swap-amount-row > .btn {
+    width: auto;
+    flex: 0 0 auto;
+  }
+  .swap-amount-row > input {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+</style>
