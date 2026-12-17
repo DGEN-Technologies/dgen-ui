@@ -42,10 +42,8 @@ export const actions = {
 
     // Server-side password confirmation validation
     if (password !== confirm) {
-      console.log("[Register Action] Password mismatch:", {
-        password,
-        confirm,
-      });
+      // Never log the password or its confirmation.
+      console.log("[Register Action] Password mismatch");
       return { status: 400, error: "Passwords don't match" };
     }
 
