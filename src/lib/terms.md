@@ -1,6 +1,6 @@
 **DGEN WEB APPLICATION -- TERMS AND CONDITIONS**
 
-Effective Date: January 26, 2026
+Effective Date: December 17, 2026
 
 1\. Acceptance of Terms
 
@@ -11,7 +11,7 @@ understood, and agree to be legally bound by these Terms. If you do not
 agree to these Terms, you must immediately discontinue all use of the
 Web App.
 
-The Web App is operated by DGEN Technologies Inc., a corporation
+The Web App is operated by DGEN Financial Holdings Co, a corporation
 incorporated under the laws of the Province of British Columbia, Canada,
 and listed on the Canadian Securities Exchange (the "CSE"). DGEN
 reserves the right, in its sole discretion, to amend, update, or modify
@@ -487,8 +487,7 @@ even if advised of the possibility of such damages.
 
 14\. Indemnification
 
-You agree to indemnify, defend, and hold harmless DGEN Technologies
-Inc., its affiliates, and each of their respective directors, officers,
+You agree to indemnify, defend, and hold harmless DGEN Financial Holdings Co, its affiliates, and each of their respective directors, officers,
 employees, contractors, agents, licensors, service providers,
 successors, and assigns (collectively, the "Indemnified Parties") from
 and against any and all claims, demands, actions, proceedings,
@@ -578,7 +577,7 @@ accept these risks.
 
 **Money Services Business (MSB) Status and Regulatory Position**
 
-DGEN Technologies Inc. ("DGEN") is not registered, licensed, or
+DGEN Financial Holdings Co ("DGEN") is not registered, licensed, or
 authorized as a money services business ("MSB"), money services
 operator, money transmitter, payment institution, financial institution,
 or similar regulated entity under the laws of Canada, the United States,

@@ -34,6 +34,8 @@
     watchOnlyRegistration,
   } from "$lib/walletSetupPolicy";
   import WalletUnlock from "$comp/WalletUnlock.svelte";
+  import TermsReacceptModal from "$comp/TermsReacceptModal.svelte";
+  import { needsTermsAcceptance } from "$lib/termsAcceptance";
   import { warning } from "$lib/utils";
   import { t, locale, loading } from "$lib/translations";
   import { goto, afterNavigate, preloadData } from "$app/navigation";
@@ -69,6 +71,8 @@
   let walletSetup = $state(null);
   // Set while the wallet waits for the PIN (security review H1).
   let needsUnlock = $state(false);
+  // Set after the user accepts the updated Terms in this session.
+  let termsAcceptedNow = $state(false);
   let walletInitialized = $state(false); // Track if wallet has been initialized
   let railsUnsubscribe = null;
   // Announces receives the live event stream missed (see receiveWatch.ts).
@@ -966,6 +970,10 @@
 
 {#if browser}
   <!-- <Nostr /> --> <!-- NOSTR DISABLED -->
+{/if}
+
+{#if browser && user && !needsUnlock && !walletSetup && !termsAcceptedNow && needsTermsAcceptance(user)}
+  <TermsReacceptModal onAccepted={() => (termsAcceptedNow = true)} />
 {/if}
 
 {#if browser && user && needsUnlock}
