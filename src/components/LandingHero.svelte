@@ -1,13 +1,10 @@
 <script>
   import { browser } from "$app/environment";
   import { onMount } from "svelte";
-  import { fade, fly } from "svelte/transition";
 
-  let mounted = $state(false);
   let reduceFx = $state(false);
 
   onMount(() => {
-    mounted = true;
     if (browser) {
       const ua = navigator.userAgent || "";
       const platform = navigator.userAgentData?.platform || "";
@@ -253,10 +250,7 @@
   <!-- Content -->
   <div class="relative z-10 flex flex-col items-center justify-start px-4">
     <!-- Disclaimer -->
-    <div
-      class="dg-hero-chip text-center px-4 mt-24 sm:mt-28"
-      in:fly={{ y: 20, duration: 800, delay: 900 }}
-    >
+    <div class="dg-hero-chip text-center px-4 mt-24 sm:mt-28">
       <div class="dg-chip inline-block">
         <p class="font-medium text-sm sm:text-base">
           DGEN Wallet is in beta. We are still improving it, so start with small
@@ -264,122 +258,155 @@
         </p>
       </div>
     </div>
-    {#if mounted}
-      <!-- Logo with epic glow effect -->
-      <div class="relative" in:fade={{ duration: 800, delay: 200 }}>
-        <div class="relative pointer-events-none">
-          <div
-            class="absolute inset-0 bg-gradient-to-r from-dgen-aqua/30 to-dgen-cyan/30 blur-3xl opacity-40"
-          ></div>
-          <div
-            class="absolute inset-0 bg-gradient-to-r from-dgen-cyan/20 to-dgen-purple/20 blur-2xl opacity-20 scale-110 animate-pulse"
-          ></div>
-          <img
-            src="/images/dgen-logo-white.svg"
-            alt="DGEN Logo"
-            class="dg-hero-logo-img relative w-56 h-56 sm:w-64 sm:h-64 md:w-80 md:h-80 floating pointer-events-auto"
-          />
-        </div>
-        <!-- Lightning bolt positioned close under logo -->
-        <div
-          class="absolute left-1/2 transform -translate-x-1/2 pointer-events-none"
-          style="bottom: 1rem;"
-        >
-          <div class="relative inline-block sm:bottom-4">
-            <div
-              class="absolute inset-0 bg-yellow-400/30 blur-xl opacity-40 animate-pulse"
-            ></div>
-            <span
-              class="relative animate-pulse text-3xl sm:text-4xl md:text-5xl drop-shadow-2xl"
-              style="color: #ffd700; filter: drop-shadow(0 0 20px #ffd700);"
-              >⚡</span
-            >
-          </div>
-        </div>
+    <!-- Logo with a soft fog glow (radial gradients, no box edges) -->
+    <div class="relative">
+      <div class="relative pointer-events-none">
+        <div class="dg-hero-fog" aria-hidden="true"></div>
+        <img
+          src="/images/dgen-logo-white.svg"
+          alt="DGEN Logo"
+          class="dg-hero-logo-img relative w-56 h-56 sm:w-64 sm:h-64 md:w-80 md:h-80 floating pointer-events-auto"
+        />
       </div>
-
-      <!-- Headline -->
-      <h1
-        class="dg-hero-title mb-8 px-2 w-full text-center"
-        in:fly={{ y: 30, duration: 800, delay: 400 }}
-      >
-        Fintech For A New Generation
-      </h1>
-
-      <!-- Epic CTA Buttons -->
+      <!-- Lightning bolt positioned close under logo -->
       <div
-        class="flex flex-col sm:flex-row gap-4 sm:gap-6 mb-8 items-center justify-center w-full px-4 sm:px-0"
-        in:fly={{ y: 20, duration: 800, delay: 700 }}
+        class="absolute left-1/2 transform -translate-x-1/2 pointer-events-none"
+        style="bottom: 1rem;"
       >
-        <a
-          href="/register"
-          class="group w-full max-w-[320px] sm:w-auto sm:max-w-none"
-        >
-          <button
-            class="dg-cta-primary px-2 py-1 sm:px-8 sm:py-3 text-xs sm:text-lg font-bold relative overflow-hidden transition-all duration-300 w-full sm:w-auto"
-          >
-            <span class="relative z-10 flex items-center gap-2 sm:gap-3">
-              <iconify-icon
-                icon="ph:lightning-bold"
-                width="18"
-                class="animate-pulse sm:w-7"
-              ></iconify-icon>
-              Create Account
-              <iconify-icon
-                icon="ph:arrow-right-bold"
-                width="16"
-                class="group-hover:translate-x-1 sm:group-hover:translate-x-2 transition-transform sm:w-6"
-              ></iconify-icon>
-            </span>
-          </button>
-        </a>
-        <a
-          href="/login"
-          class="group w-full max-w-[320px] sm:w-auto sm:max-w-none"
-        >
-          <button
-            class="dg-cta-ghost px-2 py-1 sm:px-8 sm:py-3 text-xs sm:text-lg font-bold transition-all duration-300 w-full sm:w-auto"
-          >
-            <span class="flex items-center gap-2 sm:gap-3 whitespace-nowrap">
-              <iconify-icon
-                icon="ph:sign-in-bold"
-                width="18"
-                class="flex-shrink-0 sm:w-6"
-              ></iconify-icon>
-              Sign In
-              <iconify-icon
-                icon="ph:arrow-right-bold"
-                width="16"
-                class="group-hover:translate-x-1 sm:group-hover:translate-x-2 transition-transform flex-shrink-0 sm:w-5"
-              ></iconify-icon>
-            </span>
-          </button>
-        </a>
-      </div>
-
-      <!-- Feature badges moved below buttons -->
-      <div
-        class="dg-tagline-row flex flex-wrap justify-center items-center gap-4 mb-8 sm:mb-12 max-w-4xl px-2"
-        in:fly={{ y: 20, duration: 800, delay: 800 }}
-      >
-        <div
-          class="px-5 sm:px-7 py-4 sm:py-5 flex items-center min-h-[3.5rem] flex flex-col"
-        >
+        <div class="relative inline-block sm:bottom-4">
+          <div class="dg-bolt-fog" aria-hidden="true"></div>
           <span
-            class="dg-tagline font-medium text-base sm:text-xl whitespace-nowrap"
-            >Self custody Crypto, simple to use</span
+            class="relative animate-pulse text-3xl sm:text-4xl md:text-5xl drop-shadow-2xl"
+            style="color: #ffd700; filter: drop-shadow(0 0 20px #ffd700);"
+            >⚡</span
           >
         </div>
       </div>
-    {/if}
+    </div>
+
+    <!-- Headline -->
+    <h1 class="dg-hero-title mb-8 px-2 w-full text-center">
+      Fintech For A New Generation
+    </h1>
+
+    <!-- Epic CTA Buttons -->
+    <div
+      class="flex flex-col sm:flex-row gap-4 sm:gap-6 mb-8 items-center justify-center w-full px-4 sm:px-0"
+    >
+      <a
+        href="/register"
+        class="group w-full max-w-[320px] sm:w-auto sm:max-w-none"
+      >
+        <button
+          class="dg-cta-primary px-2 py-1 sm:px-8 sm:py-3 text-xs sm:text-lg font-bold relative overflow-hidden transition-all duration-300 w-full sm:w-auto"
+        >
+          <span class="relative z-10 flex items-center gap-2 sm:gap-3">
+            <iconify-icon
+              icon="ph:lightning-bold"
+              width="18"
+              class="animate-pulse sm:w-7"
+            ></iconify-icon>
+            Create Account
+            <iconify-icon
+              icon="ph:arrow-right-bold"
+              width="16"
+              class="group-hover:translate-x-1 sm:group-hover:translate-x-2 transition-transform sm:w-6"
+            ></iconify-icon>
+          </span>
+        </button>
+      </a>
+      <a
+        href="/login"
+        class="group w-full max-w-[320px] sm:w-auto sm:max-w-none"
+      >
+        <button
+          class="dg-cta-ghost px-2 py-1 sm:px-8 sm:py-3 text-xs sm:text-lg font-bold transition-all duration-300 w-full sm:w-auto"
+        >
+          <span class="flex items-center gap-2 sm:gap-3 whitespace-nowrap">
+            <iconify-icon
+              icon="ph:sign-in-bold"
+              width="18"
+              class="flex-shrink-0 sm:w-6"
+            ></iconify-icon>
+            Sign In
+            <iconify-icon
+              icon="ph:arrow-right-bold"
+              width="16"
+              class="group-hover:translate-x-1 sm:group-hover:translate-x-2 transition-transform flex-shrink-0 sm:w-5"
+            ></iconify-icon>
+          </span>
+        </button>
+      </a>
+    </div>
+
+    <!-- Feature badges moved below buttons -->
+    <div
+      class="dg-tagline-row flex flex-wrap justify-center items-center gap-4 mb-8 sm:mb-12 max-w-4xl px-2"
+    >
+      <div
+        class="px-5 sm:px-7 py-4 sm:py-5 flex items-center min-h-[3.5rem] flex flex-col"
+      >
+        <span
+          class="dg-tagline font-medium text-base sm:text-xl whitespace-nowrap"
+          >Self custody Crypto, simple to use</span
+        >
+      </div>
+    </div>
   </div>
 </div>
 
 <style>
+  /* Soft fog behind the logo. Radial gradients fade fully to transparent,
+     so the glow has no edges even when blur filters are switched off
+     (Android and reduced motion turn off the blur on pulsing elements). */
+  .dg-hero-fog {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 190%;
+    height: 190%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    background:
+      radial-gradient(
+        closest-side,
+        rgba(116, 235, 213, 0.13),
+        rgba(116, 235, 213, 0.06) 45%,
+        rgba(116, 235, 213, 0) 100%
+      ),
+      radial-gradient(
+        closest-side,
+        rgba(150, 136, 221, 0.06),
+        rgba(95, 229, 208, 0.03) 50%,
+        rgba(95, 229, 208, 0) 100%
+      );
+  }
+  /* Soft warm fog behind the lightning bolt */
+  .dg-bolt-fog {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 320%;
+    height: 320%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    background: radial-gradient(
+      closest-side,
+      rgba(250, 204, 21, 0.16),
+      rgba(250, 204, 21, 0.06) 45%,
+      rgba(250, 204, 21, 0) 100%
+    );
+  }
+
   /* Phone art is hidden on larger screens. The desktop art stays in the page
      (zero size) on phones so the phone art can reuse its shapes. */
   .dg-art-mobile {
     display: none;
+  }
+
+  /* The hero keeps one size: never animate width or height changes. */
+  .dg-hero-logo-img {
+    transition-property: opacity, visibility !important;
   }
   @media (max-width: 639px) {
     .dg-art-desktop {

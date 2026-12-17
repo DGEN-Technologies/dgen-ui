@@ -123,7 +123,15 @@
     // Tell the rest of the page that a card is waiting (hides the chat
     // launcher, adds bottom room, tightens the landing hero), and whether
     // it is actually on screen right now.
-    document.body.classList.toggle("dgen-install-pending", !!showBanner);
+    // Before the card decision is made (ready), keep an early mark set by
+    // install-capture.js so the landing hero does not resize.
+    const early =
+      !ready && document.body.hasAttribute("data-dgen-install-early");
+    document.body.classList.toggle(
+      "dgen-install-pending",
+      !!showBanner || early,
+    );
+    if (ready) document.body.removeAttribute("data-dgen-install-early");
     document.body.classList.toggle("dgen-install-open", !!visible);
     return () => {
       document.body.classList.remove("dgen-install-pending");
