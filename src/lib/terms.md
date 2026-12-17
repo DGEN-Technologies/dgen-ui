@@ -1,6 +1,6 @@
 **DGEN WEB APPLICATION -- TERMS AND CONDITIONS**
 
-Effective Date: January 26, 2026
+Effective Date: December 17, 2026
 
 1\. Acceptance of Terms
 

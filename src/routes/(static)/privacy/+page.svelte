@@ -12,7 +12,7 @@
   <h1 class="text-2xl md:text-3xl font-bold text-white mb-4">PRIVACY POLICY</h1>
 
   <p class="font-semibold text-white">
-    DGEN Financial Holdings Co<br />Last Updated: November 26, 2026
+    DGEN Financial Holdings Co<br />Last Updated: December 17, 2026
   </p>
 
   <p>
