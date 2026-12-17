@@ -12,11 +12,11 @@
   <h1 class="text-2xl md:text-3xl font-bold text-white mb-4">PRIVACY POLICY</h1>
 
   <p class="font-semibold text-white">
-    DGEN Technologies Corp.<br />Last Updated: [●]
+    DGEN Financial Holdings Co<br />Last Updated: November 26, 2026
   </p>
 
   <p>
-    This Privacy Policy explains how DGEN Technologies Corp. (“DGEN”, the
+    This Privacy Policy explains how DGEN Financial Holdings Co (“DGEN”, the
     “Company”, “we”, “our”, or “us”) collects, uses, discloses and safeguards
     personal information in connection with our services, including the DGEN
     Card, the DGEN Wallet and other DGEN apps, websites, mobile applications,
@@ -374,7 +374,8 @@
   <p>
     DGEN’s Privacy Officer is accountable for DGEN’s compliance with this
     Privacy Policy. Questions, requests for access or correction, and privacy
-    complaints may be sent to the Privacy Officer, DGEN Technologies Corp., at
+    complaints may be sent to the Privacy Officer, DGEN Financial Holdings Co,
+    at
     <a href="mailto:support@dgentech.io">support@dgentech.io</a>.
   </p>
 </article>
