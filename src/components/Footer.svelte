@@ -92,12 +92,23 @@
   </div>
 
   <div class="mt-12 pt-8 border-t border-white/5 text-center space-y-3">
-    <button
-      class="text-xs md:text-sm text-white/70 hover:text-white underline underline-offset-4 decoration-white/30 hover:decoration-white transition-colors"
-      onclick={() => goto("/terms")}
-    >
-      Terms & Conditions
-    </button>
+    <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+      <button
+        class="text-xs md:text-sm text-white/70 hover:text-white underline underline-offset-4 decoration-white/30 hover:decoration-white transition-colors"
+        onclick={() => goto("/terms")}
+      >
+        Terms & Conditions
+      </button>
+      <span aria-hidden="true" class="text-xs md:text-sm text-white/40"
+        >&middot;</span
+      >
+      <a
+        href="/privacy"
+        class="text-xs md:text-sm text-white/70 hover:text-white underline underline-offset-4 decoration-white/30 hover:decoration-white transition-colors"
+      >
+        Privacy Policy
+      </a>
+    </div>
     <p class="text-xs text-gray-500">
       © 2026 DGEN Technologies. All rights reserved.
     </p>
