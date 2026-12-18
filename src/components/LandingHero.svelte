@@ -268,20 +268,6 @@
           class="dg-hero-logo-img relative w-56 h-56 sm:w-64 sm:h-64 md:w-80 md:h-80 floating pointer-events-auto"
         />
       </div>
-      <!-- Lightning bolt positioned close under logo -->
-      <div
-        class="absolute left-1/2 transform -translate-x-1/2 pointer-events-none"
-        style="bottom: 1rem;"
-      >
-        <div class="relative inline-block sm:bottom-4">
-          <div class="dg-bolt-fog" aria-hidden="true"></div>
-          <span
-            class="relative animate-pulse text-3xl sm:text-4xl md:text-5xl drop-shadow-2xl"
-            style="color: #ffd700; filter: drop-shadow(0 0 20px #ffd700);"
-            >⚡</span
-          >
-        </div>
-      </div>
     </div>
 
     <!-- Headline -->
@@ -381,23 +367,6 @@
         rgba(95, 229, 208, 0) 100%
       );
   }
-  /* Soft warm fog behind the lightning bolt */
-  .dg-bolt-fog {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 320%;
-    height: 320%;
-    transform: translate(-50%, -50%);
-    pointer-events: none;
-    background: radial-gradient(
-      closest-side,
-      rgba(250, 204, 21, 0.16),
-      rgba(250, 204, 21, 0.06) 45%,
-      rgba(250, 204, 21, 0) 100%
-    );
-  }
-
   /* Phone art is hidden on larger screens. The desktop art stays in the page
      (zero size) on phones so the phone art can reuse its shapes. */
   .dg-art-mobile {
