@@ -147,7 +147,6 @@
   <meta property="og:description" content="An easy to use bitcoin web wallet" />
   <meta name="description" content="An easy to use bitcoin web wallet" />
 
-  <meta name="keywords" content="DGEN Wallet easy bitcoin web wallet" />
   <meta name="twitter:image" content={`${host}/images/logo.webp`} />
   <meta name="twitter:card" content="summary_large_image" />
   <meta property="og:url" content={host + pathname} />
