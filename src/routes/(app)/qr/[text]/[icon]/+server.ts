@@ -18,13 +18,9 @@ export async function GET({ params }) {
   if (!/^[A-Za-z0-9_-]+\.(png|svg|webp|jpg|jpeg|gif)$/.test(icon)) {
     return new Response("Not found", { status: 404 });
   }
-  // static/images first, then the static folder (icon.png lives there).
-  let logo;
-  try {
-    logo = await loadImage(`static/images/${icon}`);
-  } catch {
-    logo = await loadImage(`static/${icon}`);
-  }
+  // static/images holds the icons. icon.png (the accepted page logo) is a
+  // copy of assets/icon.png placed there.
+  const logo = await loadImage(`static/images/${icon}`);
   const logoSize = size * 0.3;
   ctx.drawImage(
     logo,

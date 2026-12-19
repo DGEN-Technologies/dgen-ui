@@ -6,6 +6,7 @@ import { redirect } from "@sveltejs/kit";
 import * as walletService from "$lib/walletService";
 import { adapters } from "$lib/rails";
 import { getSparkSdk } from "$lib/rails/spark";
+import { bareHostPath, safeSameSitePath } from "$lib/safeRedirect";
 
 export default async (s, host) => {
   if (!s) return;
@@ -26,10 +27,7 @@ export default async (s, host) => {
     }
     if (target && target.host.toLowerCase() === host.toLowerCase()) {
       const path = `${target.pathname}${target.search}${target.hash}`;
-      redirect(
-        307,
-        path.startsWith("/") && !path.startsWith("//") ? path : "/",
-      );
+      redirect(307, safeSameSitePath(path));
     }
     if (/^https?:\/\//i.test(t))
       redirect(307, `/send/lightning/${encodeURIComponent(t)}`);
@@ -37,7 +35,7 @@ export default async (s, host) => {
   }
   const bareHost = `${host.toLowerCase()}/`;
   if (t.toLowerCase().startsWith(bareHost)) {
-    redirect(307, `/${t.slice(bareHost.length)}`);
+    redirect(307, bareHostPath(t.slice(bareHost.length)));
   }
 
   if (t.includes("lightning=")) {
