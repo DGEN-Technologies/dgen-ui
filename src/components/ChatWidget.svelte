@@ -43,6 +43,13 @@
       /^\/[^/]+\/receive(\/|$)/.test($page.url.pathname),
   );
 
+  // Landing page: on short phones the launcher sits beside the hero logo,
+  // because its usual bottom corner covers Create Account or Sign In.
+  const landingPath = $derived($page.url.pathname === "/");
+  // Only park the launcher beside the logo while the hero is on screen.
+  // After the visitor scrolls down, it returns to its usual bottom corner.
+  let pageScrolled = $state(false);
+
   // Config
   const MAX_MESSAGE_LENGTH = 1000;
   const SEND_COOLDOWN_MS = 300;
@@ -330,6 +337,11 @@
 
   // Lifecycle - Initialize session and messages
   onMount(() => {
+    const onScroll = () => {
+      pageScrolled = window.scrollY > 40;
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
     // Validate apiBase once on mount
     try {
       const target = new URL(apiBase);
@@ -411,6 +423,7 @@
 
     return () => {
       mounted = false;
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("keydown", handleGlobalKeydown);
       vv?.removeEventListener("resize", updateViewport);
       vv?.removeEventListener("scroll", updateViewport);
@@ -463,6 +476,7 @@
 <button
   class="floating-button"
   class:chat-hide-on-phone-form={formPath && !isOpen}
+  class:chat-landing-short={landingPath && !isOpen && !pageScrolled}
   onclick={() => {
     toggleOpen();
     showPrompt = false;
@@ -781,6 +795,23 @@
     :global(body.dgen-get-started-open) .prompt-bubble {
       display: none;
     }
+  }
+
+  /* Short phones: the bottom corner launcher overlaps the landing page
+     Create Account or Sign In button, so park it on the right beside the
+     hero logo instead. */
+  @media (max-width: 768px) and (max-height: 760px) {
+    .floating-button.chat-landing-short {
+      top: 240px;
+      bottom: auto;
+      right: 8px;
+    }
+  }
+
+  /* FAQ page: the launcher sits in the reserved Back bar at the bottom,
+     level with the Back button, so it never covers a question. */
+  :global(body.dgen-faq-open) .floating-button {
+    bottom: calc(18px + var(--widget-safe-bottom));
   }
 
   /* Hide the launcher while the install card is on screen or waiting for
