@@ -1,3 +1,5 @@
 # The wallet is not meant for search engines.
+# Crawling is allowed so search engines can read the page and see noindex.
+# Indexing is blocked by noindex (the X-Robots-Tag header and the meta robots tag).
 User-agent: *
-Disallow: /
+Allow: /
