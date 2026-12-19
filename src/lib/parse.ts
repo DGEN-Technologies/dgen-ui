@@ -13,8 +13,32 @@ export default async (s, host) => {
   let invoice;
   let user;
 
-  if (t.startsWith("http")) redirect(307, t);
-  if (t.startsWith(host)) redirect(307, `http://${t}`);
+  // Never send the browser to another site from a wallet link (security
+  // review M6). A link to this wallet continues on this wallet, as a path on
+  // the same origin. Any other web link is only treated as an LNURL payment
+  // link and stays on the Lightning send screen.
+  if (/^https?:\/\//i.test(t) || t.startsWith("//")) {
+    let target: URL | null = null;
+    try {
+      target = new URL(t.startsWith("//") ? `https:${t}` : t);
+    } catch {
+      target = null;
+    }
+    if (target && target.host.toLowerCase() === host.toLowerCase()) {
+      const path = `${target.pathname}${target.search}${target.hash}`;
+      redirect(
+        307,
+        path.startsWith("/") && !path.startsWith("//") ? path : "/",
+      );
+    }
+    if (/^https?:\/\//i.test(t))
+      redirect(307, `/send/lightning/${encodeURIComponent(t)}`);
+    redirect(307, "/send");
+  }
+  const bareHost = `${host.toLowerCase()}/`;
+  if (t.toLowerCase().startsWith(bareHost)) {
+    redirect(307, `/${t.slice(bareHost.length)}`);
+  }
 
   if (t.includes("lightning=")) {
     const url = new URL(t);

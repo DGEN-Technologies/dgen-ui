@@ -82,7 +82,7 @@ window.addEventListener('load', async () => {
 				type: 'lightning',
 				webhook: \`https://${url.host}/api/shopify/\${Shopify.checkout.order_id}\`
 			},
-			user: { username: '${username}' }
+			user: { username: ${JSON.stringify(username)} }
 		})
 	})
 		.then(function (response) {
