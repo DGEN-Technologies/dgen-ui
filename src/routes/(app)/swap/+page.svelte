@@ -144,6 +144,13 @@
     clearInterval(pollTimer);
   });
 
+  // Tells the chat launcher that a Swap screen is open, so on phones it can
+  // be hidden instead of covering the content.
+  $effect(() => {
+    document.body.classList.add("dgen-swap-open");
+    return () => document.body.classList.remove("dgen-swap-open");
+  });
+
   function start(m: SwapMode, f: Flavor = "swap") {
     mode = m;
     flavor = f;
@@ -386,7 +393,7 @@
         : mode === "in"
           ? "Swap into DGEN"
           : mode === "any"
-            ? "Swap any coin"
+            ? "Swap 2,500+ coins"
             : "Swap from DGEN",
   );
 
@@ -461,7 +468,7 @@
           class="text-dgen-purple"
         ></iconify-icon>
         <div class="font-bold mt-2">Private Send</div>
-        <div class="text-xs opacity-70">Pay anyone in any coin, no account</div>
+        <div class="text-xs opacity-70">Pay in 2,500+ coins, no account</div>
       </button>
     </div>
 
@@ -498,8 +505,8 @@
         <iconify-icon icon="ph:arrows-left-right-bold" width="22"
         ></iconify-icon>
         <span class="flex flex-col"
-          ><span class="font-semibold">Swap any coin to any coin</span><span
-            class="text-xs opacity-70">Thousands of coins and networks</span
+          ><span class="font-semibold">Swap 2,500+ coins</span><span
+            class="text-xs opacity-70">Across 200+ blockchains</span
           ></span
         >
       </button>

@@ -795,6 +795,13 @@
     :global(body.dgen-get-started-open) .prompt-bubble {
       display: none;
     }
+
+    /* Swap screens: hide the launcher on phones so it never covers an
+       option row, an input or the Continue button. */
+    :global(body.dgen-swap-open) .floating-button,
+    :global(body.dgen-swap-open) .prompt-bubble {
+      display: none;
+    }
   }
 
   /* Short phones: the bottom corner launcher overlaps the landing page
