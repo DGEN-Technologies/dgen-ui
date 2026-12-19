@@ -341,7 +341,8 @@ export async function buyBitcoinWithMoonpay(
     },
     ...(redirectUrl ? { redirectUrl } : {}),
   });
-  if (!res?.url) throw new Error("MoonPay did not return a checkout link");
+  if (!res?.url)
+    throw new Error("The payment provider did not return a checkout link");
   return res.url;
 }
 

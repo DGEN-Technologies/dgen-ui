@@ -1,6 +1,6 @@
 {
   "name": "dgen-ui",
-  "version": "2.6.19",
+  "version": "2.6.20",
   "devDependencies": {
     "@capacitor/android": "^7.6.9",
     "@capacitor/assets": "^3.0.5",

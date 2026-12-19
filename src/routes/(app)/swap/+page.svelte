@@ -144,6 +144,13 @@
     clearInterval(pollTimer);
   });
 
+  // Tells the chat launcher that a Swap screen is open, so on phones it can
+  // be hidden instead of covering the content.
+  $effect(() => {
+    document.body.classList.add("dgen-swap-open");
+    return () => document.body.classList.remove("dgen-swap-open");
+  });
+
   function start(m: SwapMode, f: Flavor = "swap") {
     mode = m;
     flavor = f;
@@ -386,7 +393,7 @@
         : mode === "in"
           ? "Swap into DGEN"
           : mode === "any"
-            ? "Swap any coin"
+            ? "Swap 2,500+ coins"
             : "Swap from DGEN",
   );
 
@@ -395,12 +402,12 @@
 </script>
 
 <div
-  class="flex flex-col w-full max-w-xl mx-auto p-4 pb-16"
+  class="swap-page flex flex-col w-full max-w-xl mx-auto p-4"
   data-testid="swap-page"
 >
-  <div class="flex items-center mb-4">
+  <div class="swap-head flex items-center gap-2 mb-4">
     <button
-      class="btn btn-circle btn-ghost mr-2"
+      class="btn btn-circle btn-ghost"
       onclick={() => {
         if (view === "home") back();
         else {
@@ -412,9 +419,11 @@
     >
       <iconify-icon icon="ph:arrow-left-bold" width="24"></iconify-icon>
     </button>
-    <h1 class="text-2xl font-bold">{view === "home" ? "Swap" : title}</h1>
+    <h1 class="swap-title flex-1 min-w-0 text-2xl font-bold">
+      {view === "home" ? "Swap" : title}
+    </h1>
     <button
-      class="btn btn-ghost btn-sm ml-auto"
+      class="btn btn-circle btn-ghost"
       aria-label="How swaps work"
       onclick={() => (showInfo = true)}
     >
@@ -459,7 +468,7 @@
           class="text-dgen-purple"
         ></iconify-icon>
         <div class="font-bold mt-2">Private Send</div>
-        <div class="text-xs opacity-70">Pay anyone in any coin, no account</div>
+        <div class="text-xs opacity-70">Pay in 2,500+ coins, no account</div>
       </button>
     </div>
 
@@ -496,8 +505,8 @@
         <iconify-icon icon="ph:arrows-left-right-bold" width="22"
         ></iconify-icon>
         <span class="flex flex-col"
-          ><span class="font-semibold">Swap any coin to any coin</span><span
-            class="text-xs opacity-70">Thousands of coins and networks</span
+          ><span class="font-semibold">Swap 2,500+ coins</span><span
+            class="text-xs opacity-70">Across 200+ blockchains</span
           ></span
         >
       </button>
@@ -551,7 +560,7 @@
       <!-- From -->
       <div class="glass rounded-2xl p-4">
         <div class="text-xs opacity-70 mb-1">You send</div>
-        <div class="flex gap-2 items-center">
+        <div class="swap-amount-row flex gap-2 items-center">
           <input
             class="input input-bordered flex-1 min-w-0 bg-black/40 text-lg"
             inputmode="decimal"
@@ -597,8 +606,11 @@
         <div class="text-xs opacity-70 mb-1">
           {flavor === "private" ? "They receive" : "You receive"} (estimate)
         </div>
-        <div class="flex gap-2 items-center">
-          <div class="flex-1 text-lg font-semibold" data-testid="swap-receive">
+        <div class="swap-amount-row flex gap-2 items-center">
+          <div
+            class="flex-1 min-w-0 text-lg font-semibold"
+            data-testid="swap-receive"
+          >
             {#if quoting}
               <span class="loading loading-dots loading-sm"></span>
             {:else if chosen}
@@ -757,7 +769,7 @@
       {/if}
 
       <button
-        class="btn bg-dgen-aqua text-black hover:bg-dgen-aqua/80 border-0 rounded-xl h-14 text-base font-bold disabled:opacity-40"
+        class="swap-primary btn bg-dgen-aqua text-black hover:bg-dgen-aqua/80 border-0 rounded-xl h-14 text-base font-bold mt-1"
         data-testid="swap-continue"
         disabled={!canReview || busy}
         onclick={review}
@@ -796,7 +808,7 @@
       </div>
       <div class="text-xs opacity-60">Swap ID {exchange.id}</div>
       <button
-        class="btn bg-dgen-aqua text-black hover:bg-dgen-aqua/80 border-0 rounded-xl h-14 text-base font-bold"
+        class="swap-primary btn bg-dgen-aqua text-black hover:bg-dgen-aqua/80 border-0 rounded-xl h-14 text-base font-bold"
         data-testid="swap-confirm"
         disabled={busy || paid}
         onclick={payNow}
@@ -941,3 +953,55 @@
     </div>
   </div>
 {/if}
+
+<style>
+  /* Leave room under the last control so the floating chat button never
+     covers the address field or the Continue button when scrolled down. */
+  .swap-page {
+    padding-bottom: calc(13rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* The global .btn is full width (btn-block) and does not shrink, so the
+     info button took the whole header row, pushed the page wider than the
+     phone screen and squeezed the title onto several lines. The coin
+     buttons beside the amounts did the same to the amount box. Keep these
+     buttons at their natural size. */
+  .swap-head > .btn {
+    width: 3rem;
+    height: 3rem;
+    min-height: 3rem;
+    flex: 0 0 auto;
+  }
+  .swap-title {
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 380px) {
+    .swap-title {
+      font-size: 1.35rem;
+    }
+  }
+  .swap-amount-row > .btn {
+    width: auto;
+    min-width: 5.5rem;
+    flex: 0 0 auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .swap-amount-row > input {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: auto;
+  }
+
+  /* daisyUI paints disabled buttons grey with faint text, which made
+     Continue almost invisible on the dark background. Keep the aqua
+     colour, softened, with clearly readable dark text. */
+  .swap-primary:disabled,
+  .swap-primary[disabled] {
+    background-color: rgba(116, 235, 213, 0.38) !important;
+    color: rgba(6, 20, 18, 0.85) !important;
+    opacity: 1 !important;
+    border-color: transparent !important;
+  }
+</style>

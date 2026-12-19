@@ -25,7 +25,7 @@
         "Wallet Encryption. Non-custodial - You control your keys, so you don’t have to trust a 3rd party to hold your keys for you.",
       icon: "ph:shield-check-bold",
       color: "green",
-      stats: ["256-bit", "Multi-sig", "Biometric"],
+      stats: ["Self-custody", "PIN lock", "2FA"],
       visual: "🔒",
     },
     {
