@@ -1,6 +1,6 @@
 {
   "name": "dgen-ui",
-  "version": "2.6.20",
+  "version": "2.6.21",
   "devDependencies": {
     "@capacitor/android": "^7.6.9",
     "@capacitor/assets": "^3.0.5",
@@ -32,7 +32,7 @@
     "glob": "^11.0.3",
     "html5-qrcode": "^2.3.8",
     "iconify-icon": "^3.0.2",
-    "js-cookie": "^3.0.5",
+    "js-cookie": "^3.0.8",
     "jsdom": "^27.0.0",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
@@ -46,7 +46,7 @@
     "qrcode-base64": "^1.0.1",
     "rollup": "^4.52.5",
     "screenfull": "^6.0.2",
-    "svelte": "^5.41.4",
+    "svelte": "^5.61.1",
     "svelte-adapter-bun": "^1.0.1",
     "svelte-confetti": "^2.3.2",
     "svelte-dnd-action": "^0.9.65",
@@ -59,13 +59,13 @@
     "typescript": "^5.9.3",
     "uint8array-extras": "^1.5.0",
     "unique-names-generator": "^4.7.1",
-    "uuid": "^13.0.0",
+    "uuid": "^13.0.2",
     "vite": "^7.1.12",
     "vite-plugin-node-polyfills": "^0.24.0",
     "vite-plugin-top-level-await": "^1.6.0",
     "vite-plugin-wasm": "^3.5.0",
     "vitest": "^4.1.12",
-    "ws": "^8.18.3"
+    "ws": "^8.23.4"
   },
   "scripts": {
     "dev": "vite dev --host 0.0.0.0",

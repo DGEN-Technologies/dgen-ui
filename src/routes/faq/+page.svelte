@@ -33,6 +33,11 @@
 <div class="faq-page">
   <div class="faq-scroll">
     <FAQ />
+    <!-- Footer disclaimer at the end of the questions, above the Back bar. -->
+    <div class="faq-disclaimer">
+      <p>&copy; 2026 DGEN Technologies Corp. All rights reserved.</p>
+      <p>DGEN never gives financial advice.</p>
+    </div>
   </div>
   <div class="faq-back-bar z-10 flex justify-center pointer-events-none px-4">
     <button
@@ -66,5 +71,23 @@
     flex: 0 0 auto;
     padding-top: 12px;
     padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .faq-disclaimer {
+    margin: 0 16px;
+    padding: 24px 8px 32px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    text-align: center;
+  }
+
+  .faq-disclaimer p {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: rgb(107, 114, 128);
+  }
+
+  .faq-disclaimer p + p {
+    margin-top: 8px;
   }
 </style>
