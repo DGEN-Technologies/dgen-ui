@@ -2,7 +2,6 @@ import { browser } from "$app/environment";
 import { goto } from "$app/navigation";
 import { page } from "$app/stores";
 import { PUBLIC_DGEN_NETWORK, PUBLIC_DGEN_URL } from "$env/static/public";
-import { bytesToHex } from "@noble/hashes/utils";
 import { fail as svelteFail, redirect } from "@sveltejs/kit";
 import { toast } from "@zerodevx/svelte-toast";
 import {
@@ -11,7 +10,6 @@ import {
   differenceInMinutes,
   differenceInSeconds,
 } from "date-fns";
-import { decrypt } from "nostr-tools/nip49";
 import { get as getStore } from "svelte/store";
 
 export function scroll(section: any) {
@@ -351,15 +349,9 @@ export const login = async (
   cookies.set("username", user.username, { ...opts, httpOnly: false });
   cookies.set("token", token, opts);
 
-  if (u.nsec) {
-    try {
-      cookies.set("sk", bytesToHex(decrypt(u.nsec, user.password)), {
-        ...opts,
-        httpOnly: false,
-        sameSite: "lax",
-      });
-    } catch (e) {}
-  }
+  // The Nostr secret key is no longer kept in a script-readable cookie
+  // (security review M3). Nostr is disabled and nothing reads that cookie.
+  cookies.delete("sk", { path: "/" });
 };
 
 export const auth = (cookies) => ({
@@ -648,7 +640,6 @@ export const register = async (
   fetchFn = fetch,
 ) => {
   let error;
-  let sk;
   let registrationSuccessful = false;
 
   try {
@@ -673,8 +664,7 @@ export const register = async (
       throw new Error(message || text);
     }
 
-    const result = await response.json();
-    sk = result.sk;
+    await response.json();
     registrationSuccessful = true;
     console.log("[Register Utils] Registration successful");
   } catch (e) {
@@ -713,17 +703,8 @@ export const register = async (
       }
     }
 
-    // Set the signing key cookie for the new user
-    if (sk) {
-      const expires = new Date();
-      expires.setSeconds(expires.getSeconds() + 21000000);
-      cookies.set("sk", sk, {
-        path: "/",
-        expires,
-        httpOnly: false,
-        sameSite: "lax",
-      });
-    }
+    // The Nostr secret key is no longer kept in a script-readable cookie
+    // (security review M3).
   }
 
   // Registration and login both successful
