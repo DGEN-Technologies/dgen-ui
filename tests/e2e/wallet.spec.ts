@@ -167,7 +167,7 @@ test("swap: native screen loads coins with no third-party frame", async () => {
   for (const name of [
     /Swap BTC to another coin/,
     /Swap another coin into BTC/,
-    /Swap any coin to any coin/,
+    /Swap 2,500\+ coins/,
   ])
     await expect(page.getByRole("button", { name })).toBeVisible();
 });
