@@ -1,6 +1,14 @@
 <script>
   import { goto } from "$app/navigation";
+  import { onMount } from "svelte";
   import FAQ from "$comp/FAQ.svelte";
+
+  // Lets the chat launcher sit inside the reserved Back bar at the bottom,
+  // so it never covers a question.
+  onMount(() => {
+    document.body.classList.add("dgen-faq-open");
+    return () => document.body.classList.remove("dgen-faq-open");
+  });
 </script>
 
 <svelte:head>
@@ -20,16 +28,43 @@
   <meta property="og:type" content="website" />
 </svelte:head>
 
-<FAQ />
-<div
-  class="fixed bottom-6 left-0 right-0 z-10 flex justify-center pointer-events-none px-4"
->
-  <button
-    class="glass border-2 border-white/60 hover:border-white/90 hover:bg-white/30 shadow-2xl hover:shadow-white/20 rounded-full px-8 py-3 font-bold text-lg transition-all pointer-events-auto flex items-center gap-3"
-    style="box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);"
-    onclick={() => goto("/")}
-  >
-    <iconify-icon icon="ph:arrow-left-bold" width="24"></iconify-icon>
-    <span>Back</span>
-  </button>
+<!-- The questions scroll inside their own area, which ends above the Back
+     bar, so the floating Back button never covers a question or header. -->
+<div class="faq-page">
+  <div class="faq-scroll">
+    <FAQ />
+  </div>
+  <div class="faq-back-bar z-10 flex justify-center pointer-events-none px-4">
+    <button
+      class="glass border-2 border-white/60 hover:border-white/90 hover:bg-white/30 shadow-2xl hover:shadow-white/20 rounded-full px-8 py-3 font-bold text-lg transition-all pointer-events-auto flex items-center gap-3"
+      style="box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);"
+      onclick={() => goto("/")}
+    >
+      <iconify-icon icon="ph:arrow-left-bold" width="24"></iconify-icon>
+      <span>Back</span>
+    </button>
+  </div>
 </div>
+
+<style>
+  .faq-page {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .faq-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .faq-back-bar {
+    flex: 0 0 auto;
+    padding-top: 12px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+</style>
