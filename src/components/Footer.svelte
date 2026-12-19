@@ -110,7 +110,8 @@
       </a>
     </div>
     <p class="text-xs text-gray-500">
-      © 2026 DGEN Financial Holdings Co. All rights reserved.
+      © 2026 DGEN Technologies Corp. All rights reserved.
     </p>
+    <p class="text-xs text-gray-500">DGEN never gives financial advice.</p>
   </div>
 </footer>

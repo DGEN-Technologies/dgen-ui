@@ -49,9 +49,8 @@
       number: "04",
       title: "Grow Your Crypto",
       time: "",
-      description:
-        "Buy Crypto, manage multiple wallets, and explore advanced features as you learn.",
-      mobileDescription: "Buy Crypto and explore advanced features.",
+      description: "Buy Bitcoin and explore more features as you learn.",
+      mobileDescription: "Buy Bitcoin and explore more features.",
       icon: "ph:trending-up-bold",
       action: "Explore advanced features",
       visual: "📈",

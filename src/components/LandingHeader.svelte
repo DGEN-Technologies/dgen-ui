@@ -41,7 +41,7 @@
         <a href="/" aria-label="DGEN home" class="block">
           <img
             src="/images/dgen-logo-white.svg"
-            alt="DGEN Technologies"
+            alt="DGEN Technologies Corp."
             class="dg-nav-logo"
           />
         </a>

@@ -245,8 +245,8 @@
         <div class="text-gray-300">Purchase Bitcoin with fiat currency</div>
         {#if step === "input"}
           <div class="text-sm text-yellow-400 mt-2">
-            You'll be taken to MoonPay to pay by card, Apple Pay or bank. Your
-            Bitcoin arrives in this wallet.
+            You'll be taken to our payment provider to pay by card, Apple Pay or
+            bank. Your Bitcoin arrives in this wallet.
           </div>
         {/if}
       </div>
@@ -503,7 +503,8 @@
           </div>
 
           <div class="text-xs text-gray-400 text-center">
-            You will be redirected to Moonpay to complete your purchase
+            You will be redirected to our payment provider to complete your
+            purchase.
           </div>
         </div>
 
