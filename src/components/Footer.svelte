@@ -110,7 +110,7 @@
       </a>
     </div>
     <p class="text-xs text-gray-500">
-      © 2026 DGEN Technologies. All rights reserved.
+      © 2026 DGEN Financial Holdings Co. All rights reserved.
     </p>
   </div>
 </footer>
