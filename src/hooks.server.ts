@@ -1,4 +1,9 @@
 import type { Handle } from "@sveltejs/kit";
+import {
+  filterPublicEnvInHtml,
+  filterPublicEnvInScript,
+  isPublicEnvScript,
+} from "$lib/publicEnvFilter";
 
 export const handle: Handle = async ({ event, resolve }) => {
   // During SSR in Netlify, ensure fetch can use relative URLs properly
@@ -14,9 +19,33 @@ export const handle: Handle = async ({ event, resolve }) => {
     };
   }
 
-  const response = await resolve(event);
-  return withSecurityHeaders(response);
+  const response = await resolve(event, {
+    transformPageChunk: ({ html }) => filterPublicEnvInHtml(html),
+  });
+  return withSecurityHeaders(
+    await filterEnvScript(event.url.pathname, response),
+  );
 };
+
+/** Keeps unused public settings out of the SvelteKit settings scripts. */
+async function filterEnvScript(
+  pathname: string,
+  response: Response,
+): Promise<Response> {
+  if (!isPublicEnvScript(pathname) || response.status !== 200) return response;
+  try {
+    const body = await response.clone().text();
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+    headers.delete("etag");
+    return new Response(filterPublicEnvInScript(body), {
+      status: response.status,
+      headers,
+    });
+  } catch {
+    return response;
+  }
+}
 
 /**
  * Security headers on every page and API answer. netlify.toml's [[headers]]
