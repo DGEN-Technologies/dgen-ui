@@ -256,8 +256,8 @@
         <div class="text-gray-300">Purchase Bitcoin with fiat currency</div>
         {#if step === "input"}
           <div class="text-sm text-yellow-400 mt-2">
-            You'll be taken to our payment provider to pay by card, Apple Pay or
-            bank. Your Bitcoin arrives in this wallet.
+            You'll be taken to our payment provider to pay by card. Your Bitcoin
+            arrives in this wallet.
           </div>
         {/if}
       </div>
