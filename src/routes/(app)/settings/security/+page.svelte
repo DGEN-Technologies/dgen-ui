@@ -643,7 +643,11 @@
     <h2
       class="text-lg sm:text-xl lg:text-2xl font-bold gradient-text flex items-center gap-2 lg:gap-3"
     >
-      <iconify-icon icon="ph:shield-check-bold" width="22" class="lg:w-32"
+      <iconify-icon
+        icon="ph:shield-check-bold"
+        width="24"
+        height="24"
+        class="flex-shrink-0 text-dgen-aqua"
       ></iconify-icon>
       Access & Security
     </h2>

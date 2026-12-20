@@ -1298,40 +1298,53 @@
             </div>
           {/if}
 
-          <div class="grid grid-cols-1 gap-2 px-2 pt-2">
+          <div class="flex flex-col gap-3 px-1 pt-3">
             <button
               type="button"
-              class="btn glass border-2 border-yellow-400/40 hover:border-yellow-400 justify-start gap-3"
+              class="w-full min-h-[58px] px-4 py-3.5 rounded-2xl glass border border-yellow-400/40 hover:border-yellow-400/80 hover:bg-white/10 transition-colors flex items-center justify-start gap-3.5 text-left"
               onclick={() => setType(types.lightning)}
             >
               <iconify-icon
                 icon="ph:lightning-fill"
-                class="text-yellow-300"
-                width="20"
+                class="text-yellow-300 flex-shrink-0"
+                width="22"
               ></iconify-icon>
-              <span class="flex flex-col items-start">
-                <span class="font-semibold">Add amount</span>
+              <span class="flex flex-col items-start leading-snug min-w-0">
+                <span class="font-semibold text-white text-sm sm:text-base"
+                  >Add amount</span
+                >
                 <span class="text-xs text-white/60 font-normal"
-                  >Make a Lightning invoice for an exact amount</span
+                  >Request an exact amount</span
                 >
               </span>
             </button>
             <button
               type="button"
-              class="btn glass border-2 border-orange-400/40 hover:border-orange-400 justify-start gap-3"
+              class="w-full min-h-[54px] px-4 py-3.5 rounded-2xl glass border border-orange-400/40 hover:border-orange-400/80 hover:bg-white/10 transition-colors flex items-center justify-start gap-3.5 text-left"
               onclick={openBitcoinAddress}
             >
-              <iconify-icon icon="cryptocurrency:btc" width="20"></iconify-icon>
-              <span class="font-semibold">Bitcoin address</span>
+              <iconify-icon
+                icon="cryptocurrency:btc"
+                class="flex-shrink-0"
+                width="22"
+              ></iconify-icon>
+              <span class="font-semibold text-white text-sm sm:text-base"
+                >Bitcoin address</span
+              >
             </button>
             <button
               type="button"
-              class="btn glass border-2 border-blue-400/40 hover:border-blue-400 justify-start gap-3"
+              class="w-full min-h-[54px] px-4 py-3.5 rounded-2xl glass border border-blue-400/40 hover:border-blue-400/80 hover:bg-white/10 transition-colors flex items-center justify-start gap-3.5 text-left"
               onclick={openLiquid}
             >
-              <iconify-icon icon="ph:drop-fill" class="text-blue-300" width="20"
+              <iconify-icon
+                icon="ph:drop-fill"
+                class="text-blue-300 flex-shrink-0"
+                width="22"
               ></iconify-icon>
-              <span class="font-semibold">Liquid (L-BTC / USDt)</span>
+              <span class="font-semibold text-white text-sm sm:text-base"
+                >Liquid (L-BTC / USDt)</span
+              >
             </button>
           </div>
 

@@ -1172,4 +1172,9 @@
       margin-right: 0;
     }
   }
+
+  :global(body.hide-chat-widget) .floating-button,
+  :global(body.hide-chat-widget) .prompt-bubble {
+    display: none !important;
+  }
 </style>

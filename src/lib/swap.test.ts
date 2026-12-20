@@ -6,10 +6,16 @@ import * as utils from "$lib/utils";
 import {
   addressOk,
   bestOutQuote,
+  quoteWithLimits,
   createSwap,
   getCardAddress,
   getHistory,
+  isOpenSwapStatus,
+  pollDelayMs,
+  refreshOpenHistory,
+  shouldListSwap,
   preciseBtcToSats,
+  formatSwapLimit,
   saveHistory,
   searchCurrencies,
   setCardAddress,
@@ -133,6 +139,34 @@ describe("quotes", () => {
         .mock.calls.every(([u]) => String(u).includes("routingType=private")),
     ).toBe(true);
   });
+  it("bestOutQuote probes partner minimum when small amount returns no quotes", async () => {
+    vi.mocked(utils.get).mockImplementation(async (url: string) => {
+      if (url.includes("amount=0.00005")) return [];
+      return [q({ min: 0.0005, max: 1.5 })];
+    });
+    const res = await bestOutQuote(
+      { code: "usdt", network: "trx" },
+      0.00005,
+      "private",
+    );
+    expect(res.quotes).toEqual([]);
+    expect(res.limits).toEqual({ min: 0.0005, max: 1.5 });
+  });
+
+  it("quoteWithLimits probes partner minimum when coin-to-BTC small amount returns empty", async () => {
+    vi.mocked(utils.get).mockImplementation(async (url: string) => {
+      if (url.includes("amount=1&")) return [];
+      return [q({ min: 25, max: 50000 })];
+    });
+    const res = await quoteWithLimits(
+      { code: "usdc", network: "sol" },
+      { code: "btc", network: "btc" },
+      1,
+      "public",
+    );
+    expect(res.quotes).toEqual([]);
+    expect(res.limits).toEqual({ min: 25, max: 50000 });
+  });
 });
 
 describe("createSwap", () => {
@@ -231,5 +265,96 @@ describe("saved on this device", () => {
       ),
     ).toBe(true);
     expect(STOP_POLLING.has("waiting")).toBe(false);
+  });
+});
+
+describe("formatSwapLimit", () => {
+  it("rounds a BTC minimum up to 6 decimals and shows sats", () => {
+    expect(formatSwapLimit(0.00004528399534221762, "btc")).toBe(
+      "0.000046 BTC (about 4,600 sats)",
+    );
+    expect(formatSwapLimit(0.000046, "BTC")).toBe(
+      "0.000046 BTC (about 4,600 sats)",
+    );
+    expect(formatSwapLimit(0.00004528399534221762, "lbtc")).toBe(
+      "0.000046 LBTC (about 4,600 sats)",
+    );
+  });
+
+  it("rounds a stablecoin minimum up to 2 decimals", () => {
+    expect(formatSwapLimit(2.1006491005720767, "usdc")).toBe("2.11 USDC");
+    expect(formatSwapLimit(2.1, "usdt")).toBe("2.10 USDT");
+    expect(formatSwapLimit(5, "dai")).toBe("5.00 DAI");
+  });
+
+  it("rounds other coins up by size and strips trailing zeros", () => {
+    expect(formatSwapLimit(12.341, "eth")).toBe("12.35 ETH");
+    expect(formatSwapLimit(0.12341, "sol")).toBe("0.1235 SOL");
+    expect(formatSwapLimit(0.0012341, "xrp")).toBe("0.001235 XRP");
+    expect(formatSwapLimit(15, "eth")).toBe("15 ETH");
+  });
+
+  it("rounds a maximum down so the shown number is never above the limit", () => {
+    expect(formatSwapLimit(1.2345678, "btc", "down")).toBe(
+      "1.234567 BTC (about 123,456,700 sats)",
+    );
+    expect(formatSwapLimit(2.109, "usdc", "down")).toBe("2.10 USDC");
+  });
+});
+
+describe("swap status refresh and recent list", () => {
+  const item = (id: string, status: string) => ({
+    id,
+    mode: "out" as const,
+    from: "BTC",
+    to: "USDC",
+    fromAmount: 1,
+    toAmount: 2,
+    destination: "d",
+    status,
+    createdAt: "",
+  });
+
+  it("polls every 3.5 seconds for the first 2 minutes, then every 9 seconds", () => {
+    expect(pollDelayMs(0)).toBe(3_500);
+    expect(pollDelayMs(119_999)).toBe(3_500);
+    expect(pollDelayMs(120_000)).toBe(9_000);
+    expect(pollDelayMs(600_000)).toBe(9_000);
+  });
+
+  it("lists in-wallet swaps only after payment, and deposit swaps right away", () => {
+    expect(shouldListSwap("out", false)).toBe(false);
+    expect(shouldListSwap("out", true)).toBe(true);
+    expect(shouldListSwap("in", false)).toBe(true);
+    expect(shouldListSwap("any", false)).toBe(true);
+  });
+
+  it("knows which saved swaps can still change", () => {
+    expect(isOpenSwapStatus("waiting")).toBe(true);
+    expect(isOpenSwapStatus("sending")).toBe(true);
+    expect(isOpenSwapStatus("finished")).toBe(false);
+    expect(isOpenSwapStatus("expired")).toBe(false);
+  });
+
+  it("refreshes and stores the status of unfinished saved swaps only", async () => {
+    saveHistory("carol", item("done", "finished"));
+    saveHistory("carol", item("open", "waiting"));
+    vi.mocked(utils.get).mockImplementation(async (url: string) => {
+      expect(url).toContain("/swap/exchange/open");
+      return { id: "open", status: "finished" };
+    });
+    const list = await refreshOpenHistory("carol");
+    expect(vi.mocked(utils.get)).toHaveBeenCalledTimes(1);
+    expect(list.find((x) => x.id === "open")?.status).toBe("finished");
+    expect(getHistory("carol").find((x) => x.id === "open")?.status).toBe(
+      "finished",
+    );
+  });
+
+  it("keeps the last known status when a refresh fails", async () => {
+    saveHistory("dave", item("open", "confirming"));
+    vi.mocked(utils.get).mockRejectedValue(new Error("offline"));
+    const list = await refreshOpenHistory("dave");
+    expect(list[0].status).toBe("confirming");
   });
 });
