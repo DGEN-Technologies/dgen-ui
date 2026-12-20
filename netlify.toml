@@ -69,3 +69,12 @@
 [context.branch-deploy]
   environment = { NODE_ENV = "production" }
 
+
+# Keep unused public settings out of the SvelteKit settings scripts.
+[[edge_functions]]
+  path = "/_app/env.js"
+  function = "public-settings"
+
+[[edge_functions]]
+  path = "/_app/env.script.js"
+  function = "public-settings"
