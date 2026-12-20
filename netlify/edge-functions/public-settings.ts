@@ -1,4 +1,4 @@
-import { filterPublicEnvInScript } from "../../src/lib/publicEnvFilter";
+import { filterPublicEnvInScript } from "../../src/lib/publicEnvFilter.ts";
 
 /**
  * SvelteKit answers /_app/env.js before the app's server hooks run, so unused
