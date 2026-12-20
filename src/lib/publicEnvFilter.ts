@@ -119,7 +119,7 @@ export function filterPublicEnvInHtml(html: string): string {
 
 /** Removes settings that are not on the allowlist from /_app/env.js. */
 export function filterPublicEnvInScript(js: string): string {
-  return rewriteObjects(js, /\benv\s*=\s*\{/, false);
+  return rewriteObjects(js, /\benv\s*[=:]\s*\{/, false);
 }
 
 /** True for the SvelteKit public settings scripts. */

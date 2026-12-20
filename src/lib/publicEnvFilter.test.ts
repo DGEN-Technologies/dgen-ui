@@ -45,6 +45,16 @@ describe("public settings sent to the browser", () => {
     );
   });
 
+  it("drops unused settings from the service worker settings script", () => {
+    const js =
+      'globalThis.__sveltekit_sw={env:{PUBLIC_SOCKET:"wss://api.example/ws",' +
+      leftover +
+      ':"https://old.example/widget/1",PUBLIC_DOMAIN:"example"}}';
+    expect(filterPublicEnvInScript(js)).toBe(
+      'globalThis.__sveltekit_sw={env:{PUBLIC_SOCKET:"wss://api.example/ws",PUBLIC_DOMAIN:"example"}}',
+    );
+  });
+
   it("recognises the settings script paths", () => {
     expect(isPublicEnvScript("/_app/env.js")).toBe(true);
     expect(isPublicEnvScript("/_app/env.script.js")).toBe(true);
