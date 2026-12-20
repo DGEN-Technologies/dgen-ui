@@ -392,7 +392,7 @@
     }
   }
   /* Short phones (for example 360x640): a slimmer backup banner, with the
-     two buttons on the title row and the explanation on two lines, so the
+     the title on one line with the two buttons under the explanation, so the
      Add Bitcoin card below clears the price bar at the bottom. */
   @media (max-width: 425px) and (max-height: 700px) {
     .dg-backup-card {
@@ -411,15 +411,17 @@
       display: contents;
     }
     .dg-backup-title {
-      grid-column: 2;
+      grid-column: 2 / 4;
       grid-row: 1;
       margin-bottom: 0;
+      white-space: nowrap;
     }
     .dg-backup-actions {
-      grid-column: 3;
-      grid-row: 1;
+      grid-column: 2 / 4;
+      grid-row: 3;
       flex-wrap: nowrap;
-      gap: 0.25rem;
+      gap: 0.375rem;
+      margin-top: 0.375rem;
     }
     .dg-backup-actions > a,
     .dg-backup-actions > button {

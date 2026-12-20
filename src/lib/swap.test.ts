@@ -10,6 +10,10 @@ import {
   createSwap,
   getCardAddress,
   getHistory,
+  isOpenSwapStatus,
+  pollDelayMs,
+  refreshOpenHistory,
+  shouldListSwap,
   preciseBtcToSats,
   formatSwapLimit,
   saveHistory,
@@ -295,5 +299,62 @@ describe("formatSwapLimit", () => {
       "1.234567 BTC (about 123,456,700 sats)",
     );
     expect(formatSwapLimit(2.109, "usdc", "down")).toBe("2.10 USDC");
+  });
+});
+
+describe("swap status refresh and recent list", () => {
+  const item = (id: string, status: string) => ({
+    id,
+    mode: "out" as const,
+    from: "BTC",
+    to: "USDC",
+    fromAmount: 1,
+    toAmount: 2,
+    destination: "d",
+    status,
+    createdAt: "",
+  });
+
+  it("polls every 3.5 seconds for the first 2 minutes, then every 9 seconds", () => {
+    expect(pollDelayMs(0)).toBe(3_500);
+    expect(pollDelayMs(119_999)).toBe(3_500);
+    expect(pollDelayMs(120_000)).toBe(9_000);
+    expect(pollDelayMs(600_000)).toBe(9_000);
+  });
+
+  it("lists in-wallet swaps only after payment, and deposit swaps right away", () => {
+    expect(shouldListSwap("out", false)).toBe(false);
+    expect(shouldListSwap("out", true)).toBe(true);
+    expect(shouldListSwap("in", false)).toBe(true);
+    expect(shouldListSwap("any", false)).toBe(true);
+  });
+
+  it("knows which saved swaps can still change", () => {
+    expect(isOpenSwapStatus("waiting")).toBe(true);
+    expect(isOpenSwapStatus("sending")).toBe(true);
+    expect(isOpenSwapStatus("finished")).toBe(false);
+    expect(isOpenSwapStatus("expired")).toBe(false);
+  });
+
+  it("refreshes and stores the status of unfinished saved swaps only", async () => {
+    saveHistory("carol", item("done", "finished"));
+    saveHistory("carol", item("open", "waiting"));
+    vi.mocked(utils.get).mockImplementation(async (url: string) => {
+      expect(url).toContain("/swap/exchange/open");
+      return { id: "open", status: "finished" };
+    });
+    const list = await refreshOpenHistory("carol");
+    expect(vi.mocked(utils.get)).toHaveBeenCalledTimes(1);
+    expect(list.find((x) => x.id === "open")?.status).toBe("finished");
+    expect(getHistory("carol").find((x) => x.id === "open")?.status).toBe(
+      "finished",
+    );
+  });
+
+  it("keeps the last known status when a refresh fails", async () => {
+    saveHistory("dave", item("open", "confirming"));
+    vi.mocked(utils.get).mockRejectedValue(new Error("offline"));
+    const list = await refreshOpenHistory("dave");
+    expect(list[0].status).toBe("confirming");
   });
 });

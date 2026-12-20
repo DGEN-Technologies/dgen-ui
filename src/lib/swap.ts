@@ -118,6 +118,18 @@ export const STOP_POLLING = new Set([
 /** Provider refreshes statuses about once a minute. */
 export const POLL_MS = 30_000;
 
+/** Status screen refresh: every 3.5 seconds for the first 2 minutes while
+ * the swap is active, then every 9 seconds. */
+export const POLL_FAST_MS = 3_500;
+export const POLL_SLOW_MS = 9_000;
+export const POLL_FAST_WINDOW_MS = 120_000;
+
+export const pollDelayMs = (elapsedMs: number) =>
+  elapsedMs < POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_SLOW_MS;
+
+/** A swap that can still change status. */
+export const isOpenSwapStatus = (status: string) => !STOP_POLLING.has(status);
+
 /** Sats from an exact decimal BTC string, without float rounding. */
 export function preciseBtcToSats(amount: string | number): number {
   const s = String(amount).trim();
@@ -456,6 +468,14 @@ export async function swapStatus(id: string): Promise<SwapExchange> {
   }
 }
 
+/**
+ * Lightning and in-wallet swaps (Send BTC out, Private Send, card) are paid
+ * from this wallet, so they are only listed once payment was sent. External
+ * deposit swaps are listed once the deposit screen is shown.
+ */
+export const shouldListSwap = (mode: string, paid: boolean) =>
+  mode !== "out" || paid;
+
 /* ---------- Saved on this device only ---------- */
 
 const safeGet = (k: string) => {
@@ -513,4 +533,26 @@ export function updateHistoryStatus(user: string, id: string, status: string) {
   if (!hit || hit.status === status) return;
   hit.status = status;
   safeSet(historyKey(user), JSON.stringify(list));
+}
+
+/**
+ * Refresh saved swaps that are not finished yet, and store the new statuses,
+ * so "Recent swaps on this device" shows Done once a swap completes.
+ */
+export async function refreshOpenHistory(
+  user: string,
+): Promise<SwapHistoryItem[]> {
+  const open = getHistory(user).filter((x) => isOpenSwapStatus(x.status));
+  await Promise.all(
+    open.map(async (item) => {
+      try {
+        const next = await swapStatus(item.id);
+        if (next && next.status)
+          updateHistoryStatus(user, item.id, next.status);
+      } catch {
+        // Keep the last known status.
+      }
+    }),
+  );
+  return getHistory(user);
 }
