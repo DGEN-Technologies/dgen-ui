@@ -22,7 +22,7 @@
     getHistory,
     label,
     loadCurrencies,
-    quote as fetchQuote,
+    quoteWithLimits,
     readError,
     saveHistory,
     satsToBtc,
@@ -204,20 +204,22 @@
         quotes = res.quotes;
         limits = res.limits;
       } else {
-        const all = await fetchQuote(fromCoin, toCoin, amountNum, routing);
+        const res = await quoteWithLimits(fromCoin, toCoin, amountNum, routing);
         if (seq !== quoteSeq) return;
-        quotes = all;
-        limits = all.length
-          ? {
-              min: Math.min(...all.map((q) => q.min)),
-              max: Math.max(...all.map((q) => q.max)),
-            }
-          : null;
+        quotes = res.quotes;
+        limits = res.limits;
       }
       if (!usable(quotes, amountNum).length) {
-        quoteError = limits
-          ? `Amount must be between ${limits.min} and ${limits.max || "any"} ${fromCoin.code.toUpperCase()}`
-          : "No rate available for this pair right now";
+        const code = fromCoin.code.toUpperCase();
+        if (limits && limits.min > 0 && amountNum < limits.min) {
+          quoteError = `Minimum swap amount is ${limits.min} ${code}`;
+        } else if (limits && limits.max > 0 && amountNum > limits.max) {
+          quoteError = `Maximum swap amount is ${limits.max} ${code}`;
+        } else if (limits) {
+          quoteError = `Amount must be between ${limits.min} and ${limits.max || "any"} ${code}`;
+        } else {
+          quoteError = "No rate available for this pair right now";
+        }
       }
     } catch (e) {
       if (seq !== quoteSeq) return;

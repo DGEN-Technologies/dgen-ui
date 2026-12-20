@@ -7,6 +7,7 @@
   import { railState } from "$lib/stores/rails";
   import { fail, loc, sats } from "$lib/utils";
   import { goto } from "$app/navigation";
+  import { page } from "$app/stores";
   import Spinner from "./Spinner.svelte";
   import Numpad from "./Numpad.svelte";
   import { t } from "$lib/translations";
@@ -389,24 +390,86 @@
     }
   }
 
+  let homeUrl = $derived(
+    $page.data?.user?.username ? `/${$page.data.user.username}` : "/",
+  );
+
+  let confirmAmountSat = $derived(
+    Number(preparedPayment?.amountSat) > 0
+      ? Math.trunc(Number(preparedPayment.amountSat))
+      : parsed?.invoice?.amountMsat
+        ? Math.floor(parsed.invoice.amountMsat / 1000)
+        : Math.trunc(amountSat) || 0,
+  );
+
+  let confirmFeeSat = $derived(
+    Number(preparedPayment?.feeSat) > 0
+      ? Math.trunc(Number(preparedPayment.feeSat))
+      : 0,
+  );
+
+  let confirmTotalSat = $derived(confirmAmountSat + confirmFeeSat);
+
+  let recipientLabel = $derived(
+    isLightningAddress
+      ? payreq
+      : parsed?.invoice?.description
+        ? parsed.invoice.description
+        : payreq?.length > 28
+          ? `${payreq.slice(0, 14)}...${payreq.slice(-10)}`
+          : payreq || "",
+  );
+
+  function setMaxAmount() {
+    const bal = Math.floor(Number($walletBalance) || 0);
+    if (bal <= 0) return;
+    const reserve = bal > 10 ? Math.max(2, Math.ceil(bal * 0.005)) : 0;
+    const spendable = Math.max(1, bal - reserve);
+    const limit =
+      maxSendable === Infinity
+        ? spendable
+        : Math.min(spendable, Math.floor(maxSendable));
+    amountSat = Math.max(0, limit);
+  }
+
+  function editAmount() {
+    preparedPayment = null;
+    preparedForAmountSat = null;
+    error = "";
+  }
+
   function formatSats(sats) {
     return new Intl.NumberFormat().format(sats);
   }
+
+  function formatFiat(satsVal) {
+    if (!rate || !isFinite(satsVal)) return "";
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format((satsVal * rate) / 100000000);
+    } catch {
+      return `$${((satsVal * rate) / 100000000).toFixed(2)}`;
+    }
+  }
 </script>
 
-<div class="container px-4 max-w-xl mx-auto text-center space-y-4">
+<div class="container px-4 max-w-md mx-auto text-center space-y-4">
   {#if error}
-    <div class="alert alert-error">
+    <div class="alert alert-error text-sm text-left">
       <span>{error}</span>
     </div>
   {/if}
   {#if gateWaiting}
-    <div class="alert alert-info">
-      <span>Waiting for previous transaction to propagate…</span>
+    <div class="alert alert-info text-sm">
+      <span>Waiting for previous transaction to propagate...</span>
     </div>
   {/if}
   {#if pendingTimeoutWarning}
-    <div class="alert alert-error">
+    <div class="alert alert-error text-sm text-left">
       <span
         >Warning: Payment has been pending for more than 5 minutes. You may
         retry or cancel.</span
@@ -421,7 +484,7 @@
     </div>
   {:else if sent}
     <div
-      class="glass rounded-2xl p-6 text-center space-y-4"
+      class="glass rounded-2xl p-6 text-center space-y-5 border border-white/10"
       data-testid="payment-sent"
     >
       <div
@@ -430,21 +493,41 @@
         <iconify-icon icon="ph:check-bold" width="36" class="text-green-400"
         ></iconify-icon>
       </div>
-      <h1 class="text-2xl font-bold text-white">Payment sent</h1>
-      {#if sentAmountSat > 0}
-        <p class="text-white/80 text-lg">{formatSats(sentAmountSat)} sats</p>
-      {/if}
-      {#if sent.note}
-        <p class="text-white/60 text-sm break-words">Note: {sent.note}</p>
-      {/if}
-      <div class="space-y-3 pt-2">
+      <div class="space-y-1.5">
+        <h1 class="text-2xl font-bold text-white">Payment sent</h1>
+        {#if sentAmountSat > 0}
+          <p class="text-white/90 text-xl font-semibold">
+            {formatSats(sentAmountSat)} sats
+          </p>
+        {/if}
+        {#if isLightningAddress && payreq}
+          <p class="text-white/60 text-sm break-all">To {payreq}</p>
+        {/if}
+        {#if sent.note}
+          <p class="text-white/60 text-sm break-words">Note: {sent.note}</p>
+        {/if}
+      </div>
+      <div class="space-y-2.5 pt-2">
         <button
-          class="btn btn-primary w-full"
-          onclick={() => goto(sent.id ? `/payment/${sent.id}` : "/payments")}
+          type="button"
+          class="dg-send-btn dg-send-btn-primary w-full"
+          data-testid="send-done"
+          onclick={() => goto(homeUrl)}
         >
-          View details
+          Done
         </button>
-        <a class="btn btn-ghost w-full" href="/payments">Payment history</a>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            class="dg-send-btn dg-send-btn-secondary w-full"
+            onclick={() => goto(sent.id ? `/payment/${sent.id}` : "/payments")}
+          >
+            View details
+          </button>
+          <a class="dg-send-btn dg-send-btn-secondary w-full" href="/payments">
+            Payment history
+          </a>
+        </div>
       </div>
     </div>
   {:else if loading && !parsed}
@@ -453,249 +536,248 @@
       <p class="text-white/60">Processing payment...</p>
     </div>
   {:else if parsed || error}
-    <div class="space-y-6" class:dg-ln-amount={!!parsed && isLightningAddress}>
+    <div class="space-y-4">
       {#if parsed}
-        <div>
-          <h1 class="text-2xl font-bold mb-2">
-            {isLightningAddress
-              ? "Send to Lightning Address"
-              : isAmountlessInvoice
-                ? "Set Amount for Invoice"
-                : `${$t("payments.send")} Lightning Payment`}
+        <div class="space-y-1">
+          <h1 class="text-xl sm:text-2xl font-bold text-white">
+            {#if preparedPayment}
+              Confirm Payment
+            {:else if isLightningAddress}
+              Send Bitcoin
+            {:else if isAmountlessInvoice}
+              Set Amount
+            {:else}
+              Confirm Payment
+            {/if}
           </h1>
-          {#if !isLightningAddress}
-            <p class="text-white/60">
-              {isAmountlessInvoice
-                ? "Enter amount and confirm"
-                : "Confirm payment details"}
+          {#if !preparedPayment && isLightningAddress}
+            <p class="text-xs sm:text-sm text-white/55">
+              Enter the amount to send
             </p>
           {/if}
         </div>
       {:else if error}
-        <div>
-          <h1 class="text-2xl font-bold mb-2 text-red-400">Payment Error</h1>
-          <p class="text-white/60">Unable to process this payment request</p>
+        <div class="space-y-1">
+          <h1 class="text-2xl font-bold text-red-400">Payment Error</h1>
+          <p class="text-white/60 text-sm">
+            Unable to process this payment request
+          </p>
         </div>
       {/if}
 
-      {#if parsed}
-        <div class="glass rounded-2xl p-6 space-y-4">
-          {#if isLightningAddress}
-            <!-- Lightning Address Payment. The address itself is not shown
-                 on this screen (amount step or prepared step); the page title
-                 "Send to Lightning Address" already says where it goes. -->
-
-            <div class="text-left">
-              <div class="dg-ln-numpad">
-                <Numpad
-                  bind:amount={amountSat}
-                  {rate}
-                  {currency}
-                  skipBalanceCheck={true}
-                  showBalance={true}
-                  inlineClear={true}
-                />
-              </div>
-              <p class="text-xs text-white/40 mt-2 text-center dg-ln-minmax">
-                Min: {formatSats(minSendable)} sats | Max: {maxSendable ===
-                Infinity
-                  ? "no limit"
-                  : `${formatSats(maxSendable)} sats`}
-              </p>
-              {#if amountProblem && amountSat > 0}
-                <p
-                  class="text-sm text-red-400 mt-2 text-center"
-                  data-testid="send-amount-problem"
-                >
-                  {amountProblem}
-                </p>
-              {/if}
-            </div>
-
-            {#if !preparedPayment}
-              <!-- On the amount screen the confirm control sits right under
-                   the keypad, above the optional note, so it stays on screen
-                   without scrolling on phones. -->
-              <div class="dg-ln-buttons dg-ln-buttons-inline">
-                <button
-                  class="btn btn-primary w-full"
-                  onclick={prepareLightningAddressPayment}
-                  disabled={loading || !!amountProblem}
-                >
-                  {#if loading}
-                    <Spinner />
-                  {:else}
-                    Prepare Payment
-                  {/if}
-                </button>
-                <button
-                  class="btn btn-ghost w-full"
-                  onclick={() => history.back()}
-                  disabled={loading}
-                >
-                  Cancel
-                </button>
-              </div>
-            {/if}
-
-            {#if isLightningAddress && !noteOpen && !comment}
-              <div class="dg-ln-note-toggle-row text-center">
-                <button
-                  type="button"
-                  class="dg-ln-note-toggle"
-                  onclick={() => (noteOpen = true)}
-                >
-                  + Add note
-                </button>
-              </div>
-            {:else if isLightningAddress || lnUrlData?.commentAllowed > 0}
-              <div class="text-left">
-                <label
-                  class="text-sm text-white/60 mb-2 block"
-                  class:dg-ln-note-label={isLightningAddress}
-                  >Note (optional)</label
-                >
-                <input
-                  type="text"
-                  bind:value={comment}
-                  maxlength={lnUrlData?.commentAllowed || 140}
-                  class="input w-full"
-                  placeholder={isLightningAddress
-                    ? "Note (optional)"
-                    : "Add a message..."}
-                  disabled={loading}
-                  class:dg-ln-note-input={isLightningAddress}
-                  use:focusNote
-                />
-              </div>
-            {/if}
-
-            {#if preparedPayment?.feeSat !== undefined}
-              <div class="pt-2 border-t border-white/10">
-                <p class="text-sm text-white/60 mb-1">Network Fee</p>
-                <p class="font-mono">
-                  ⚡ {formatSats(Number(preparedPayment.feeSat))} sats
-                </p>
-              </div>
-            {/if}
-          {:else if isAmountlessInvoice}
-            <!-- Amountless Invoice Payment -->
-            <div class="text-left">
-              <p class="text-sm text-white/60 mb-1">Invoice</p>
-              <p class="break-all font-mono text-sm">{payreq}</p>
-            </div>
-
-            <div class="text-left">
-              <Numpad
-                bind:amount={amountSat}
-                {rate}
-                {currency}
-                skipBalanceCheck={true}
-              />
-              <p class="text-xs text-white/40 mt-2 text-center">
-                Min: {formatSats(minSendable)} sats | Max: {maxSendable ===
-                Infinity
-                  ? "no limit"
-                  : `${formatSats(maxSendable)} sats`}
-              </p>
-              {#if amountProblem && amountSat > 0}
-                <p
-                  class="text-sm text-red-400 mt-2 text-center"
-                  data-testid="send-amount-problem"
-                >
-                  {amountProblem}
-                </p>
-              {/if}
-            </div>
-
-            {#if parsed.invoice?.description}
-              <div class="text-left">
-                <p class="text-sm text-white/60 mb-1">Description</p>
-                <p class="break-words">{parsed.invoice.description}</p>
-              </div>
-            {/if}
-          {:else}
-            <!-- Regular Invoice Payment -->
-            {#if parsed.invoice?.amountMsat}
-              <div>
-                <p class="text-sm text-white/60 mb-1">Amount</p>
-                <p class="text-3xl font-bold">
-                  ⚡ {formatSats(Math.floor(parsed.invoice.amountMsat / 1000))}
-                </p>
-                <p class="text-sm text-white/60">sats</p>
-              </div>
-            {/if}
-
-            {#if parsed.invoice?.description}
-              <div class="text-left">
-                <p class="text-sm text-white/60 mb-1">Description</p>
-                <p class="break-words">{parsed.invoice.description}</p>
-              </div>
-            {/if}
-
-            {#if preparedPayment?.feeSat}
-              <div>
-                <p class="text-sm text-white/60 mb-1">Network Fee</p>
-                <p class="font-mono">
-                  ⚡ {formatSats(preparedPayment.feeSat)} sats
-                </p>
-              </div>
-            {/if}
-          {/if}
-
-          <!-- On the Lightning Address amount screen the balance sits in a
-               compact line under the amount instead (Numpad showBalance). -->
-          {#if !(isLightningAddress && !preparedPayment)}
-            <div class="pt-4 border-t border-white/10 dg-ln-balance">
-              <p class="text-sm text-white/60 mb-1">Your Balance</p>
-              <p class="text-xl font-bold">
-                ⚡ {formatSats($walletBalance)} sats
-              </p>
-            </div>
-          {/if}
-        </div>
-      {/if}
-
-      <div
-        class="space-y-3 dg-ln-buttons"
-        class:dg-ln-buttons-bottom-hidden={!!parsed &&
-          isLightningAddress &&
-          !preparedPayment}
-      >
-        {#if parsed && (isLightningAddress || isAmountlessInvoice) && !preparedPayment}
-          <button
-            class="btn btn-primary w-full"
-            onclick={prepareLightningAddressPayment}
-            disabled={loading || !!amountProblem}
-          >
-            {#if loading}
-              <Spinner />
-            {:else}
-              Prepare Payment
-            {/if}
-          </button>
-        {:else if parsed}
-          <button
-            class="btn btn-primary w-full"
-            onclick={executeSend}
-            disabled={loading || !preparedPayment || gateWaiting}
-          >
-            {#if loading}
-              <Spinner />
-            {:else}
-              Send Payment
-            {/if}
-          </button>
-        {/if}
-
-        <button
-          class="btn btn-ghost w-full"
-          onclick={() => history.back()}
-          disabled={loading}
+      {#if parsed && (isLightningAddress || isAmountlessInvoice) && !preparedPayment}
+        <!-- Step 1 (Amount): Calm, spacious amount entry -->
+        <div
+          class="glass rounded-2xl p-5 sm:p-6 space-y-5 border border-white/10 dg-send-card"
+          data-testid="send-amount-step"
         >
-          Cancel
-        </button>
-      </div>
+          <div
+            class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-left"
+          >
+            <span class="text-xs font-medium text-white/50 flex-shrink-0"
+              >To</span
+            >
+            <span
+              class="text-sm font-medium text-white truncate"
+              title={payreq}
+              data-testid="send-recipient">{recipientLabel}</span
+            >
+          </div>
+
+          <div class="dg-ln-numpad">
+            <Numpad
+              bind:amount={amountSat}
+              {rate}
+              {currency}
+              skipBalanceCheck={true}
+              showBalance={true}
+              inlineClear={true}
+              hideDesktopKeypad={true}
+              onMax={setMaxAmount}
+            />
+          </div>
+
+          {#if amountProblem && amountSat > 0}
+            <p
+              class="text-sm text-red-400 text-center"
+              data-testid="send-amount-problem"
+            >
+              {amountProblem}
+            </p>
+          {/if}
+
+          {#if isLightningAddress && !noteOpen && !comment}
+            <div class="text-center">
+              <button
+                type="button"
+                class="dg-ln-note-toggle"
+                onclick={() => (noteOpen = true)}
+              >
+                + Add note
+              </button>
+            </div>
+          {:else if isLightningAddress || lnUrlData?.commentAllowed > 0}
+            <div class="text-left">
+              <input
+                type="text"
+                bind:value={comment}
+                maxlength={lnUrlData?.commentAllowed || 140}
+                class="dg-send-note-input w-full"
+                placeholder="Note (optional)"
+                disabled={loading}
+                use:focusNote
+              />
+            </div>
+          {/if}
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <button
+              type="button"
+              class="dg-send-btn dg-send-btn-secondary w-full"
+              onclick={() => history.back()}
+              disabled={loading}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="dg-send-btn dg-send-btn-primary w-full"
+              onclick={prepareLightningAddressPayment}
+              disabled={loading || !!amountProblem}
+            >
+              {#if loading}
+                <Spinner />
+              {:else}
+                Continue
+              {/if}
+            </button>
+          </div>
+        </div>
+      {:else if parsed}
+        <!-- Step 2 (Confirm): Clean summary card, zero keypad -->
+        <div
+          class="glass rounded-2xl p-5 sm:p-6 space-y-5 border border-white/10 dg-send-card"
+          data-testid="send-confirm-step"
+        >
+          <div class="space-y-1 py-1">
+            <p class="text-3xl sm:text-4xl font-bold text-white tracking-tight">
+              <iconify-icon
+                noobserver
+                icon="ph:lightning-fill"
+                class="text-yellow-300 align-middle"
+                width="26"
+              ></iconify-icon>
+              {formatSats(confirmAmountSat)}
+              <span class="text-lg font-semibold text-white/60">sats</span>
+            </p>
+            {#if rate > 0}
+              <p class="text-sm text-white/55">
+                ≈ {formatFiat(confirmAmountSat)}
+              </p>
+            {/if}
+          </div>
+
+          <div
+            class="rounded-xl bg-black/25 border border-white/10 divide-y divide-white/10 text-sm text-left"
+          >
+            <div class="flex items-center justify-between gap-4 px-4 py-3">
+              <span class="text-white/55 flex-shrink-0">To</span>
+              <span
+                class="text-white font-medium truncate text-right"
+                title={payreq}
+                data-testid="confirm-recipient">{recipientLabel}</span
+              >
+            </div>
+            <div class="flex items-center justify-between gap-4 px-4 py-3">
+              <span class="text-white/55">Amount</span>
+              <span class="text-white font-mono">
+                {formatSats(confirmAmountSat)} sats
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-4 px-4 py-3">
+              <span class="text-white/55">Network fee</span>
+              <span class="text-white font-mono">
+                {formatSats(confirmFeeSat)} sats
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-4 px-4 py-3">
+              <span class="text-white/75 font-semibold">Total</span>
+              <span class="text-white font-mono font-bold">
+                {formatSats(confirmTotalSat)} sats
+              </span>
+            </div>
+            {#if comment.trim()}
+              <div class="flex items-start justify-between gap-4 px-4 py-3">
+                <span class="text-white/55 flex-shrink-0">Note</span>
+                <span class="text-white/90 text-right break-words"
+                  >{comment.trim()}</span
+                >
+              </div>
+            {/if}
+          </div>
+
+          {#if isLightningAddress || isAmountlessInvoice}
+            <div
+              class="flex items-center justify-between text-xs text-white/55 px-1"
+            >
+              <span>
+                Your Balance:
+                <span class="text-white/80 font-medium"
+                  >{formatSats($walletBalance)} sats</span
+                >
+              </span>
+              <button
+                type="button"
+                class="text-dgen-aqua hover:underline font-medium"
+                onclick={editAmount}
+                disabled={loading}
+              >
+                Edit amount
+              </button>
+            </div>
+          {:else}
+            <p class="text-xs text-white/55 text-center">
+              Your Balance:
+              <span class="text-white/80 font-medium"
+                >{formatSats($walletBalance)} sats</span
+              >
+            </p>
+          {/if}
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <button
+              type="button"
+              class="dg-send-btn dg-send-btn-secondary w-full"
+              onclick={() => history.back()}
+              disabled={loading}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="dg-send-btn dg-send-btn-primary w-full"
+              onclick={executeSend}
+              disabled={loading || !preparedPayment || gateWaiting}
+            >
+              {#if loading}
+                <Spinner />
+              {:else}
+                Send Payment
+              {/if}
+            </button>
+          </div>
+        </div>
+      {:else}
+        <div class="pt-2">
+          <button
+            type="button"
+            class="dg-send-btn dg-send-btn-secondary w-full"
+            onclick={() => history.back()}
+          >
+            Cancel
+          </button>
+        </div>
+      {/if}
     </div>
   {:else}
     <div class="glass rounded-2xl p-6">
@@ -705,34 +787,14 @@
 </div>
 
 <style>
-  .input {
-    @apply bg-black/30 border border-white/20 rounded-lg px-4 py-3 text-white;
-    @apply focus:border-blue-400 focus:outline-none;
-  }
-
-  .btn {
-    @apply px-6 py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2;
-  }
-
-  .btn-primary {
-    @apply bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600;
-  }
-
-  .btn-ghost {
-    @apply bg-white/5 hover:bg-white/10;
-  }
-
-  .btn:disabled {
-    @apply opacity-50 cursor-not-allowed;
-  }
-
   .alert {
-    @apply p-4 rounded-lg;
+    @apply p-4 rounded-xl;
   }
 
   .alert-error {
-    @apply bg-red-500/20 border border-red-500/50 text-red-400;
+    @apply bg-red-500/20 border border-red-500/50 text-red-300;
   }
+
   .alert-info {
     @apply bg-blue-500/20 border border-blue-500/50 text-blue-200;
   }
@@ -741,348 +803,116 @@
     backdrop-filter: blur(12px);
   }
 
-  /* Send to Lightning Address amount screen: a smaller keypad and tighter
-     spacing so the amount, unit toggle, Clear, keypad, min/max and the
-     Prepare Payment button all fit on one screen without scrolling. */
-  .dg-ln-amount {
-    --ln-gap: 0.6rem;
-  }
-  .dg-ln-amount.space-y-6 > :global(* + *) {
-    margin-top: 0.75rem;
-  }
-  .dg-ln-amount :global(.glass.rounded-2xl) {
-    padding: 0.9rem 1rem;
-  }
-  .dg-ln-amount :global(.glass.rounded-2xl.space-y-4 > * + *) {
-    margin-top: 0.6rem;
-  }
-  .dg-ln-amount :global(h1) {
-    margin-bottom: 0;
-  }
-  .dg-ln-numpad :global(.space-y-5 > * + *) {
-    margin-top: 0.5rem;
-  }
-  .dg-ln-numpad :global(.text-3xl) {
-    font-size: 1.75rem;
-    line-height: 2.1rem;
-  }
-  .dg-ln-numpad :global(.btn) {
-    height: 2.5rem;
-    min-height: 2.5rem;
-    font-size: 1.1rem;
-  }
-  .dg-ln-numpad :global(.grid.grid-cols-3) {
-    gap: 0.4rem;
-  }
-  .dg-ln-numpad :global(.dg-unit-toggle) {
-    margin-top: 0.35rem;
-  }
-  .dg-ln-numpad :global(.dg-unit-option) {
-    padding: 4px 12px;
-  }
-  .dg-ln-amount .btn {
-    padding-top: 0.55rem;
-    padding-bottom: 0.55rem;
-  }
-  .dg-ln-amount > :global(.space-y-3 > * + *) {
-    margin-top: 0.5rem;
-  }
-  .dg-ln-amount :global(.input) {
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-  }
-  .dg-ln-amount :global(.pt-4) {
-    padding-top: 0.6rem;
-  }
-  @media (max-height: 720px) {
-    .dg-ln-numpad :global(.btn) {
-      height: 2.15rem;
-      min-height: 2.15rem;
-    }
-    .dg-ln-amount.space-y-6 > :global(* + *) {
-      margin-top: 0.5rem;
-    }
-  }
-
-  /* Short phones (360x640): tighter still, with Prepare Payment and Cancel
-     side by side, so the confirm control is on screen without scrolling. */
-  @media (max-width: 425px) and (max-height: 700px) {
-    .dg-ln-amount.space-y-6 > :global(* + *) {
-      margin-top: 0.4rem;
-    }
-    .dg-ln-amount :global(h1) {
-      font-size: 1.25rem;
-      line-height: 1.6rem;
-    }
-    .dg-ln-amount :global(.glass.rounded-2xl) {
-      padding: 0.6rem 0.75rem;
-    }
-    .dg-ln-amount :global(.glass.rounded-2xl.space-y-4 > * + *) {
-      margin-top: 0.4rem;
-    }
-    .dg-ln-numpad :global(.space-y-5 > * + *) {
-      margin-top: 0.35rem;
-    }
-    .dg-ln-numpad :global(.text-3xl) {
-      font-size: 1.5rem;
-      line-height: 1.8rem;
-    }
-    .dg-ln-numpad :global(.btn) {
-      height: 1.9rem;
-      min-height: 1.9rem;
-      font-size: 1rem;
-    }
-    .dg-ln-numpad :global(.grid.grid-cols-3) {
-      gap: 0.3rem;
-    }
-    .dg-ln-amount :global(.dg-ln-balance) {
-      display: flex;
-      align-items: baseline;
-      justify-content: center;
-      gap: 0.5rem;
-      padding-top: 0.4rem;
-    }
-    .dg-ln-amount :global(.dg-ln-balance p) {
-      margin-bottom: 0;
-    }
-    .dg-ln-amount :global(.dg-ln-balance .text-xl) {
-      font-size: 1rem;
-    }
-  }
-  .dg-ln-amount .dg-ln-buttons.space-y-3 {
-    display: flex;
-    flex-direction: row-reverse;
-    gap: 0.5rem;
-  }
-  .dg-ln-amount .dg-ln-buttons.space-y-3 > :global(* + *) {
-    margin-top: 0;
-  }
-  .dg-ln-amount .dg-ln-buttons .btn {
-    flex: 1 1 0;
-    min-height: 2.6rem;
-    padding-top: 0.4rem;
-    padding-bottom: 0.4rem;
-  }
-
-  .dg-ln-buttons-inline {
-    display: flex;
-    flex-direction: row-reverse;
-    gap: 0.5rem;
-    margin-top: 0.6rem;
-  }
-  .dg-ln-buttons-inline .btn {
-    flex: 1 1 0;
-    min-height: 2.6rem;
-    padding-top: 0.4rem;
-    padding-bottom: 0.4rem;
-  }
-  /* Two classes plus the amount-screen class so this beats the side-by-side
-     rule above (.dg-ln-amount .dg-ln-buttons.space-y-3), which would
-     otherwise show a second Prepare Payment and Cancel at the bottom. */
-  .dg-ln-amount .dg-ln-buttons.dg-ln-buttons-bottom-hidden {
-    display: none;
-  }
-  /* Fit everything on the Lightning Address amount screen without scrolling.
-     "Your Balance" moved into a compact line under the amount, the note is a
-     slim single line, and gaps are tighter. Keypad keys stay at least 40px
-     tall. */
-  .dg-ln-numpad :global(.dg-numpad-balance) {
-    margin-top: 0.25rem;
-    line-height: 1.1rem;
-  }
-  .dg-ln-amount .dg-ln-note-label {
-    display: none;
-  }
-  .dg-ln-note-toggle {
-    font-size: 0.8rem;
-    line-height: 1.1rem;
-    color: rgba(255, 255, 255, 0.65);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    padding: 0 0.25rem;
-  }
-  .dg-ln-amount .input.dg-ln-note-input {
-    height: 2.25rem;
-    min-height: 2.25rem;
-    padding-top: 0.25rem;
-    padding-bottom: 0.25rem;
-    font-size: 0.875rem;
-  }
-  .dg-ln-amount .dg-ln-buttons-inline .btn {
-    white-space: nowrap;
-  }
-  .dg-ln-numpad :global(.grid.grid-cols-3 .btn),
-  .dg-ln-numpad :global(button.btn.w-full) {
-    height: 2.5rem;
-    min-height: 2.5rem;
-  }
-  @media (max-width: 425px) and (max-height: 700px) {
-    .dg-ln-amount :global(.glass.rounded-2xl) {
-      padding: 0.45rem 0.75rem;
-    }
-    .dg-ln-amount :global(.glass.rounded-2xl.space-y-4 > * + *) {
-      margin-top: 0.3rem;
-    }
-    .dg-ln-numpad :global(.space-y-5 > * + *) {
-      margin-top: 0.25rem;
-    }
-    .dg-ln-numpad :global(.grid.grid-cols-3) {
-      gap: 0.25rem;
-    }
-    .dg-ln-amount .input.dg-ln-note-input {
-      height: 2.1rem;
-      min-height: 2.1rem;
-    }
-  }
-
-  /* Short screens (700px tall or less, for example 360x640): hide the
-     Min | Max line and pull the screen up under the header, so Cancel,
-     Prepare Payment and "+ Add note" are all on screen without scrolling. */
-  @media (max-height: 700px) {
-    .dg-ln-amount .dg-ln-minmax {
-      display: none;
-    }
-    /* The opened note adds a slim input under the buttons. Drop the page's
-       bottom padding on this screen so that still fits without scrolling. */
-    :global(main:has(.dg-ln-amount)) {
-      padding-bottom: 0 !important;
-    }
-    .dg-ln-amount.space-y-6 > :global(* + *) {
-      margin-top: 0.3rem;
-    }
-    .dg-ln-amount :global(.glass.rounded-2xl.space-y-4 > * + *) {
-      margin-top: 0.25rem;
-    }
-    .dg-ln-amount .dg-ln-buttons-inline {
-      margin-top: 0.35rem;
-    }
-  }
-
-  /* Proportional controls on the Send to Lightning Address screen.
-     One control height for the keypad keys and the Cancel / Prepare Payment
-     row, one smaller shared height for the USD/sats/BTC toggle and Clear, and
-     one corner radius for all of them, so they read as one simple set. */
-  .dg-ln-amount {
-    --ln-key-h: 2.5rem;
-    --ln-pill-h: 2rem;
-    --ln-radius: 0.875rem;
-  }
-  /* Round 2: a slimmer, shorter keypad box, centred with side margins
-     instead of stretching edge to edge. */
-  .dg-ln-amount :global(.glass.rounded-2xl) {
-    max-width: 19.5rem;
-    margin-left: auto;
-    margin-right: auto;
-    padding: 0.7rem 0.75rem;
-  }
-  .dg-ln-numpad :global(.grid.grid-cols-3) {
-    gap: 0.35rem;
-  }
-  .dg-ln-numpad :global(.space-y-5 > * + *) {
-    margin-top: 0.3rem;
-  }
-  /* The global .btn is full width (btn-block) and daisyUI .btn does not
-     shrink, so two .btn in one flex row cannot share it. Reset the width so
-     Cancel and Prepare Payment become two equal halves with a clear gap. */
-  .dg-ln-amount .dg-ln-buttons-inline,
-  .dg-ln-amount .dg-ln-buttons.space-y-3:not(.dg-ln-buttons-bottom-hidden) {
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: stretch;
-    gap: 0.625rem;
-  }
-  .dg-ln-amount .dg-ln-buttons .btn,
-  .dg-ln-amount .dg-ln-buttons-inline .btn {
-    width: auto;
-    flex: 1 1 0;
-    min-width: 0;
-    height: var(--ln-key-h);
-    min-height: var(--ln-key-h);
-    padding: 0 0.5rem;
-    border-radius: var(--ln-radius);
-    font-size: 0.9rem;
-    letter-spacing: 0;
-    white-space: nowrap;
-  }
-  /* Prepare Payment uses the wallet aqua, like the active unit pill. */
-  .dg-ln-amount .dg-ln-buttons .btn-primary {
-    background: linear-gradient(135deg, #74ebd5 0%, #5fe5d0 100%);
-    border-color: transparent;
-    color: #06231d;
-    font-weight: 700;
-  }
-  .dg-ln-amount .dg-ln-buttons .btn-primary:hover:not(:disabled) {
-    background: linear-gradient(135deg, #8cf0de 0%, #74ebd5 100%);
-    color: #06231d;
-  }
-  /* Not ready yet (no amount, or more than the balance): the same aqua fill
-     and dark label, just a little softer, so it still matches the colour
-     scheme and the label stays easy to read. */
-  .dg-ln-amount .dg-ln-buttons .btn-primary:disabled {
-    background: linear-gradient(
-      135deg,
-      rgba(116, 235, 213, 0.78) 0%,
-      rgba(95, 229, 208, 0.78) 100%
-    );
-    border-color: transparent;
-    color: #06231d;
-    opacity: 1;
-    cursor: not-allowed;
-  }
-  /* Cancel: a solid dark button like the keypad keys, so it looks like a
-     proper button of the same size instead of a faint bar. */
-  .dg-ln-amount .dg-ln-buttons .btn-ghost {
-    background-color: #141414;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.92);
-  }
-  .dg-ln-amount .dg-ln-buttons .btn-ghost:hover {
-    background-color: #1d1d1d;
-  }
-  .dg-ln-numpad :global(.grid.grid-cols-3 .btn),
-  .dg-ln-numpad :global(button.btn.w-full),
-  .dg-ln-numpad :global(.btn) {
-    height: var(--ln-key-h);
-    min-height: var(--ln-key-h);
-    border-radius: var(--ln-radius);
-    font-size: 1.1rem;
-  }
-  /* Unit toggle and Clear: same height, same pill shape, Clear in the normal
-     flow on the right, with an equal empty column on the left so the toggle
-     stays centered on the card and the two never overlap. */
-  .dg-ln-numpad :global(.dg-numpad-toggle-row-inline) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: 0.5rem;
-    width: 100%;
-  }
-  .dg-ln-numpad :global(.dg-numpad-toggle-row-inline .dg-unit-toggle) {
-    grid-column: 2;
-    justify-self: center;
-    margin: 0;
-    padding: 3px;
-    border-radius: var(--ln-radius);
-  }
-  .dg-ln-numpad :global(.dg-numpad-toggle-row-inline .dg-unit-option) {
-    min-width: 0;
-    height: calc(var(--ln-pill-h) - 8px);
-    padding: 0 0.6rem;
+  .dg-send-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: calc(var(--ln-radius) - 3px);
+    gap: 0.5rem;
+    height: 2.85rem;
+    padding: 0 1rem;
+    border-radius: 0.875rem;
+    font-size: 0.925rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      opacity 0.15s ease,
+      background-color 0.15s ease;
+    cursor: pointer;
+    text-decoration: none;
   }
-  .dg-ln-numpad :global(.dg-numpad-clear-pill) {
-    position: static;
-    grid-column: 3;
-    justify-self: start;
-    top: auto;
-    right: auto;
-    transform: none;
-    height: var(--ln-pill-h);
-    padding: 0 0.65rem;
-    border-radius: var(--ln-radius);
-    font-size: 0.8rem;
+
+  .dg-send-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .dg-send-btn-primary {
+    background: linear-gradient(135deg, #74ebd5 0%, #5fe5d0 100%);
+    color: #06231d;
+    border: 1px solid transparent;
+    font-weight: 700;
+  }
+
+  .dg-send-btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #8cf0de 0%, #74ebd5 100%);
+  }
+
+  .dg-send-btn-secondary {
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .dg-send-btn-secondary:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .dg-send-note-input {
+    height: 2.5rem;
+    padding: 0 0.875rem;
+    border-radius: 0.75rem;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-size: 0.875rem;
+    outline: none;
+  }
+
+  .dg-send-note-input:focus {
+    border-color: rgba(116, 235, 213, 0.7);
+  }
+
+  .dg-ln-note-toggle {
+    font-size: 0.825rem;
+    color: rgba(255, 255, 255, 0.65);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    padding: 0.15rem 0.4rem;
+    cursor: pointer;
+  }
+
+  .dg-ln-note-toggle:hover {
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  /* Calm keypad sizing on mobile */
+  .dg-ln-numpad :global(.space-y-5 > * + *) {
+    margin-top: 0.75rem;
+  }
+
+  .dg-ln-numpad :global(.grid.grid-cols-3 .btn) {
+    height: 2.65rem;
+    min-height: 2.65rem;
+    border-radius: 0.75rem;
+    font-size: 1.1rem;
+  }
+
+  .dg-ln-numpad :global(.grid.grid-cols-3) {
+    gap: 0.45rem;
+  }
+
+  /* Compact vertical rhythm on short phones (360x640) so nothing clips */
+  @media (max-width: 425px) and (max-height: 700px) {
+    .dg-send-card {
+      padding: 0.95rem !important;
+    }
+    .dg-send-card.space-y-5 > :global(* + *) {
+      margin-top: 0.7rem;
+    }
+    .dg-ln-numpad :global(.space-y-5 > * + *) {
+      margin-top: 0.45rem;
+    }
+    .dg-ln-numpad :global(.grid.grid-cols-3 .btn) {
+      height: 2.2rem;
+      min-height: 2.2rem;
+      font-size: 1rem;
+    }
+    .dg-ln-numpad :global(.grid.grid-cols-3) {
+      gap: 0.35rem;
+    }
+    .dg-send-btn {
+      height: 2.6rem;
+      font-size: 0.875rem;
+    }
   }
 </style>

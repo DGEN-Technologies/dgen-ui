@@ -6,6 +6,7 @@ import * as utils from "$lib/utils";
 import {
   addressOk,
   bestOutQuote,
+  quoteWithLimits,
   createSwap,
   getCardAddress,
   getHistory,
@@ -132,6 +133,34 @@ describe("quotes", () => {
         .mocked(utils.get)
         .mock.calls.every(([u]) => String(u).includes("routingType=private")),
     ).toBe(true);
+  });
+  it("bestOutQuote probes partner minimum when small amount returns no quotes", async () => {
+    vi.mocked(utils.get).mockImplementation(async (url: string) => {
+      if (url.includes("amount=0.00005")) return [];
+      return [q({ min: 0.0005, max: 1.5 })];
+    });
+    const res = await bestOutQuote(
+      { code: "usdt", network: "trx" },
+      0.00005,
+      "private",
+    );
+    expect(res.quotes).toEqual([]);
+    expect(res.limits).toEqual({ min: 0.0005, max: 1.5 });
+  });
+
+  it("quoteWithLimits probes partner minimum when coin-to-BTC small amount returns empty", async () => {
+    vi.mocked(utils.get).mockImplementation(async (url: string) => {
+      if (url.includes("amount=1&")) return [];
+      return [q({ min: 25, max: 50000 })];
+    });
+    const res = await quoteWithLimits(
+      { code: "usdc", network: "sol" },
+      { code: "btc", network: "btc" },
+      1,
+      "public",
+    );
+    expect(res.quotes).toEqual([]);
+    expect(res.limits).toEqual({ min: 25, max: 50000 });
   });
 });
 

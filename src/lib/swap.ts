@@ -244,6 +244,61 @@ export const usable = (quotes: SwapQuote[], amount: number) =>
  * partner can take it without a refund address (an invoice cannot be refunded
  * to), otherwise on-chain Bitcoin.
  */
+const limitsOf = (
+  qs: SwapQuote[],
+  current: { min: number; max: number } | null = null,
+) => {
+  let limits = current;
+  for (const q of qs) {
+    limits = {
+      min: limits ? Math.min(limits.min, q.min) : q.min,
+      max: limits ? Math.max(limits.max, q.max) : q.max,
+    };
+  }
+  return limits;
+};
+
+/**
+ * When a small amount returns no quotes because zero-output quotes below a
+ * partner minimum are omitted, probe once with a larger reference amount to
+ * read the real pair minimum/maximum.
+ */
+async function probePairLimits(
+  from: { code: string; network: string },
+  to: { code: string; network: string },
+  amount: number,
+  routingType: Routing,
+): Promise<{ min: number; max: number } | null> {
+  const probeAmount =
+    from.code === "btc"
+      ? Math.max(amount * 20, 0.01)
+      : Math.max(amount * 100, 100);
+  if (!(probeAmount > amount)) return null;
+  try {
+    const probed = await quote(from, to, probeAmount, routingType);
+    return limitsOf(probed);
+  } catch {
+    return null;
+  }
+}
+
+export async function quoteWithLimits(
+  from: { code: string; network: string },
+  to: { code: string; network: string },
+  amount: number,
+  routingType: Routing = "public",
+): Promise<{
+  quotes: SwapQuote[];
+  limits: { min: number; max: number } | null;
+}> {
+  const all = await quote(from, to, amount, routingType);
+  let limits = limitsOf(all);
+  if (!limits) {
+    limits = await probePairLimits(from, to, amount, routingType);
+  }
+  return { quotes: all, limits };
+}
+
 export async function bestOutQuote(
   to: { code: string; network: string },
   amountBtc: number,
@@ -254,26 +309,21 @@ export async function bestOutQuote(
   limits: { min: number; max: number } | null;
 }> {
   let limits: { min: number; max: number } | null = null;
-  const note = (qs: SwapQuote[]) => {
-    for (const q of qs) {
-      limits = {
-        min: limits ? Math.min(limits.min, q.min) : q.min,
-        max: limits ? Math.max(limits.max, q.max) : q.max,
-      };
-    }
-  };
   try {
     const ln = (await quote(BTC_LIGHTNING, to, amountBtc, routingType)).filter(
       (q) => !q.needsRefund,
     );
-    note(ln);
+    limits = limitsOf(ln, limits);
     const ok = usable(ln, amountBtc);
     if (ok.length) return { via: "ln", quotes: ok, limits };
   } catch {
     // Lightning route unavailable for this coin; try on-chain.
   }
   const onchain = await quote(BTC_ONCHAIN, to, amountBtc, routingType);
-  note(onchain);
+  limits = limitsOf(onchain, limits);
+  if (!limits) {
+    limits = await probePairLimits(BTC_ONCHAIN, to, amountBtc, routingType);
+  }
   return { via: "btc", quotes: usable(onchain, amountBtc), limits };
 }
 
