@@ -20,7 +20,9 @@
     minAmount = 0, // Optional: minimum sats to display warning
     compactClear = false,
     showBalance = false, // Show a compact "Your Balance" line under the amount
-    inlineClear = false, // Put a small Clear pill beside the unit toggle instead of a full-width bar
+    inlineClear = false, // Keep Clear as a compact pill instead of a full-width bar
+    hideDesktopKeypad = false, // Hide the touch keypad on desktop viewports so keyboard typing stays calm
+    onMax = undefined, // Optional callback for a Max balance pill
   } = $props();
 
   // ---- Simple state ----
@@ -541,10 +543,7 @@
           </div>
         {/if}
       </div>
-      <div
-        class="dg-numpad-toggle-row"
-        class:dg-numpad-toggle-row-inline={inlineClear}
-      >
+      <div class="dg-numpad-toggle-row flex justify-center">
         {#if !isUSDT}
           <div
             class="dg-unit-toggle"
@@ -589,26 +588,46 @@
             Switch to {nextUnitLabel}
           </button>
         {/if}
-        {#if inlineClear}
+      </div>
+    </div>
+    {#if showBalance || (inlineClear && (onMax || amount > 0))}
+      <div
+        class="dg-numpad-balance flex flex-wrap items-center justify-center gap-2 text-xs text-white/60"
+      >
+        {#if showBalance}
+          <span class="inline-flex items-center gap-1">
+            Your Balance
+            <iconify-icon
+              noobserver
+              icon="ph:lightning-fill"
+              class="text-yellow-300"
+              width="12"
+            ></iconify-icon>
+            <span class="text-white/85 font-medium"
+              >{isFinite($walletBalance) ? s($walletBalance, locale) : "0"} sats</span
+            >
+          </span>
+        {/if}
+        {#if onMax && Number($walletBalance) > 0}
+          <button
+            type="button"
+            class="dg-numpad-max-pill"
+            data-testid="send-max-button"
+            onclick={() => onMax()}
+          >
+            Max
+          </button>
+        {/if}
+        {#if inlineClear && amount > 0}
           <button
             type="button"
             class="dg-numpad-clear-pill"
-            onclick={() => handleInput("clear")}>Clear</button
+            onclick={() => handleInput("clear")}
           >
+            Clear
+          </button>
         {/if}
       </div>
-    </div>
-    {#if showBalance}
-      <p class="dg-numpad-balance text-xs text-white/60 text-center">
-        Your Balance
-        <iconify-icon
-          noobserver
-          icon="ph:lightning-fill"
-          class="text-yellow-300 align-middle"
-          width="12"
-        ></iconify-icon>
-        {isFinite($walletBalance) ? s($walletBalance, locale) : "0"} sats
-      </p>
     {/if}
     {#if minAmount}
       <div
@@ -636,8 +655,12 @@
       </button>
     {/if}
 
-    <!-- Numpad 3x4 grid -->
-    <div class="grid grid-cols-3 gap-2 w-full mx-auto">
+    <!-- Numpad 3x4 grid (hidden on desktop when hideDesktopKeypad is set) -->
+    <div
+      class="grid grid-cols-3 gap-2 w-full mx-auto"
+      class:md:hidden={hideDesktopKeypad}
+      data-testid="numpad-grid"
+    >
       <!-- Row 1: 1 2 3 -->
       {#each ["1", "2", "3"] as value}
         <button type="button" class="btn" onclick={() => handleInput(value)}>
@@ -709,20 +732,24 @@
     background: #74ebd5;
     color: #06231d;
   }
-  /* Small Clear pill beside the USD/sats/BTC toggle (inlineClear). */
-  .dg-numpad-toggle-row-inline {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .dg-numpad-max-pill {
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    color: #74ebd5;
+    background: rgba(116, 235, 213, 0.12);
+    border: 1px solid rgba(116, 235, 213, 0.35);
+    cursor: pointer;
+  }
+  .dg-numpad-max-pill:hover {
+    background: rgba(116, 235, 213, 0.22);
   }
   .dg-numpad-clear-pill {
-    position: absolute;
-    right: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    height: 28px;
-    padding: 0 12px;
+    height: 24px;
+    padding: 0 10px;
     border-radius: 9999px;
     font-size: 0.75rem;
     font-weight: 600;
@@ -730,6 +757,10 @@
     color: #f87171;
     background: rgba(239, 68, 68, 0.1);
     border: 1px solid rgba(239, 68, 68, 0.3);
+    cursor: pointer;
+  }
+  .dg-numpad-clear-pill:hover {
+    background: rgba(239, 68, 68, 0.18);
   }
   /* Desktop auto-focus draws the global blue focus-visible outline around
      the amount. Keep the amount clean; the caret still shows where typing goes. */

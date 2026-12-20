@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { PUBLIC_DGEN_URL, PUBLIC_DGEN_NETWORK } from "$env/static/public";
   import { walletInfo } from "$lib/stores/wallet";
 
@@ -44,6 +44,17 @@
   $: if (show && sdkInitialized && !hasFetchedData && !loadingPrice) {
     fetchBtcPrice();
   }
+
+  // Hide the floating support chat bubble while the Buy Bitcoin modal is open
+  $: if (typeof document !== "undefined") {
+    document.body.classList.toggle("hide-chat-widget", show);
+  }
+
+  onDestroy(() => {
+    if (typeof document !== "undefined") {
+      document.body.classList.remove("hide-chat-widget");
+    }
+  });
 
   // Reset state when modal closes
   $: if (!show) {
@@ -344,7 +355,7 @@
                   bind:value={usdAmount}
                   min="0"
                   step="1"
-                  class="w-full pl-8 pr-4 py-3 bg-black bg-opacity-30 border border-white border-opacity-20 rounded-lg text-white"
+                  class="no-spinners w-full pl-8 pr-4 py-3 bg-black bg-opacity-30 border border-white border-opacity-20 rounded-lg text-white"
                   placeholder="100"
                   disabled={!btcPrice}
                 />
@@ -362,7 +373,7 @@
                 bind:value={amount}
                 min="10000"
                 step="1000"
-                class="w-full px-4 py-3 bg-black bg-opacity-30 border border-white border-opacity-20 rounded-lg text-white"
+                class="no-spinners w-full px-4 py-3 bg-black bg-opacity-30 border border-white border-opacity-20 rounded-lg text-white"
                 placeholder="100000"
                 disabled={!btcPrice}
               />
@@ -585,3 +596,16 @@
     </div>
   </div>
 {/if}
+
+<style>
+  .no-spinners::-webkit-outer-spin-button,
+  .no-spinners::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .no-spinners {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+</style>

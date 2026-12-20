@@ -9,7 +9,9 @@
   import {
     BTC_ONCHAIN,
     DGEN_CARD_ASSET,
-    POLL_MS,
+    pollDelayMs,
+    refreshOpenHistory,
+    shouldListSwap,
     STATUS_TEXT,
     STOP_POLLING,
     preciseBtcToSats,
@@ -22,7 +24,8 @@
     getHistory,
     label,
     loadCurrencies,
-    quote as fetchQuote,
+    quoteWithLimits,
+    formatSwapLimit,
     readError,
     saveHistory,
     satsToBtc,
@@ -77,7 +80,10 @@
   let prepared: any = $state(null);
   let paid = $state(false);
   let history: SwapHistoryItem[] = $state([]);
-  let pollTimer: ReturnType<typeof setInterval> | undefined;
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  let pollStartedAt = 0;
+  let pollRun = 0;
+  let pendingHistory: SwapHistoryItem | null = null;
   let showInfo = $state(false);
 
   const amountNum = $derived(Number(String(amount).replace(",", ".")) || 0);
@@ -130,8 +136,13 @@
     currencies.find((x) => x.code === c.code && x.network === c.network) ||
     null;
 
-  onMount(async () => {
+  async function refreshRecent() {
     history = getHistory(username);
+    history = await refreshOpenHistory(username);
+  }
+
+  onMount(async () => {
+    void refreshRecent();
     try {
       currencies = await loadCurrencies();
     } catch (e) {
@@ -141,7 +152,7 @@
 
   onDestroy(() => {
     clearTimeout(quoteTimer);
-    clearInterval(pollTimer);
+    stopPolling();
   });
 
   // Tells the chat launcher that a Swap screen is open, so on phones it can
@@ -204,20 +215,25 @@
         quotes = res.quotes;
         limits = res.limits;
       } else {
-        const all = await fetchQuote(fromCoin, toCoin, amountNum, routing);
+        const res = await quoteWithLimits(fromCoin, toCoin, amountNum, routing);
         if (seq !== quoteSeq) return;
-        quotes = all;
-        limits = all.length
-          ? {
-              min: Math.min(...all.map((q) => q.min)),
-              max: Math.max(...all.map((q) => q.max)),
-            }
-          : null;
+        quotes = res.quotes;
+        limits = res.limits;
       }
       if (!usable(quotes, amountNum).length) {
-        quoteError = limits
-          ? `Amount must be between ${limits.min} and ${limits.max || "any"} ${fromCoin.code.toUpperCase()}`
-          : "No rate available for this pair right now";
+        const code = fromCoin.code;
+        if (limits && limits.min > 0 && amountNum < limits.min) {
+          quoteError = `Minimum swap amount is ${formatSwapLimit(limits.min, code, "up")}`;
+        } else if (limits && limits.max > 0 && amountNum > limits.max) {
+          quoteError = `Maximum swap amount is ${formatSwapLimit(limits.max, code, "down")}`;
+        } else if (limits) {
+          const minText = formatSwapLimit(limits.min, code, "up");
+          quoteError = limits.max
+            ? `Amount must be between ${minText} and ${formatSwapLimit(limits.max, code, "down")}`
+            : `Amount must be at least ${minText}`;
+        } else {
+          quoteError = "No rate available for this pair right now";
+        }
       }
     } catch (e) {
       if (seq !== quoteSeq) return;
@@ -289,7 +305,10 @@
       if (flavor === "card") {
         setCardAddress(username, saveCard ? destination : null);
       }
-      saveHistory(username, {
+      // Keep the order out of Recent swaps until it is really started:
+      // in-wallet swaps only after payment is sent, external deposit swaps
+      // once the deposit screen is shown.
+      pendingHistory = {
         id: ex.id,
         mode: flavor === "swap" ? mode : flavor,
         from: label(fromCoin),
@@ -299,8 +318,8 @@
         destination: mode === "in" ? "This wallet" : address,
         status: ex.status,
         createdAt: ex.createdAt || new Date().toISOString(),
-      });
-      history = getHistory(username);
+      };
+      if (mode !== "out") rememberSwap();
 
       if (mode === "out") {
         const deposit = ex.from.address;
@@ -342,6 +361,7 @@
       const rails = await import("$lib/rails");
       await rails.sendPayment(prepared);
       paid = true;
+      rememberSwap();
       view = "status";
       startPolling();
     } catch (e) {
@@ -351,22 +371,41 @@
     }
   }
 
+  function rememberSwap() {
+    if (!pendingHistory || !exchange) return;
+    if (!shouldListSwap(mode, paid)) return;
+    saveHistory(username, { ...pendingHistory, status: exchange.status });
+    history = getHistory(username);
+    pendingHistory = null;
+  }
+
+  function stopPolling() {
+    pollRun++;
+    clearTimeout(pollTimer);
+    pollTimer = undefined;
+  }
+
   function startPolling() {
-    clearInterval(pollTimer);
+    stopPolling();
+    const run = pollRun;
+    pollStartedAt = Date.now();
     const tick = async () => {
-      if (!exchange) return;
+      if (run !== pollRun || !exchange) return;
       try {
         const next = await swapStatus(exchange.id);
+        if (run !== pollRun) return;
         exchange = next;
         updateHistoryStatus(username, next.id, next.status);
         history = getHistory(username);
-        if (STOP_POLLING.has(next.status)) clearInterval(pollTimer);
+        if (STOP_POLLING.has(next.status)) return;
       } catch {
         // Keep the last known status and try again on the next tick.
       }
+      if (run !== pollRun) return;
+      pollTimer = setTimeout(tick, pollDelayMs(Date.now() - pollStartedAt));
     };
-    tick();
-    pollTimer = setInterval(tick, POLL_MS);
+    // Refresh right away, then keep refreshing on the schedule above.
+    void tick();
   }
 
   async function openHistory(item: SwapHistoryItem) {
@@ -376,6 +415,9 @@
       exchange = await swapStatus(item.id);
       mode = item.mode === "in" ? "in" : item.mode === "any" ? "any" : "out";
       paid = true;
+      // Store the latest status even when the swap already finished.
+      updateHistoryStatus(username, exchange.id, exchange.status);
+      history = getHistory(username);
       view = "status";
       if (!STOP_POLLING.has(exchange.status)) startPolling();
     } catch (e) {
@@ -411,8 +453,9 @@
       onclick={() => {
         if (view === "home") back();
         else {
-          clearInterval(pollTimer);
+          stopPolling();
           view = "home";
+          void refreshRecent();
         }
       }}
       aria-label="Go back"
@@ -901,8 +944,9 @@
       <button
         class="btn btn-ghost"
         onclick={() => {
-          clearInterval(pollTimer);
+          stopPolling();
           view = "home";
+          void refreshRecent();
         }}>Done</button
       >
     </div>
