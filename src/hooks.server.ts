@@ -32,7 +32,8 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "Permissions-Policy": "geolocation=(), microphone=(), camera=(self)",
   "Cross-Origin-Opener-Policy": "same-origin",
   // Keep the wallet out of search engines.
-  "X-Robots-Tag": "noindex, nofollow, noarchive",
+  "X-Robots-Tag":
+    "noindex, nofollow, noarchive, nosnippet, noimageindex, nocache",
 };
 
 export function withSecurityHeaders(response: Response): Response {

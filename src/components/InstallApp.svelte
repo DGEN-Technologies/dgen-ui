@@ -415,6 +415,12 @@
     display: none;
   }
 
+  /* Hide the install banner while the Buy Bitcoin modal is open, so it
+     never sits on top of the modal's Cancel and Continue buttons. */
+  :global(body.hide-chat-widget) .dg-install-banner {
+    display: none;
+  }
+
   .dg-install-banner {
     position: fixed;
     left: 12px;
