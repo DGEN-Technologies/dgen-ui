@@ -323,11 +323,11 @@ export function getSparkSdk(): sparkSdk.BreezSdk | null {
 }
 
 /**
- * Start a MoonPay purchase that lands directly in the Spark balance.
- * Returns the MoonPay checkout URL. `lockedAmountSat` pre-fills and locks the
- * amount on MoonPay's page; `redirectUrl` is where MoonPay sends the user back.
+ * Start a payment provider purchase that lands directly in the Spark balance.
+ * Returns the provider checkout URL. `lockedAmountSat` pre-fills and locks the
+ * amount on the provider page; `redirectUrl` is where the provider sends the user back.
  */
-export async function buyBitcoinWithMoonpay(
+export async function buyBitcoinWithProvider(
   lockedAmountSat?: number,
   redirectUrl?: string,
 ): Promise<string> {

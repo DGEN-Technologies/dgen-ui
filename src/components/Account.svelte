@@ -372,7 +372,7 @@
           </span>
         </button>
 
-        <!-- Buy Bitcoin with MoonPay -->
+        <!-- Buy Bitcoin -->
         <button
           type="button"
           data-testid="home-buy-bitcoin"

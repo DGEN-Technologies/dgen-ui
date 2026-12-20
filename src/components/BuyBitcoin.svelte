@@ -119,7 +119,7 @@
     usdAmount = (amount / 100000000) * btcPrice;
   }
 
-  // No standing limits call; Moonpay reports real constraints when the
+  // No standing limits call; the payment provider reports real constraints when the
   // purchase is prepared (see handleBuy), so only a basic sanity check
   // happens here.
   $: amountValid = amount > 0;
@@ -138,13 +138,13 @@
     preparedFees = null;
 
     try {
-      // Preferred path: MoonPay straight into the Spark balance (no swap).
-      // MoonPay shows its own fees on its checkout page.
+      // Preferred path: the payment provider straight into the Spark balance (no swap).
+      // The payment provider shows its own fees on its checkout page.
       const spark = await import("$lib/rails/spark");
       if (spark.getSparkSdk()) {
         if (amount <= 0) throw new Error("Enter a valid amount.");
         try {
-          const url = await spark.buyBitcoinWithMoonpay(
+          const url = await spark.buyBitcoinWithProvider(
             amount,
             `${window.location.origin}/${window.location.pathname.split("/")[1] || ""}`,
           );
@@ -152,16 +152,16 @@
           return;
         } catch (sparkErr) {
           console.warn(
-            "[BuyBitcoin] Spark MoonPay unavailable, using Liquid:",
+            "[BuyBitcoin] Spark payment provider unavailable, using Liquid:",
             sparkErr,
           );
         }
       }
 
-      // Fallback: Liquid wallet MoonPay flow (BTC is swapped into L-BTC).
+      // Fallback: Liquid wallet payment provider flow (BTC is swapped into L-BTC).
       const walletService = await import("$lib/walletService");
 
-      // Ensure amount is a multiple of 1000 (required by Moonpay API)
+      // Ensure amount is a multiple of 1000 (required by the payment provider API)
       if (amount % 1000 !== 0) {
         amount = Math.round(amount / 1000) * 1000;
       }
@@ -170,7 +170,7 @@
         throw new Error("Enter a valid amount.");
       }
 
-      // Prepare the buy Bitcoin request to get fees. Moonpay reports its
+      // Prepare the buy Bitcoin request to get fees. The payment provider reports its
       // own min/max constraints here rather than a standing limits call.
       const prepareRequest = {
         provider: "moonpay",

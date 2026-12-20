@@ -43,7 +43,7 @@
       /^\/[^/]+\/receive(\/|$)/.test($page.url.pathname),
   );
 
-  // Landing page: on short phones the launcher sits beside the hero logo,
+  // Landing page: on short phones the launcher moves up to the right side,
   // because its usual bottom corner covers Create Account or Sign In.
   const landingPath = $derived($page.url.pathname === "/");
   // Only park the launcher beside the logo while the hero is on screen.
@@ -812,6 +812,15 @@
       top: 240px;
       bottom: auto;
       right: 8px;
+    }
+  }
+
+  /* Narrow short phones: beside the hero logo there is not enough room on
+     the right, so the launcher sat on the logo. Park it lower instead, on
+     the right beside the hero title, clear of the logo and the buttons. */
+  @media (max-width: 420px) and (max-height: 760px) {
+    .floating-button.chat-landing-short {
+      top: 410px;
     }
   }
 
