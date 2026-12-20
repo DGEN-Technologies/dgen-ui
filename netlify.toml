@@ -54,6 +54,9 @@
     # SAB, so it would only add risk of breaking third-party resources.
     Cross-Origin-Opener-Policy = "same-origin"
     Cross-Origin-Resource-Policy = "same-origin"
+    # Keep the wallet out of search engines and scrapers (static files).
+    # Server rendered pages get the same header from src/hooks.server.ts.
+    X-Robots-Tag = "noindex, nofollow, noarchive, nosnippet, noimageindex, nocache"
 
 # Basic auth for password protection
 [context.production]
