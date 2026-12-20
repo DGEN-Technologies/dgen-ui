@@ -11,6 +11,7 @@ import {
   getCardAddress,
   getHistory,
   preciseBtcToSats,
+  formatSwapLimit,
   saveHistory,
   searchCurrencies,
   setCardAddress,
@@ -260,5 +261,39 @@ describe("saved on this device", () => {
       ),
     ).toBe(true);
     expect(STOP_POLLING.has("waiting")).toBe(false);
+  });
+});
+
+describe("formatSwapLimit", () => {
+  it("rounds a BTC minimum up to 6 decimals and shows sats", () => {
+    expect(formatSwapLimit(0.00004528399534221762, "btc")).toBe(
+      "0.000046 BTC (about 4,600 sats)",
+    );
+    expect(formatSwapLimit(0.000046, "BTC")).toBe(
+      "0.000046 BTC (about 4,600 sats)",
+    );
+    expect(formatSwapLimit(0.00004528399534221762, "lbtc")).toBe(
+      "0.000046 LBTC (about 4,600 sats)",
+    );
+  });
+
+  it("rounds a stablecoin minimum up to 2 decimals", () => {
+    expect(formatSwapLimit(2.1006491005720767, "usdc")).toBe("2.11 USDC");
+    expect(formatSwapLimit(2.1, "usdt")).toBe("2.10 USDT");
+    expect(formatSwapLimit(5, "dai")).toBe("5.00 DAI");
+  });
+
+  it("rounds other coins up by size and strips trailing zeros", () => {
+    expect(formatSwapLimit(12.341, "eth")).toBe("12.35 ETH");
+    expect(formatSwapLimit(0.12341, "sol")).toBe("0.1235 SOL");
+    expect(formatSwapLimit(0.0012341, "xrp")).toBe("0.001235 XRP");
+    expect(formatSwapLimit(15, "eth")).toBe("15 ETH");
+  });
+
+  it("rounds a maximum down so the shown number is never above the limit", () => {
+    expect(formatSwapLimit(1.2345678, "btc", "down")).toBe(
+      "1.234567 BTC (about 123,456,700 sats)",
+    );
+    expect(formatSwapLimit(2.109, "usdc", "down")).toBe("2.10 USDC");
   });
 });

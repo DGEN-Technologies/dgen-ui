@@ -131,6 +131,92 @@ export function preciseBtcToSats(amount: string | number): number {
   return sats;
 }
 
+const STABLECOINS = new Set([
+  "usdc",
+  "usdt",
+  "dai",
+  "usde",
+  "fdusd",
+  "pyusd",
+  "eurc",
+  "busd",
+  "tusd",
+  "usdp",
+]);
+
+const isBtcCode = (code: string) => {
+  const c = code.toLowerCase().replace(/[^a-z]/g, "");
+  return c === "btc" || c === "lbtc";
+};
+
+/**
+ * Round a limit to the given decimals, up or down. Works on the decimal text
+ * so float noise (for example 2.1 * 100 = 209.99999) never moves the result
+ * by a whole step.
+ */
+function roundToDecimals(
+  value: number,
+  decimals: number,
+  direction: "up" | "down",
+): string {
+  const text = value.toFixed(12);
+  const [whole, frac = ""] = text.split(".");
+  const kept = frac.slice(0, decimals);
+  const rest = frac.slice(decimals);
+  const hasRest = /[1-9]/.test(rest);
+  let units = BigInt(whole + kept || "0");
+  if (direction === "up" && hasRest) units += 1n;
+  if (direction === "down" && units === 0n && hasRest) {
+    // Smaller than the smallest step: keep the real value readable.
+    return trimZeros(text);
+  }
+  const digits = units.toString().padStart(decimals + 1, "0");
+  const intPart = digits.slice(0, digits.length - decimals) || "0";
+  const fracPart = decimals ? digits.slice(digits.length - decimals) : "";
+  return trimZeros(fracPart ? intPart + "." + fracPart : intPart);
+}
+
+const trimZeros = (s: string) =>
+  s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s;
+
+const decimalsForOther = (value: number) =>
+  value >= 10 ? 2 : value >= 0.01 ? 4 : 6;
+
+/**
+ * Clean, beginner-friendly swap limit text. Minimums round up, so typing the
+ * shown number is always at or above the partner minimum. Maximums round down
+ * so the shown number is never above the partner maximum. BTC also shows the
+ * amount in sats, for example "0.000046 BTC (about 4,600 sats)".
+ */
+export function formatSwapLimit(
+  value: number,
+  code: string,
+  direction: "up" | "down" = "up",
+): string {
+  const label = code.toUpperCase();
+  if (!Number.isFinite(value) || value <= 0) return "0 " + label;
+  if (isBtcCode(code)) {
+    const btcText = roundToDecimals(value, 6, direction);
+    const sats = preciseBtcToSats(btcText);
+    return (
+      btcText +
+      " " +
+      label +
+      " (about " +
+      sats.toLocaleString("en-US") +
+      " sats)"
+    );
+  }
+  if (STABLECOINS.has(code.toLowerCase())) {
+    const text = roundToDecimals(value, 2, direction);
+    const [w, f = ""] = text.split(".");
+    return w + "." + (f + "00").slice(0, 2) + " " + label;
+  }
+  return (
+    roundToDecimals(value, decimalsForOther(value), direction) + " " + label
+  );
+}
+
 export const supportsPrivate = (c?: { routingTypes?: string[] } | null) =>
   !!c?.routingTypes?.includes("private");
 

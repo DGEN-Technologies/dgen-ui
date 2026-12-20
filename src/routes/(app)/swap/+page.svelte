@@ -23,6 +23,7 @@
     label,
     loadCurrencies,
     quoteWithLimits,
+    formatSwapLimit,
     readError,
     saveHistory,
     satsToBtc,
@@ -210,13 +211,16 @@
         limits = res.limits;
       }
       if (!usable(quotes, amountNum).length) {
-        const code = fromCoin.code.toUpperCase();
+        const code = fromCoin.code;
         if (limits && limits.min > 0 && amountNum < limits.min) {
-          quoteError = `Minimum swap amount is ${limits.min} ${code}`;
+          quoteError = `Minimum swap amount is ${formatSwapLimit(limits.min, code, "up")}`;
         } else if (limits && limits.max > 0 && amountNum > limits.max) {
-          quoteError = `Maximum swap amount is ${limits.max} ${code}`;
+          quoteError = `Maximum swap amount is ${formatSwapLimit(limits.max, code, "down")}`;
         } else if (limits) {
-          quoteError = `Amount must be between ${limits.min} and ${limits.max || "any"} ${code}`;
+          const minText = formatSwapLimit(limits.min, code, "up");
+          quoteError = limits.max
+            ? `Amount must be between ${minText} and ${formatSwapLimit(limits.max, code, "down")}`
+            : `Amount must be at least ${minText}`;
         } else {
           quoteError = "No rate available for this pair right now";
         }
