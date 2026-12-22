@@ -17,6 +17,8 @@ import {
   preciseBtcToSats,
   formatSwapLimit,
   saveHistory,
+  normalizeCurrency,
+  normalizeNetworkName,
   searchCurrencies,
   setCardAddress,
   sortCurrencies,
@@ -356,5 +358,22 @@ describe("swap status refresh and recent list", () => {
     vi.mocked(utils.get).mockRejectedValue(new Error("offline"));
     const list = await refreshOpenHistory("dave");
     expect(list[0].status).toBe("confirming");
+  });
+});
+
+describe("normalizeNetworkName", () => {
+  it("formats Tron20 as Tron (TRC20) and keeps other network names", () => {
+    expect(normalizeNetworkName("trx", "Tron20")).toBe("Tron (TRC20)");
+    expect(normalizeNetworkName("trx", "tron20")).toBe("Tron (TRC20)");
+    expect(normalizeNetworkName("sol", "Solana")).toBe("Solana");
+  });
+
+  it("makes normalized Tron (TRC20) searchable by both trc20 and tron", () => {
+    const list = [
+      coin("usdt", "trx", { name: "Tether", networkName: "Tron20" }),
+    ].map(normalizeCurrency);
+    expect(list[0].networkName).toBe("Tron (TRC20)");
+    expect(searchCurrencies(list, "trc20")).toHaveLength(1);
+    expect(searchCurrencies(list, "tron")).toHaveLength(1);
   });
 });

@@ -33,7 +33,7 @@
   let { apiBase, userId }: Props = $props();
 
   const formPath = $derived(
-    /^\/(login|register)(\/|$)/.test($page.url.pathname) ||
+    /^\/(login|register|forgot|docs)(\/|$)/.test($page.url.pathname) ||
       $page.url.pathname.startsWith("/settings") ||
       // Send and payment flows: on phones the launcher covered the keypad
       // backspace, Prepare Payment, Cancel, the address box and history rows.

@@ -16,6 +16,9 @@
   let isRestyled = $derived(
     ["/", "/register", "/login"].includes($page.url.pathname),
   );
+  let showBrandLogo = $derived(
+    isRestyled || ["/docs", "/forgot"].includes($page.url.pathname),
+  );
 
   let showMobileMenu = $state(false);
   let header = $state();
@@ -28,7 +31,7 @@
 <header
   class={isRestyled
     ? "dg-nav-shell w-full px-4 sm:px-6 pt-5 fixed z-50 top-0"
-    : "w-full px-6 py-4 fixed z-50 top-0 lg:bg-base-100/80 lg:backdrop-blur-xl lg:border-b lg:border-white/10"}
+    : "w-full px-6 py-4 fixed z-50 top-0 bg-black/80 backdrop-blur-xl border-b border-white/10 lg:bg-base-100/80"}
   bind:this={header}
 >
   <nav
@@ -37,12 +40,12 @@
       : "flex justify-between items-center max-w-7xl mx-auto"}
   >
     <div class="flex justify-start items-center">
-      {#if isRestyled}
+      {#if showBrandLogo}
         <a href="/" aria-label="DGEN home" class="block">
           <img
             src="/images/dgen-logo-white.svg"
             alt="DGEN Technologies Corp."
-            class="dg-nav-logo"
+            class={isRestyled ? "dg-nav-logo" : "h-8 w-auto"}
           />
         </a>
       {/if}

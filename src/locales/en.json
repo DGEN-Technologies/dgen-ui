@@ -199,7 +199,7 @@
     "resetSent": "A password reset link will be sent to your email if we have it on file.",
     "continue": "Continue",
     "reset": "Password reset",
-    "resetDesc": "We can send a reset link if you added and verified your email otherwise please reach out to",
+    "resetDesc": "We can send a reset link if you added and verified your email. Otherwise, please reach out to",
     "optional": "Optional",
     "submit": "Submit",
     "token": "2FA Token",

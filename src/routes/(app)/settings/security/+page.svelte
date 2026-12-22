@@ -193,14 +193,14 @@
 
   let restoreWallet = async () => {
     if (!restoreMnemonic.trim()) {
-      fail("Please enter your 12-word seed phrase");
+      fail("Please enter your 12-word recovery phrase");
       return;
     }
 
     // Validate mnemonic format (should be 12 words)
     const words = restoreMnemonic.trim().split(/\s+/);
     if (words.length !== 12) {
-      fail("Seed phrase must be exactly 12 words");
+      fail("Your 12-word recovery phrase must be exactly 12 words");
       return;
     }
 
@@ -218,7 +218,7 @@
       // Validate mnemonic using bip39
       const bip39 = await import("bip39");
       if (!bip39.validateMnemonic(mnemonic)) {
-        throw new Error("Invalid seed phrase");
+        throw new Error("Invalid 12-word recovery phrase");
       }
 
       // Initialize wallet FIRST (following wasm-example pattern)
@@ -325,7 +325,8 @@
       // Never clear the stored wallet on failure: a failed restore must
       // leave the existing wallet exactly as it was.
       fail(
-        e.message || "Failed to restore wallet. Please check your seed phrase.",
+        e.message ||
+          "Failed to restore wallet. Please check your 12-word recovery phrase.",
       );
     } finally {
       restoring = false;
@@ -428,7 +429,7 @@
           notification.className =
             "fixed bottom-4 right-4 bg-yellow-500/90 text-white px-6 py-3 rounded-lg shadow-lg z-50";
           notification.textContent =
-            "⚠️ Keep your seed phrase secure. Never share it with anyone!";
+            "⚠️ Keep your 12-word recovery phrase secure. Never share it with anyone!";
           document.body.appendChild(notification);
           setTimeout(() => notification.remove(), 5000);
         }, 100);
@@ -440,7 +441,7 @@
     } catch (e) {
       const errorMessage =
         e.message ||
-        "Failed to reveal seed phrase. Please unlock your wallet first.";
+        "Failed to reveal 12-word recovery phrase. Please unlock your wallet first.";
       fail(errorMessage);
     } finally {
       revealingSeed = false;
@@ -914,7 +915,7 @@
       Wallet & Recovery
     </h2>
     <p class="text-white/60 text-xs sm:text-sm lg:text-sm">
-      Manage your wallet seed phrase and recovery options
+      Manage your 12-word recovery phrase and recovery options
     </p>
   </div>
 
@@ -969,7 +970,7 @@
             {/if}
             <button
               type="button"
-              class="btn btn-sm btn-accent"
+              class="btn btn-sm btn-accent whitespace-nowrap shrink-0"
               disabled={startingBackup}
               onclick={startBackupCheck}
               >{backupConfirmed
@@ -1331,7 +1332,7 @@
                 for="restore-mnemonic"
                 class="text-white/80 text-xs lg:text-sm font-medium"
               >
-                Enter your 12-word seed phrase:
+                Enter your 12-word recovery phrase:
               </label>
               <textarea
                 id="restore-mnemonic"
@@ -1527,7 +1528,7 @@
     </div>
   {/if}
 
-  <!-- Generate New Seed Section - Always available since all users have wallets -->
+  <!-- Generate New Recovery Phrase Section: Always available since all users have wallets -->
   <div
     id="generate-new-seed"
     class="premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-purple-500/40 transition-all duration-500 animate-scaleIn p-3 lg:p-6"
@@ -1552,9 +1553,10 @@
           Generate New Seed
         </h3>
         <p class="text-white/60 mb-2 lg:mb-4 text-xs sm:text-sm">
-          Generate a brand new wallet with a fresh seed phrase. This replaces
-          the wallet on this device/browser only. Your original wallet can still
-          be restored later with its seed phrase if needed.
+          Generate a brand new wallet with a fresh 12-word recovery phrase. This
+          replaces the wallet on this device/browser only. Your original wallet
+          can still be restored later with its 12-word recovery phrase if
+          needed.
         </p>
 
         {#if !showGenerateNew}
@@ -1588,19 +1590,19 @@
                 ></iconify-icon>
                 <div class="min-w-0">
                   <p class="font-bold text-red-400 text-xs lg:text-base">
-                    Warning - This Will Replace Your Wallet!
+                    Warning: This Will Replace Your Wallet!
                   </p>
                   <p class="text-white/80 text-xs lg:text-sm mt-1">
-                    Generating a new seed will create a completely new wallet.
-                    Your old seed phrase will still work if you need to restore
-                    it later. Only proceed if:
+                    Generating a new 12-word recovery phrase will create a
+                    completely new wallet. Your old 12-word recovery phrase will
+                    still work if you need to restore it later. Only proceed if:
                   </p>
                   <ul
                     class="text-white/80 text-xs lg:text-sm mt-2 ml-4 list-disc"
                   >
                     <li>
-                      You've lost your original seed phrase and can't restore
-                      it, OR
+                      You've lost your original 12-word recovery phrase and
+                      can't restore it, OR
                     </li>
                     <li>You want to start fresh with a new wallet, OR</li>
                     <li>

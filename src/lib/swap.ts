@@ -261,6 +261,25 @@ export function addressOk(
   }
 }
 
+export function normalizeNetworkName(
+  network: string,
+  networkName: string,
+): string {
+  const raw = (networkName || "").trim();
+  if (
+    /^tron20$/i.test(raw) ||
+    (network?.toLowerCase() === "trx" && /^tron20$/i.test(raw))
+  ) {
+    return "Tron (TRC20)";
+  }
+  return raw;
+}
+
+export function normalizeCurrency(c: SwapCurrency): SwapCurrency {
+  const networkName = normalizeNetworkName(c.network, c.networkName);
+  return networkName === c.networkName ? c : { ...c, networkName };
+}
+
 export function sortCurrencies(list: SwapCurrency[]): SwapCurrency[] {
   const rank = (c: SwapCurrency) => {
     const i = POPULAR.indexOf(keyOf(c));
@@ -291,7 +310,7 @@ export function loadCurrencies(): Promise<SwapCurrency[]> {
     currencyPromise = httpGet("/swap/currencies")
       .then((list) => {
         if (!Array.isArray(list)) throw new Error(readError(list));
-        return sortCurrencies(list);
+        return sortCurrencies(list.map(normalizeCurrency));
       })
       .catch((e) => {
         currencyPromise = null;

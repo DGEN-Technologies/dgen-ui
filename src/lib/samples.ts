@@ -1,8 +1,4 @@
-import { PUBLIC_DGEN_URL, PUBLIC_DOMAIN } from "$env/static/public";
-
-const api = PUBLIC_DOMAIN.includes("localhost")
-  ? `${PUBLIC_DGEN_URL}`
-  : `https://${PUBLIC_DOMAIN}/api`;
+const api = "https://wallet.dgentech.io/api/backend";
 
 export default {
   me: `curl "${api}/me" -H "content-type: application/json"`,
@@ -89,5 +85,5 @@ export default {
   "received":0
   "created":1677537428134
 }`,
-  socketAuth: `echo '{"type":"login","data":{"username":"user","password":"password"}}' | websocat -n ${PUBLIC_DGEN_URL}/ws`,
+  socketAuth: `echo '{"type":"login","data":{"username":"user","password":"password"}}' | websocat -n wss://wallet.dgentech.io/ws`,
 };

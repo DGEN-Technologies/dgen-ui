@@ -1,6 +1,5 @@
 <script>
   import { copyNoNewlines as copy } from "$lib/utils";
-  import { PUBLIC_DOMAIN, PUBLIC_DGEN_URL } from "$env/static/public";
 
   import Code from "$comp/Code.svelte";
   import Icon from "$comp/Icon.svelte";
@@ -9,9 +8,7 @@
 
   let { user, token } = data;
 
-  let api = PUBLIC_DOMAIN.includes("localhost")
-    ? `${PUBLIC_DGEN_URL}`
-    : `https://${PUBLIC_DOMAIN}/api`;
+  let api = "https://wallet.dgentech.io/api/backend";
 
   let tokenSample = token
     ? `export token="${token}"`
@@ -27,7 +24,10 @@
 <div class="space-y-8 lg:text-xl mt-20 pt-20 md:pt-0 w-full max-w-full">
   <h1 class="text-4xl">Documentation</h1>
 
-  <p class="text-secondary">DGEN Wallet is free and open source software.</p>
+  <p class="text-secondary">
+    DGEN Wallet is a non-custodial Bitcoin, Lightning, and Liquid wallet built
+    by DGEN Technologies Corp.
+  </p>
 
   <p class="text-secondary">
     DGEN Wallet has a REST API that can be used to register accounts and make
@@ -83,16 +83,16 @@
   <div>Request params (all optional)</div>
   <div class="grid grid-cols-3 ml-2">
     <div class="font-bold">username</div>
-    <div class="col-span-2">string - letters and numbers, no spaces</div>
+    <div class="col-span-2">string: letters and numbers, no spaces</div>
     <div class="font-bold">display</div>
-    <div class="col-span-2">string - spaces allowed</div>
+    <div class="col-span-2">string: spaces allowed</div>
     <div class="font-bold">currency</div>
     <div class="col-span-2">
-      string - three-letter ISO currency code e.g. CAD or USD
+      string: three-letter ISO currency code e.g. CAD or USD
     </div>
     <div class="font-bold">language</div>
     <div class="col-span-2">
-      string - two-letter language code e.g. en, fr, es
+      string: two-letter language code e.g. en, fr, es
     </div>
   </div>
 
@@ -159,9 +159,9 @@
   <div class="text-secondary">
     <div>Key features:</div>
     <ul class="list-disc ml-8">
-      <li>Confidential transactions - amounts are hidden</li>
+      <li>Confidential transactions: amounts are hidden</li>
       <li>1-minute block times for faster confirmations</li>
-      <li>Support for USDt and other Liquid assets</li>
+      <li>Support for USDT and other Liquid assets</li>
       <li>Lower fees than Bitcoin mainchain</li>
     </ul>
   </div>
