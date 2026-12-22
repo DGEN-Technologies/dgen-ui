@@ -191,11 +191,13 @@
       </div>
     </div>
 
-    <!-- <div class="flex justify-end items-center">
-      <a href="/forgot" class="underline underline-offset-4 text-secondary"
-        >{$t("login.forgotUserOrPassword")}</a
+    <div class="flex justify-end items-center">
+      <a
+        href="/forgot"
+        class="text-sm text-dgen-aqua/90 hover:text-dgen-aqua underline underline-offset-4 transition-colors"
+        >Forgot password?</a
       >
-    </div> -->
+    </div>
 
     <button
       type="submit"

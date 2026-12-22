@@ -139,7 +139,11 @@
 
   <h1 class="text-3xl md:text-4xl font-semibold mb-2">Send via Liquid</h1>
 
-  <div class="text-xs sm:text-sm text-secondary break-all">{address}</div>
+  <div
+    class="text-[11px] sm:text-sm font-mono leading-snug text-secondary break-all"
+  >
+    {address}
+  </div>
   {#if addressError}
     <div class="text-xs sm:text-sm text-red-400">{addressError}</div>
   {/if}
@@ -197,9 +201,20 @@
       </div>
     {/if}
 
-    <div class="dg-liquid-next-top flex justify-center gap-2">
+    <Numpad
+      bind:amount={a}
+      bind:fiat
+      {currency}
+      {submit}
+      bind:rate={$rate}
+      {locale}
+      skipBalanceCheck={true}
+      isUSDT={asset === "usdt"}
+      compactClear
+    />
+
+    <div class="dg-liquid-next-bottom flex justify-center gap-2">
       <button
-        use:focus
         bind:this={submit}
         type="button"
         class="btn !w-auto grow {asset === 'usdt'
@@ -214,17 +229,5 @@
         {$t("payments.next")}
       </button>
     </div>
-
-    <Numpad
-      bind:amount={a}
-      bind:fiat
-      {currency}
-      {submit}
-      bind:rate={$rate}
-      {locale}
-      skipBalanceCheck={true}
-      isUSDT={asset === "usdt"}
-      compactClear
-    />
   {/if}
 </div>

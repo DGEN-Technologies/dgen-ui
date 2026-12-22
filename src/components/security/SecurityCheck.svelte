@@ -6,6 +6,8 @@
     isOfficialHost,
   } from "$lib/security/antiPhishing";
 
+  let { action = "sign in" }: { action?: string } = $props();
+
   let code = $state("");
   let official = $state(true);
   let ready = $state(false);
@@ -44,7 +46,7 @@
         ></iconify-icon>
         <span
           >Check your address bar shows <b>https://{OFFICIAL_URL}</b> before you
-          sign in.</span
+          {action}.</span
         >
       </span>
       {#if code}

@@ -1,6 +1,10 @@
 <script lang="ts">
   import { fade } from "svelte/transition";
-  import { searchCurrencies, type SwapCurrency } from "$lib/swap";
+  import {
+    normalizeCurrency,
+    searchCurrencies,
+    type SwapCurrency,
+  } from "$lib/swap";
 
   let {
     currencies = [],
@@ -18,7 +22,9 @@
 
   let q = $state("");
   const usableList = $derived(
-    currencies.filter((c) => (side === "from" ? c.deposit : c.withdrawal)),
+    currencies
+      .filter((c) => (side === "from" ? c.deposit : c.withdrawal))
+      .map(normalizeCurrency),
   );
   const shown = $derived(searchCurrencies(usableList, q, 80));
 
