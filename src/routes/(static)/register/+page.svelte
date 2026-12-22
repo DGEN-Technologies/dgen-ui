@@ -243,7 +243,7 @@
   <p class="text-center opacity-60 mb-6">
     Create your Bitcoin wallet: Lightning, on-chain and Liquid
   </p>
-  <SecurityCheck />
+  <SecurityCheck action="register" />
 
   {#if form?.error}
     <div

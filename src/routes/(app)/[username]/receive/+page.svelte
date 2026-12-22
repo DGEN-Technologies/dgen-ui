@@ -138,6 +138,19 @@
 
   // Derived state for Lightning Address
   let lightningAddress = $derived($lnAddressStore.lnAddress);
+  const splitLnAddress = (addr) => {
+    const at = typeof addr === "string" ? addr.indexOf("@") : -1;
+    return at > 0
+      ? [addr.slice(0, at + 1), addr.slice(at + 1)]
+      : [addr || "", ""];
+  };
+  const keepReceiveHeadingVisible = () => {
+    tick().then(() => {
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    });
+  };
   let hasLightningAddress = $derived($hasValidAddress);
   let registrationError = $derived($lnAddressStore.error);
 
@@ -550,13 +563,16 @@
     else if (type === types.bitcoin) {
       // Always generate address without amount (amount is optional)
       amount = undefined;
+      keepReceiveHeadingVisible();
       await update();
+      keepReceiveHeadingVisible();
     }
     // Liquid requires selecting an asset first (Bitcoin or USDT)
     // Just switch to Liquid view and show asset selection buttons
     // The asset buttons will trigger the amount modal when clicked
     else if (type === types.liquid) {
       // Don't auto-generate - user needs to select asset and amount
+      keepReceiveHeadingVisible();
     }
     // LNURL/Lightning Address is static - just show the address
     else if (type === "lnurl") {
@@ -848,7 +864,9 @@
               <iconify-icon icon="ph:drop-fill" class="text-white" width="18"
               ></iconify-icon>
             </div>
-            <span class="font-bold text-white text-sm">Liquid</span>
+            <span class="font-bold text-white text-sm whitespace-nowrap"
+              >Liquid</span
+            >
           </button>
 
           <!-- Bitcoin Button -->
@@ -886,7 +904,9 @@
             >
               <img src="/images/bitcoin.svg" class="w-5 h-5" alt="Bitcoin" />
             </div>
-            <span class="font-bold text-white text-sm">Bitcoin</span>
+            <span class="font-bold text-white text-sm whitespace-nowrap"
+              >Bitcoin</span
+            >
           </button>
 
           <!-- Lightning Button -->
@@ -918,7 +938,9 @@
               <iconify-icon icon="ph:at-bold" class="text-white" width="18"
               ></iconify-icon>
             </div>
-            <span class="font-bold text-white text-sm">LN Address</span>
+            <span class="font-bold text-white text-sm whitespace-nowrap"
+              >LN Address</span
+            >
           </button>
         </div>
       {/if}
@@ -1216,7 +1238,7 @@
                       ></iconify-icon>
                       <div>
                         <div class="font-bold text-white">Tether</div>
-                        <div class="text-xs text-white/60">USDt</div>
+                        <div class="text-xs text-white/60">USDT</div>
                       </div>
                     </div>
                   </button>
@@ -1262,8 +1284,12 @@
                 aria-label="Copy Lightning address"
               >
                 <code
-                  class="font-mono text-sm sm:text-base text-white break-all text-left"
-                  >{lightningAddress}</code
+                  class="font-mono text-xs sm:text-base text-white break-words text-left min-w-0"
+                  >{#if lightningAddress.includes("@")}{splitLnAddress(
+                      lightningAddress,
+                    )[0]}<wbr />{splitLnAddress(
+                      lightningAddress,
+                    )[1]}{:else}{lightningAddress}{/if}</code
                 >
                 <span
                   class="flex items-center gap-1 text-sm font-semibold text-dgen-aqua flex-shrink-0"
@@ -1343,7 +1369,7 @@
                 width="22"
               ></iconify-icon>
               <span class="font-semibold text-white text-sm sm:text-base"
-                >Liquid (L-BTC / USDt)</span
+                >Liquid (L-BTC / USDT)</span
               >
             </button>
           </div>
@@ -1479,9 +1505,13 @@
                 }}
               >
                 <div
-                  class="font-mono text-xl sm:text-2xl text-white break-all mb-2 group-hover:text-dgen-aqua transition-colors"
+                  class="font-mono text-base sm:text-2xl text-white break-words mb-2 group-hover:text-dgen-aqua transition-colors"
                 >
-                  {lightningAddress}
+                  {#if lightningAddress.includes("@")}{splitLnAddress(
+                      lightningAddress,
+                    )[0]}<wbr />{splitLnAddress(
+                      lightningAddress,
+                    )[1]}{:else}{lightningAddress}{/if}
                 </div>
                 <div
                   class="text-xs text-white/50 group-hover:text-white/70 transition-colors flex items-center justify-center gap-1"
@@ -1613,7 +1643,7 @@
                   ></iconify-icon>
                   <div>
                     <div class="font-bold text-white">Tether</div>
-                    <div class="text-xs text-white/60">USDt</div>
+                    <div class="text-xs text-white/60">USDT</div>
                   </div>
                 </div>
               </button>
@@ -1865,14 +1895,21 @@
 
   /* Phones: keep the Liquid, Bitcoin and LN Address buttons on one row so
      the Liquid warning and QR code fit on the first screen. */
+  .dg-receive-container {
+    overflow-anchor: none;
+  }
+
   @media (max-width: 425px) {
     .dg-deposit-row {
       flex-wrap: nowrap;
+      gap: 0.25rem;
       padding-left: 0;
       padding-right: 0;
     }
     .dg-deposit-btn {
-      padding: 0.5rem 0.75rem;
+      padding: 0.375rem 0.5rem;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
   }
 
