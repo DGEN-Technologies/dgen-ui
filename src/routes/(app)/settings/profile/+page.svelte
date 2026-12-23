@@ -146,6 +146,7 @@
       placeholder="Leave blank to keep"
       class="glass rounded-xl md:rounded-2xl border border-white/20 md:border-2 focus:border-pink-500/50 bg-white/5"
     />
+    <p class="text-xs text-secondary mt-2 px-1">Use at least 10 characters.</p>
   </div>
 
   <!-- Display Name Field -->

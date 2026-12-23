@@ -1,6 +1,11 @@
 import { error, json } from "@sveltejs/kit";
 import { bech32 } from "bech32";
-import { isAllowedLnurlHost } from "$lib/server/lnurlSecurity";
+import {
+  fetchWithRedirectValidation,
+  isAllowedLnurlHost,
+  isLnurlAbortError,
+  LNURL_FETCH_TIMEOUT_MS,
+} from "$lib/server/lnurlSecurity";
 
 const ADDRESS_RE = /^([a-z0-9._-]+)@([a-z0-9.-]+)$/i;
 const COINOS_HOST = "coinos.io";
@@ -110,12 +115,20 @@ export const GET = async ({ url, fetch }) => {
     throw error(400, "Invalid lightning address domain");
   }
 
+  // Redirects are checked hop by hop, with a timeout and a size cap, so a
+  // public host cannot bounce this lookup to a private or internal address
+  // (security audit H-2).
   let response: Response;
   try {
-    response = await fetch(lnurlpUrl, {
-      headers: { accept: "application/json" },
-    });
+    response = await fetchWithRedirectValidation(
+      fetch,
+      lnurlpUrl,
+      LNURL_FETCH_TIMEOUT_MS,
+    );
   } catch (err) {
+    if (isLnurlAbortError(err)) {
+      throw error(504, "Lightning address lookup timed out");
+    }
     throw error(502, "Failed to reach lightning address host");
   }
 
