@@ -244,7 +244,7 @@
             aria-controls="dg-acct-panel"
             onclick={toggleAcct}
           >
-            <span class="dg-acct-name">{acctName}</span>
+            <span class="dg-acct-name">Lightning Address</span>
             <iconify-icon
               noobserver
               icon="ph:caret-down-bold"
@@ -253,6 +253,11 @@
               class:dg-acct-flip={acctOpen}
             ></iconify-icon>
           </button>
+          <!-- The username now sits about 24px below the top of the
+               button, right-aligned under it. -->
+          <span class="dg-acct-user" data-testid="account-username"
+            >{acctName}</span
+          >
           {#if acctOpen}
             <div id="dg-acct-panel" class="dg-acct-panel">
               <div class="dg-acct-title">Lightning Address</div>
@@ -527,19 +532,22 @@
      for any more. */
   @media (max-width: 767px) {
     .dg-app-header {
-      height: 136px;
+      height: 156px;
       margin-bottom: 12px;
+    }
+    .dg-beta-note {
+      top: 108px;
     }
   }
   /* Short phones (for example 360x640): a little tighter so the wallet panel
      and the send keypad still fit on the first screen. */
   @media (max-width: 425px) and (max-height: 700px) {
     .dg-app-header {
-      height: 128px;
+      height: 150px;
       margin-bottom: 8px;
     }
     .dg-beta-note {
-      top: 88px;
+      top: 108px;
     }
     .dg-beta-inner {
       padding: 4px 10px;
@@ -614,7 +622,7 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    max-width: 120px;
+    max-width: 170px;
     height: 22px;
     padding: 0 9px;
     border-radius: 999px;
@@ -647,9 +655,25 @@
   .dg-acct-flip {
     transform: rotate(180deg);
   }
+  /* The username sits about 24px below the top of the button. */
+  .dg-acct-user {
+    position: absolute;
+    top: 24px;
+    right: 9px;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #bff5ec;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    pointer-events: none;
+  }
   .dg-acct-panel {
     position: absolute;
-    top: calc(100% + 6px);
+    /* Opens below the username line, not over it. */
+    top: 46px;
     right: 0;
     z-index: 70;
     width: 272px;
