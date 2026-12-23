@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isChatHiddenPath } from "./chatVisibility";
+import { isChatHiddenPath, isChatHiddenOnAllViewports } from "./chatVisibility";
 
 describe("isChatHiddenPath", () => {
   it("hides the mobile chat launcher on /reset and /reset/*", () => {
@@ -23,5 +23,21 @@ describe("isChatHiddenPath", () => {
   it("allows the chat launcher on landing and main wallet home", () => {
     expect(isChatHiddenPath("/")).toBe(false);
     expect(isChatHiddenPath("/alice")).toBe(false);
+  });
+});
+
+describe("isChatHiddenOnAllViewports", () => {
+  it("hides the chat launcher on /reset and /reset/* at every viewport", () => {
+    expect(isChatHiddenOnAllViewports("/reset")).toBe(true);
+    expect(isChatHiddenOnAllViewports("/reset/test-code")).toBe(true);
+    expect(isChatHiddenOnAllViewports("/reset/abc123")).toBe(true);
+  });
+
+  it("does not hide the desktop launcher on other routes", () => {
+    expect(isChatHiddenOnAllViewports("/")).toBe(false);
+    expect(isChatHiddenOnAllViewports("/login")).toBe(false);
+    expect(isChatHiddenOnAllViewports("/docs")).toBe(false);
+    expect(isChatHiddenOnAllViewports("/resetfoo")).toBe(false);
+    expect(isChatHiddenOnAllViewports("")).toBe(false);
   });
 });

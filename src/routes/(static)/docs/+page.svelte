@@ -45,7 +45,11 @@
   <div
     class="bg-primary text-primary-content rounded-lg p-4 flex gap-4 items-center min-w-0 max-w-full"
   >
-    <div class="min-w-0 break-all">{api}</div>
+    <div
+      class="min-w-0 overflow-x-auto whitespace-nowrap text-base sm:text-lg lg:text-xl"
+    >
+      {api}
+    </div>
     {@render cp(api)}
   </div>
 

@@ -11,3 +11,12 @@ export function isChatHiddenPath(pathname: string): boolean {
     /^\/[^/]+\/receive(\/|$)/.test(pathname)
   );
 }
+
+/**
+ * Routes where the floating chat launcher stays hidden at every viewport,
+ * including desktop. Password reset pages never show the chat bubble.
+ */
+export function isChatHiddenOnAllViewports(pathname: string): boolean {
+  if (!pathname) return false;
+  return /^\/reset(\/|$)/.test(pathname);
+}
