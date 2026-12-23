@@ -150,6 +150,13 @@
         party on Spark. It is not cash or a bank deposit, it is not CDIC or FDIC
         insured, and it can lose value.
       </p>
+      <p
+        class="text-xs md:text-sm text-white/75 mt-1 leading-relaxed"
+        data-testid="stable-balance-issuer-disclosure"
+      >
+        The issuer can freeze or block an address. USDB cannot be cashed out for
+        US dollars directly in this wallet.
+      </p>
       <p class="text-xs md:text-sm text-white/60 mt-1 leading-relaxed">
         When turned on, incoming Bitcoin payments above the minimum convert
         automatically to USD balance (USDB), and outgoing Bitcoin or Lightning

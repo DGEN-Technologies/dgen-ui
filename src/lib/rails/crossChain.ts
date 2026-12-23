@@ -381,6 +381,14 @@ export interface PreparedCrossChainSend {
 export const USDB_RISK_DISCLOSURE =
   "USDB is a US dollar stablecoin issued by a third party on Spark. It is not cash or a bank deposit, it is not CDIC or FDIC insured, and it can lose value.";
 
+/** Compliance add-on: USDB issuer and cash out disclosure. */
+export const USDB_ISSUER_DISCLOSURE =
+  "The issuer can freeze or block an address. USDB cannot be cashed out for US dollars directly in this wallet.";
+
+/** Compliance add-on: third party address screening disclosure for cross-chain transfers. */
+export const CROSS_CHAIN_SCREENING_DISCLOSURE =
+  "A third-party provider screens wallet addresses. A transfer can be held for review or refunded.";
+
 /**
  * Show the USDB risk disclosure under the USDB receive option whenever the
  * opt-in USD Stable Balance is off (or not yet known).

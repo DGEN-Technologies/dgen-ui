@@ -15,6 +15,7 @@
     formatQuoteCountdown,
     validateCrossChainAmount,
     friendlyCrossChainAddressError,
+    CROSS_CHAIN_SCREENING_DISCLOSURE,
     routeKey,
     type PreparedCrossChainSend,
   } from "$lib/rails";
@@ -429,6 +430,9 @@
     class="glass rounded-2xl p-4 border border-white/15 text-xs text-white/75 space-y-2"
     data-testid="cross-chain-send-refunds"
   >
+    <p data-testid="cross-chain-send-screening-disclosure">
+      {CROSS_CHAIN_SCREENING_DISCLOSURE}
+    </p>
     <p>Having trouble with a transfer? Check pending refunds</p>
     <button
       type="button"

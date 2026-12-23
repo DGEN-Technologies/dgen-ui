@@ -475,6 +475,8 @@ export {
   looksLikeCrossChainAddress,
   validateCrossChainAmount,
   friendlyCrossChainAddressError,
+  USDB_ISSUER_DISCLOSURE,
+  CROSS_CHAIN_SCREENING_DISCLOSURE,
   stablecoinBaseUnitsToSats,
   scaleSourceAmountForTarget,
   isQuoteCloseToTarget,

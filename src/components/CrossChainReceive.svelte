@@ -15,6 +15,8 @@
     formatQuoteExpiry,
     formatQuoteCountdown,
     USDB_RISK_DISCLOSURE,
+    USDB_ISSUER_DISCLOSURE,
+    CROSS_CHAIN_SCREENING_DISCLOSURE,
     type CrossChainReceiveQuote,
   } from "$lib/rails";
   import {
@@ -269,6 +271,7 @@
           data-testid="cross-chain-receive-usdb-disclosure"
         >
           {USDB_RISK_DISCLOSURE}
+          {USDB_ISSUER_DISCLOSURE}
         </p>
       {/if}
 
@@ -373,6 +376,7 @@
               data-testid="cross-chain-receive-usdb-disclosure"
             >
               {USDB_RISK_DISCLOSURE}
+              {USDB_ISSUER_DISCLOSURE}
             </p>
           {/if}
         </div>
@@ -404,6 +408,9 @@
     class="pt-3 border-t border-white/10 text-xs text-white/75 space-y-2"
     data-testid="cross-chain-receive-refunds"
   >
+    <p data-testid="cross-chain-receive-screening-disclosure">
+      {CROSS_CHAIN_SCREENING_DISCLOSURE}
+    </p>
     <p>Having trouble with a transfer? Check pending refunds</p>
     <button
       type="button"
