@@ -168,7 +168,9 @@ export const isAllowedLnurlHost = async (
   fetchFn: typeof fetch,
 ): Promise<boolean> => {
   if (target.protocol !== "https:") return false;
-  const hostname = target.hostname;
+  // URL.hostname keeps the brackets around IPv6 literals ("[::1]"), so strip
+  // them before the IP checks or loopback IPv6 would be treated as a name.
+  const hostname = target.hostname.replace(/^\[(.+)\]$/, "$1");
   if (!hostname) return false;
   const lowered = hostname.toLowerCase();
   if (lowered === "localhost") return false;
@@ -179,4 +181,131 @@ export const isAllowedLnurlHost = async (
     return !isPrivateIp(hostname);
   }
   return !(await resolvesToPrivateIp(hostname, fetchFn));
+};
+
+// Shared outbound fetch for LNURL lookups and callbacks (security audit H-2).
+// Redirects are followed by hand so every hop is checked with
+// isAllowedLnurlHost() before it is requested. Each hop has a timeout and the
+// final body is capped, so a hostile host cannot stall or flood the function.
+
+export const LNURL_FETCH_TIMEOUT_MS = 8000;
+export const LNURL_MAX_REDIRECTS = 3;
+export const LNURL_MAX_RESPONSE_BYTES = 256 * 1024;
+
+export class LnurlRedirectNotAllowedError extends Error {
+  constructor(message = "Redirected LNURL URL not allowed") {
+    super(message);
+    this.name = "LnurlRedirectNotAllowedError";
+  }
+}
+
+export class LnurlResponseTooLargeError extends Error {
+  constructor(message = "LNURL response too large") {
+    super(message);
+    this.name = "LnurlResponseTooLargeError";
+  }
+}
+
+export const isLnurlAbortError = (err: unknown): boolean => isAbortError(err);
+
+const readBodyWithLimit = async (
+  response: Response,
+  maxBytes: number,
+): Promise<Uint8Array | null> => {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    try {
+      await response.body?.cancel();
+    } catch {}
+    throw new LnurlResponseTooLargeError();
+  }
+  if (!response.body) return null;
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      try {
+        await reader.cancel();
+      } catch {}
+      throw new LnurlResponseTooLargeError();
+    }
+    chunks.push(value);
+  }
+
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+};
+
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
+
+export const fetchWithRedirectValidation = async (
+  fetchFn: typeof fetch,
+  startUrl: URL,
+  timeoutMs: number = LNURL_FETCH_TIMEOUT_MS,
+  maxRedirects: number = LNURL_MAX_REDIRECTS,
+  maxBytes: number = LNURL_MAX_RESPONSE_BYTES,
+): Promise<Response> => {
+  let currentUrl = startUrl;
+  for (let i = 0; i <= maxRedirects; i += 1) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetchFn(currentUrl.toString(), {
+        headers: { accept: "application/json" },
+        redirect: "manual",
+        signal: controller.signal,
+      });
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        try {
+          await response.body?.cancel();
+        } catch {}
+        if (!location) {
+          throw new Error("Redirect missing location header");
+        }
+        let nextUrl: URL;
+        try {
+          nextUrl = new URL(location, currentUrl);
+        } catch {
+          throw new LnurlRedirectNotAllowedError(
+            "Redirected LNURL URL is invalid",
+          );
+        }
+        if (nextUrl.username || nextUrl.password) {
+          throw new LnurlRedirectNotAllowedError();
+        }
+        if (!(await isAllowedLnurlHost(nextUrl, fetchFn))) {
+          throw new LnurlRedirectNotAllowedError();
+        }
+        currentUrl = nextUrl;
+        continue;
+      }
+
+      // Keep the timeout running while the body is read.
+      const body = NULL_BODY_STATUSES.has(response.status)
+        ? null
+        : await readBodyWithLimit(response, maxBytes);
+      return new Response(body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  throw new Error("Too many redirects");
 };

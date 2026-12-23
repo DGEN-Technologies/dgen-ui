@@ -10,6 +10,10 @@
   import Pin from "$comp/Pin.svelte";
   import { loading, t } from "$lib/translations";
   import { fd, fail, auth, post, sleep, warning, success } from "$lib/utils";
+  import {
+    isPasswordLongEnough,
+    PASSWORD_TOO_SHORT_MESSAGE,
+  } from "$lib/passwordPolicy";
   import { avatar, banner, signer, password, pin, save } from "$lib/store";
   import { upload } from "$lib/upload";
   import { page } from "$app/stores";
@@ -247,6 +251,12 @@
       let body = new FormData(formElement);
 
       newPassword = body.get("password") || "";
+
+      if (newPassword && !isPasswordLongEnough(newPassword)) {
+        fail(PASSWORD_TOO_SHORT_MESSAGE);
+        submitting = false;
+        return;
+      }
 
       /* STEP 1: user entered password → stop submit */
       if (newPassword && !showConfirmPassword && !showFinalConfirm) {
