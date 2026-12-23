@@ -1,6 +1,7 @@
 <script>
   import { t } from "$lib/translations";
   import PasswordInput from "$comp/PasswordInput.svelte";
+  import PasswordStrength from "$comp/PasswordStrength.svelte";
   import Icon from "$comp/Icon.svelte";
   import Spinner from "$comp/Spinner.svelte";
   import { fly } from "svelte/transition";
@@ -51,9 +52,7 @@
             bind:value={$password}
             placeholder={$t("login.password")}
           />
-          <p class="text-sm text-secondary mt-2 px-1">
-            Use at least 10 characters.
-          </p>
+          <PasswordStrength value={$password} />
         </div>
 
         <div>
