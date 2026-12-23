@@ -222,3 +222,67 @@ export function extractConversionSummary(
 
   return undefined;
 }
+
+export interface StableBalanceHistoryEntry {
+  id: string;
+  timestamp: number;
+  summary: string;
+  status: string;
+  feeLabel?: string;
+  needsRefund: boolean;
+}
+
+/**
+ * Pick USD Stable Balance (Bitcoin to USDB or USDB to Bitcoin) conversions
+ * from Spark payments for the conversion history in USDB settings.
+ * Cross-chain USDT or USDC conversions are left out.
+ */
+export function selectStableBalanceHistory(
+  payments: Array<{
+    id: string;
+    timestamp: number;
+    conversionSummary?: SparkConversionSummary;
+  }>,
+  limit = 10,
+): StableBalanceHistoryEntry[] {
+  const out: StableBalanceHistoryEntry[] = [];
+  for (const p of payments ?? []) {
+    const c = p?.conversionSummary;
+    if (!c) continue;
+    const provider = String(c.provider ?? "").toLowerCase();
+    if (provider === "orchestra" || provider === "boltz") continue;
+    const text = (
+      c.summary +
+      " " +
+      c.fromLabel +
+      " " +
+      c.toLabel
+    ).toLowerCase();
+    const isStable =
+      provider === "amm" ||
+      text.includes("stable balance") ||
+      text.includes("usdb");
+    if (!isStable) continue;
+    out.push({
+      id: p.id,
+      timestamp: p.timestamp,
+      summary: c.summary,
+      status: c.status,
+      feeLabel: c.feeLabel,
+      needsRefund: c.needsRefund,
+    });
+  }
+  out.sort((a, b) => b.timestamp - a.timestamp);
+  return out.slice(0, Math.max(0, limit));
+}
+
+/** Format a Unix seconds timestamp for the conversion history list. */
+export function formatHistoryTime(timestamp: number): string {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return "";
+  return new Date(timestamp * 1000).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
