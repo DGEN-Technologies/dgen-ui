@@ -69,7 +69,12 @@ test("receive: merchant mode shows the invoice flow and is remembered", async ()
   ).toBeVisible();
   await page.getByRole("button", { name: /More deposit options/ }).click();
   for (const opt of [/Liquid Network/, /Bitcoin address/, /Lightning Address/])
-    await expect(page.getByRole("button", { name: opt })).toBeVisible();
+    await expect(
+      page
+        .getByRole("button", { name: opt })
+        // The header account button is also labelled "Lightning Address".
+        .and(page.locator(":not(.dg-acct-btn)")),
+    ).toBeVisible();
   await gotoApp(page, `/${username}/receive`);
   await expect(page.getByTestId("merchant-mode")).toBeChecked();
   await page.getByTestId("merchant-mode").uncheck();
