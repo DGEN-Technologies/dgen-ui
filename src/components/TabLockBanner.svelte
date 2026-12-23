@@ -70,7 +70,7 @@
 </script>
 
 <div
-  class="fixed top-0 left-0 right-0 z-[100] border-b border-cyan-600/30 bg-gradient-to-r from-cyan-500/95 to-blue-500/95 backdrop-blur-sm shadow-lg"
+  class="relative z-[40] w-full border-b border-cyan-600/30 bg-gradient-to-r from-cyan-500/95 to-blue-500/95 backdrop-blur-sm shadow-lg"
 >
   <div class="max-w-7xl mx-auto px-3 sm:px-4 py-3">
     {#if !showConfirm}
@@ -231,6 +231,3 @@
     {/if}
   </div>
 </div>
-
-<!-- Spacer to prevent content from being hidden under fixed banner -->
-<div class="h-20 sm:h-16"></div>
