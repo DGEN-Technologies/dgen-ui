@@ -1,9 +1,12 @@
 <script lang="ts">
   import { sparkTokenBalances } from "$lib/stores/rails";
+  import { isUsdbToken } from "$lib/rails/balances";
 
-  // Only non-zero Spark token balances reach the store, so an empty list
-  // means the notice stays hidden.
-  let tokens = $derived($sparkTokenBalances ?? []);
+  // USDB is displayed as a primary USD balance asset in Account.svelte.
+  // Any other non-zero Spark tokens held by a restored phrase surface here.
+  let tokens = $derived(
+    ($sparkTokenBalances ?? []).filter((token) => !isUsdbToken(token)),
+  );
 </script>
 
 {#if tokens.length > 0}
@@ -19,10 +22,10 @@
         class="flex-shrink-0 mt-0.5 text-info"
       ></iconify-icon>
       <div class="min-w-0 flex-1">
-        <p class="text-sm font-bold">Spark tokens found in this wallet</p>
+        <p class="text-sm font-bold">Other Spark tokens found in this wallet</p>
         <p class="text-xs opacity-70 mt-1">
-          These tokens are held on Spark and are not part of your Bitcoin
-          balance above. They are safe and still yours.
+          These tokens are held on Spark and are separate from your Bitcoin and
+          USD balance (USDB). They are safe and still yours.
         </p>
         <ul class="mt-2 flex flex-col gap-1.5">
           {#each tokens as token (token.identifier)}

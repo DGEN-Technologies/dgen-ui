@@ -13,6 +13,7 @@
   import WalletRequiredWarning from "$comp/WalletRequiredWarning.svelte";
   import Qr from "$comp/Qr.svelte";
   import Success from "$comp/Success.svelte";
+  import CrossChainReceive from "$comp/CrossChainReceive.svelte";
   import { t } from "$lib/translations";
   import { goto, invalidate } from "$app/navigation";
   import { page } from "$app/stores";
@@ -78,6 +79,7 @@
   let showMoreOptions = $state(false); // Controls "More deposit options" panel
   let showMoreOptionsExpanded = $state(false); // Controls expanded vs collapsed state
   let showLightningAddress = $state(false); // Controls Lightning Address special view
+  let showCrossChainReceive = $state(false); // Controls cross-chain USDT/USDC receive view
   let autoRegisteringAddress = $state(false);
   let showEditModal = $state(false);
 
@@ -98,6 +100,7 @@
     showMoreOptions = false;
     showMoreOptionsExpanded = false;
     showLightningAddress = false;
+    showCrossChainReceive = false;
     invoiceText = "";
     hash = "";
     id = undefined;
@@ -110,6 +113,7 @@
     !merchantMode &&
       !showMoreOptions &&
       !showLightningAddress &&
+      !showCrossChainReceive &&
       !invoiceText &&
       !updating &&
       invoiceType === types.lightning,
@@ -126,7 +130,18 @@
     showMoreOptions = true;
     showMoreOptionsExpanded = false;
     showLightningAddress = false;
+    showCrossChainReceive = false;
     invoiceType = types.liquid;
+    invoiceText = "";
+    hash = "";
+    id = undefined;
+  };
+
+  const openCrossChain = () => {
+    showMoreOptions = true;
+    showMoreOptionsExpanded = false;
+    showLightningAddress = false;
+    showCrossChainReceive = true;
     invoiceText = "";
     hash = "";
     id = undefined;
@@ -849,6 +864,7 @@
               showLightningAddress}
             onclick={() => {
               // Switch to Liquid - just set type, don't auto-generate
+              showCrossChainReceive = false;
               showLightningAddress = false;
               invoiceType = types.liquid;
               // Clear invoice data to show asset picker
@@ -892,6 +908,7 @@
               showLightningAddress}
             onclick={() => {
               // Switch to Bitcoin
+              showCrossChainReceive = false;
               showLightningAddress = false;
               newAmount = undefined;
               amount = undefined;
@@ -923,6 +940,7 @@
             class:hover:border-opacity-60={!showLightningAddress}
             onclick={() => {
               // Switch to Lightning Address view
+              showCrossChainReceive = false;
               showLightningAddress = true;
               invoiceType = "lnurl";
               // Clear any existing invoice data
@@ -940,6 +958,29 @@
             </div>
             <span class="font-bold text-white text-sm whitespace-nowrap"
               >LN Address</span
+            >
+          </button>
+
+          <!-- Cross-chain USDT / USDC Button -->
+          <button
+            class="dg-deposit-btn premium-card border-2 transition-all duration-300 hover:scale-105 flex items-center gap-2 px-4 py-3"
+            class:border-emerald-400={showCrossChainReceive}
+            class:bg-emerald-400={showCrossChainReceive}
+            class:bg-opacity-20={showCrossChainReceive}
+            class:border-white={!showCrossChainReceive}
+            class:border-opacity-20={!showCrossChainReceive}
+            onclick={openCrossChain}
+            style="transform: scale(0.7);"
+            data-testid="receive-cross-chain-pill"
+          >
+            <div
+              class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center"
+            >
+              <iconify-icon icon="ph:globe-bold" class="text-white" width="18"
+              ></iconify-icon>
+            </div>
+            <span class="font-bold text-white text-sm whitespace-nowrap"
+              >USDT / USDC</span
             >
           </button>
         </div>
@@ -1237,8 +1278,8 @@
                         class="text-green-400"
                       ></iconify-icon>
                       <div>
-                        <div class="font-bold text-white">Tether</div>
-                        <div class="text-xs text-white/60">USDT</div>
+                        <div class="font-bold text-white">USDT on Liquid</div>
+                        <div class="text-xs text-white/60">Liquid Network</div>
                       </div>
                     </div>
                   </button>
@@ -1254,7 +1295,9 @@
     <div
       class="dg-receive-card premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 space-y-4 animate-scaleIn"
     >
-      {#if simpleView}
+      {#if showCrossChainReceive}
+        <CrossChainReceive />
+      {:else if simpleView}
         <!-- Simple view (merchant mode off): the reusable Lightning address -->
         <div class="space-y-4" data-testid="receive-simple">
           <div class="text-center">

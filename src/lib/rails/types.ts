@@ -2,13 +2,21 @@
  * The normalized payment vocabulary shared by both SDKs.
  *
  * Only what the UI consumes is normalized. The SDK surface is not
- * abstracted — screens that need rail-specific fields narrow on `rail`
+ * abstracted; screens that need rail-specific fields narrow on `rail`
  * and read `raw`.
  */
 
 import type { SparkTokenBalance } from "./sparkTokens";
+import type {
+  SparkConversionSummary,
+  SparkPaymentTokenInfo,
+} from "./paymentFormat";
 
 export type { SparkTokenBalance } from "./sparkTokens";
+export type {
+  SparkConversionSummary,
+  SparkPaymentTokenInfo,
+} from "./paymentFormat";
 
 export type Rail = "spark" | "liquid";
 
@@ -20,15 +28,6 @@ export type RailPaymentMethod =
   | "spark"
   | "liquid"
   | "usdt"
-  /**
-   * A Spark token payment. Out of scope (spec 9) and should not occur, but
-   * Spark reuses one `amount: bigint` field across every payment method, and
-   * for tokens that integer is in the token's own units (governed by
-   * TokenMetadata.decimals), NOT sats. Mapping it into `amountSat` would
-   * render 100 USDB as 1 BTC. Such payments keep this method and an
-   * `amountSat` of 0 so they stay visible without displaying a fabricated
-   * figure; the true amount is in `raw`.
-   */
   | "token";
 
 export interface RailPayment {
@@ -37,7 +36,7 @@ export interface RailPayment {
   rail: Rail;
   direction: "send" | "receive";
   status: RailPaymentStatus;
-  /** Integer sats. Always positive; use `direction` for sign. */
+  /** Integer sats. Always positive; use `direction` for sign. Zero for Spark token payments. */
   amountSat: number;
   feeSat: number;
   /** Unix seconds. */
@@ -45,6 +44,10 @@ export interface RailPayment {
   method: RailPaymentMethod;
   /** Liquid only. Present for L-BTC and L-USDT. */
   assetId?: string;
+  /** Spark token payments (for example USDB): human-readable token metadata and amount. */
+  tokenInfo?: SparkPaymentTokenInfo;
+  /** Spark 0.32 stable balance or cross-chain conversion summary, when present. */
+  conversionSummary?: SparkConversionSummary;
   /** The source SDK payment, for rail-specific detail screens. */
   raw: unknown;
 }
@@ -61,19 +64,19 @@ export interface RailBalance {
    * them instead of looking empty.
    */
   tokens?: SparkTokenBalance[];
-  /** Liquid only: per-asset balances, including USDT. */
+  /** Spark only: recoverable funds reported by getInfo().recoverableFundsSats. */
+  recoverableFundsSats?: number;
+  /** Liquid only: per-asset balances, including USDT and any other Liquid assets. */
   assets?: Array<{
     assetId: string;
     /**
      * The sats figure. The SDK's AssetBalance also has an optional `balance`
-     * field that is NOT sats — do not substitute it. Five UI call sites read
-     * `.balanceSat`, `.name` and `.ticker` off these entries, each with a
-     * `|| 0` fallback, so a shape drift here shows as zeroed balances rather
-     * than an error.
+     * field that is NOT sats; keep both so non-BTC assets are never dropped.
      */
     balanceSat: number;
     name?: string;
     ticker?: string;
+    balance?: number;
   }>;
 }
 
@@ -82,13 +85,22 @@ export type RailEvent =
   | { type: "paymentPending"; rail: Rail; payment: RailPayment }
   | { type: "paymentSucceeded"; rail: Rail; payment: RailPayment }
   | { type: "paymentFailed"; rail: Rail; payment: RailPayment }
+  | { type: "paymentUpdated"; rail: Rail; payment: RailPayment }
   | { type: "balanceChanged"; rail: Rail }
   /** Spark only: on-chain deposits needing manual claim. */
-  | { type: "depositsNeedClaim"; rail: "spark"; count: number };
+  | { type: "depositsNeedClaim"; rail: "spark"; count: number }
+  /** Spark only: stable balance auto-conversion failed. */
+  | {
+      type: "stableBalanceConversionFailed";
+      rail: "spark";
+      conversion: string;
+      error: string;
+      retryInSecs?: number;
+    };
 
 export interface RailAdapter {
   readonly rail: Rail;
-  /** `userId` lets the Liquid SDK detect account switches; Spark ignores it. */
+  /** `userId` lets the Liquid SDK detect account switches; Spark uses it for identity isolation. */
   connect(mnemonic: string, userId?: string): Promise<void>;
   disconnect(): Promise<void>;
   isConnected(): boolean;

@@ -4,6 +4,11 @@ import { sdkLogger } from "$lib/logger";
 import type { RailAdapter, RailBalance, RailEvent, RailPayment } from "./types";
 import type { RailPaymentStatus, RailPaymentMethod } from "./types";
 import { parseSparkTokenBalances, type SparkTokenBalance } from "./sparkTokens";
+import { USDB_STABLE_LABEL, USDB_TOKEN_IDENTIFIER } from "./balances";
+import {
+  extractConversionSummary,
+  extractSparkTokenInfo,
+} from "./paymentFormat";
 
 let sdk: sparkSdk.BreezSdk | null = null;
 let wasmReady = false;
@@ -92,6 +97,24 @@ function buildConfig(): sparkSdk.Config {
     onchain: { type: "networkRecommended", leewaySatPerVbyte: 2 },
   };
 
+  // Opt-in USD Stable Balance (USDB): omit defaultActiveLabel so new wallets
+  // stay in Bitcoin by default and nothing auto-converts unless the user
+  // turns USD Stable Balance on in Settings.
+  config.stableBalanceConfig = {
+    tokens: [
+      {
+        label: USDB_STABLE_LABEL,
+        tokenIdentifier: USDB_TOKEN_IDENTIFIER,
+      },
+    ],
+    maxSlippageBps: 50,
+  };
+
+  // Cross-chain USDT and USDC send/receive support.
+  config.crossChainConfig = {
+    defaultSlippageBps: 50,
+  };
+
   return config;
 }
 
@@ -172,16 +195,12 @@ export function toRailPayment(payment: unknown): RailPayment {
   const method = mapMethod(p.method);
 
   // Spark reuses one `amount` field for every method, but a token payment's
-  // amount is in the token's own units, not sats. Reporting it as sats would
-  // render 100 USDB as 1 BTC. Tokens are out of scope (spec 9) and should
-  // never appear; if one does, keep it visible with a zero amount and the
-  // true value in `raw` rather than displaying a fabricated figure.
+  // amount is in the token's own units, not sats. Keep amountSat at 0 and
+  // attach structured tokenInfo + conversionSummary so the UI renders the
+  // true token amount (for example USDB) accurately.
   const isToken = method === "token";
-  if (isToken) {
-    sdkLogger.warn(
-      `[rails/spark] token payment ${p.id} — amount not in sats, reporting 0`,
-    );
-  }
+  const tokenInfo = isToken ? extractSparkTokenInfo(payment) : undefined;
+  const conversionSummary = extractConversionSummary(payment);
 
   return {
     id: String(p.id ?? ""),
@@ -192,6 +211,8 @@ export function toRailPayment(payment: unknown): RailPayment {
     feeSat: isToken ? 0 : Number(p.fees ?? 0),
     timestamp: Number(p.timestamp ?? 0),
     method,
+    ...(tokenInfo ? { tokenInfo } : {}),
+    ...(conversionSummary ? { conversionSummary } : {}),
     raw: payment,
   };
 }
@@ -266,7 +287,18 @@ export const sparkAdapter: RailAdapter = {
     } catch (error) {
       sdkLogger.warn("[rails/spark] token balance parse failed:", error);
     }
-    return { rail: "spark", balanceSat: Number(info.balanceSats ?? 0), tokens };
+    const recoverableFundsSats = Number(
+      (info as { recoverableFundsSats?: number }).recoverableFundsSats ?? 0,
+    );
+    return {
+      rail: "spark",
+      balanceSat: Number(info.balanceSats ?? 0),
+      tokens,
+      recoverableFundsSats:
+        Number.isFinite(recoverableFundsSats) && recoverableFundsSats > 0
+          ? recoverableFundsSats
+          : 0,
+    };
   },
 
   async listPayments(limit = 100): Promise<RailPayment[]> {
@@ -304,6 +336,25 @@ export const sparkAdapter: RailAdapter = {
               payment: toRailPayment(event.payment),
             });
             break;
+          case "paymentMetadataUpdated":
+            handler({
+              type: "paymentUpdated",
+              rail: "spark",
+              payment: toRailPayment(event.payment),
+            });
+            break;
+          case "stableBalanceConversionFailed":
+            sdkLogger.warn(
+              `[rails/spark] stable balance conversion failed (${event.conversion}): ${event.error}`,
+            );
+            handler({
+              type: "stableBalanceConversionFailed",
+              rail: "spark",
+              conversion: event.conversion,
+              error: event.error,
+              retryInSecs: event.retryInSecs,
+            });
+            break;
           case "unclaimedDeposits":
             handler({
               type: "depositsNeedClaim",
@@ -311,6 +362,7 @@ export const sparkAdapter: RailAdapter = {
               count: event.unclaimedDeposits?.length ?? 0,
             });
             break;
+          case "recoverableFunds":
           case "claimedDeposits":
           case "newDeposits":
             break;
@@ -528,4 +580,82 @@ export async function claimDeposit(
     vout,
     maxFee: { onchain: { type: "fixed", amount: maxFeeSat } },
   });
+}
+
+export interface StableBalanceSettingsState {
+  enabled: boolean;
+  activeLabel: string | null;
+}
+
+/**
+ * Read whether opt-in USD Stable Balance (USDB) is currently turned on.
+ */
+export async function getStableBalanceSettings(): Promise<StableBalanceSettingsState> {
+  const live = getSparkSdk();
+  if (!live) return { enabled: false, activeLabel: null };
+  const settings = await live.getUserSettings();
+  const activeLabel = settings.stableBalanceActiveLabel ?? null;
+  return {
+    enabled: Boolean(activeLabel),
+    activeLabel,
+  };
+}
+
+/**
+ * Turn opt-in USD Stable Balance (USDB) on or off via Spark's user settings.
+ */
+export async function setStableBalanceEnabled(
+  enabled: boolean,
+): Promise<StableBalanceSettingsState> {
+  const live = getSparkSdk();
+  if (!live) throw new Error("Spark wallet is still connecting");
+  await live.updateUserSettings({
+    stableBalanceActiveLabel: enabled
+      ? { type: "set", label: USDB_STABLE_LABEL }
+      : { type: "unset" },
+  });
+  return {
+    enabled,
+    activeLabel: enabled ? USDB_STABLE_LABEL : null,
+  };
+}
+
+export interface UsdbConversionLimits {
+  minFromSats?: number;
+  minToUsdbUnits?: bigint;
+}
+
+/**
+ * Fetch live minimum conversion limits for BTC -> USDB from Spark.
+ */
+export async function fetchUsdbConversionLimits(): Promise<UsdbConversionLimits> {
+  const live = getSparkSdk();
+  if (!live) return {};
+  try {
+    const res = await live.fetchConversionLimits({
+      conversionType: { type: "fromBitcoin" },
+      tokenIdentifier: USDB_TOKEN_IDENTIFIER,
+    });
+    return {
+      minFromSats:
+        res.minFromAmount !== undefined ? Number(res.minFromAmount) : undefined,
+      minToUsdbUnits: res.minToAmount,
+    };
+  } catch (error) {
+    sdkLogger.warn("[rails/spark] fetchConversionLimits failed:", error);
+    return {};
+  }
+}
+
+/**
+ * Attempt to refund any pending or stuck Spark/cross-chain conversions.
+ */
+export async function refundPendingConversions(): Promise<{
+  refunded: number;
+  skipped: number;
+  failed: number;
+}> {
+  const live = getSparkSdk();
+  if (!live) throw new Error("Spark wallet is still connecting");
+  return await live.refundPendingConversions();
 }

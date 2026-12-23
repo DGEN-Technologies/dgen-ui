@@ -444,3 +444,44 @@ export function mergePayments(
   }
   return [...seen.values()].sort((x, y) => y.timestamp - x.timestamp);
 }
+
+export {
+  listUnclaimedDeposits,
+  getStableBalanceSettings,
+  setStableBalanceEnabled,
+  fetchUsdbConversionLimits,
+  refundPendingConversions,
+} from "./spark";
+export type { StableBalanceSettingsState, UsdbConversionLimits } from "./spark";
+export {
+  USDB_TOKEN_IDENTIFIER,
+  USDB_STABLE_LABEL,
+  isUsdbToken,
+  summarizeMultiRailBalances,
+} from "./balances";
+export type {
+  MultiRailBalanceSummary,
+  UsdbBalanceSummary,
+  LiquidAssetSummary,
+} from "./balances";
+export {
+  DEFAULT_CROSS_CHAIN_SLIPPAGE_BPS,
+  formatCrossChainNetworkLabel,
+  formatCrossChainAssetLabel,
+  routeKey,
+  filterStablecoinRoutes,
+  decimalToBaseUnits,
+  formatBaseUnits,
+  looksLikeCrossChainAddress,
+  validateCrossChainAmount,
+  listCrossChainReceiveRoutes,
+  createCrossChainReceiveQuote,
+  parseCrossChainSendAddress,
+  listCrossChainSendRoutes,
+  prepareCrossChainSend,
+  executeCrossChainSend,
+} from "./crossChain";
+export type {
+  CrossChainReceiveQuote,
+  PreparedCrossChainSend,
+} from "./crossChain";

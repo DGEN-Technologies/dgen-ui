@@ -6,7 +6,14 @@
   import BalancePlaceholder from "./BalancePlaceholder.svelte";
   import DepositClaims from "$comp/DepositClaims.svelte";
   import SparkTokenBalances from "$comp/SparkTokenBalances.svelte";
-  import { sparkAvailable } from "$lib/stores/rails";
+  import {
+    sparkAvailable,
+    sparkTokenBalances,
+    sparkRecoverableFundsSats,
+    unclaimedDepositCount,
+    stableBalanceConversionError,
+  } from "$lib/stores/rails";
+  import { summarizeMultiRailBalances } from "$lib/rails/balances";
   import {
     walletBalance,
     walletInfo,
@@ -61,6 +68,18 @@
   // This previously summed the Liquid assets and omitted Spark entirely, so
   // every Lightning and on-chain receive left the headline unchanged.
   let headlineSats = $derived($walletBalance);
+  let multiRail = $derived(
+    summarizeMultiRailBalances({
+      sparkSats: headlineSats,
+      sparkTokens: $sparkTokenBalances ?? [],
+      liquidAssets: balances,
+      btcFiatRate: rate,
+      unclaimedDepositsCount: $unclaimedDepositCount,
+      recoverableFundsSats: $sparkRecoverableFundsSats,
+    }),
+  );
+  let usdbBalance = $derived(multiRail.usdb);
+  let otherLiquidAssets = $derived(multiRail.otherLiquidAssets);
 
   // Liquid total, shown inside the Liquid section only — never blended into
   // the headline. USDT is converted through the fiat rate; with no rate it is
@@ -104,8 +123,7 @@
     account?.browserManaged &&
       !balanceUnavailable &&
       $walletInfo !== null &&
-      !headlineSats &&
-      !liquidTotalSats,
+      !multiRail.hasAnyBalance,
   );
 
   function formatSats(amount) {
@@ -115,9 +133,13 @@
     return f((amount / sats) * rate, currency);
   }
 
-  let displayBalance = $derived.by(() =>
-    balanceUnavailable ? "—" : formatSats(headlineSats),
-  );
+  let displayBalance = $derived.by(() => {
+    if (balanceUnavailable) return "—";
+    if (unit === currency && usdbBalance && usdbBalance.amountUsd > 0) {
+      return f(multiRail.combinedSparkFiat, currency);
+    }
+    return formatSats(headlineSats);
+  });
 
   let assetIcon = $derived(() => {
     switch (account?.asset) {
@@ -212,6 +234,45 @@
             </span>
           {/if}
         </div>
+
+        {#if !isWalletLoading && !balanceUnavailable && usdbBalance && usdbBalance.amountUsd > 0}
+          <div
+            class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs sm:text-sm text-white/75 mb-2"
+            data-testid="spark-usd-breakdown"
+          >
+            <span>BTC: {formatSats(headlineSats)}</span>
+            <span class="opacity-40">•</span>
+            <span class="text-emerald-300 font-semibold">
+              USD balance (USDB): ${usdbBalance.amountUsd.toFixed(2)}
+            </span>
+          </div>
+        {/if}
+
+        {#if $stableBalanceConversionError}
+          <div
+            class="mt-2 rounded-xl border border-amber-400/40 bg-amber-500/10 p-2.5 text-left text-xs text-amber-200 flex items-center justify-between gap-2"
+            role="status"
+          >
+            <span>{$stableBalanceConversionError}</span>
+            <button
+              type="button"
+              class="btn btn-xs btn-ghost text-amber-200 underline flex-shrink-0"
+              onclick={() => goto("/settings/profile")}
+            >
+              Settings
+            </button>
+          </div>
+        {/if}
+
+        {#if multiRail.recoverableFundsSats > 0}
+          <div
+            class="mt-2 rounded-xl border border-info/40 bg-info/10 p-2.5 text-left text-xs text-white/85"
+            role="status"
+            data-testid="recoverable-funds-notice"
+          >
+            Recoverable Bitcoin detected: {sat(multiRail.recoverableFundsSats)}.
+          </div>
+        {/if}
 
         <!-- Bitcoin deposits awaiting manual claim (fees above the auto ceiling) -->
         <div class="mt-4 text-left"><DepositClaims /></div>
@@ -429,7 +490,7 @@
       <!-- Assets: only shown once you hold something on Liquid. A wallet with
            just Bitcoin ends cleanly after the buttons. When Liquid assets are
            held, Bitcoin is listed first, then each Liquid asset you hold. -->
-      {#if lbtcBalance > 0 || usdtBalance > 0}
+      {#if multiRail.hasMultiAssetBreakdown}
         <div
           class="mt-6 pt-6 border-t border-white/10"
           data-testid="home-assets"
@@ -464,6 +525,40 @@
                 <p class="text-xs opacity-60 truncate">{sat(headlineSats)}</p>
               </div>
             </div>
+            {#if usdbBalance}
+              <div
+                class="flex items-center justify-between gap-3 px-1"
+                data-testid="asset-row-usdb"
+              >
+                <div class="flex items-center gap-2 min-w-0 flex-shrink">
+                  <div
+                    class="w-8 h-8 rounded-full bg-emerald-500/20 flex items-center justify-center flex-shrink-0"
+                  >
+                    <iconify-icon
+                      icon="ph:currency-dollar-bold"
+                      class="text-emerald-400"
+                      width="16"
+                    ></iconify-icon>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate">
+                      USD balance (USDB)
+                    </p>
+                    <p class="text-xs opacity-60 truncate">
+                      Dollar-pegged stablecoin on Spark
+                    </p>
+                  </div>
+                </div>
+                <div class="text-right flex-shrink-0">
+                  <p class="font-bold text-emerald-400 text-sm sm:text-base">
+                    ${usdbBalance.amountUsd.toFixed(2)}
+                  </p>
+                  <p class="text-xs opacity-60 truncate">
+                    {usdbBalance.formattedBalance} USDB
+                  </p>
+                </div>
+              </div>
+            {/if}
             {#if lbtcBalance > 0}
               <div
                 class="flex items-center justify-between gap-3 px-1"
@@ -508,9 +603,9 @@
                     ></iconify-icon>
                   </div>
                   <div class="min-w-0">
-                    <p class="text-sm font-semibold truncate">USDT</p>
+                    <p class="text-sm font-semibold truncate">USDT on Liquid</p>
                     <p class="text-xs opacity-60 truncate">
-                      Tether USD on Liquid
+                      Tether USD (Liquid Network)
                     </p>
                   </div>
                 </div>
@@ -524,6 +619,36 @@
                 </div>
               </div>
             {/if}
+            {#each otherLiquidAssets as asset (asset.assetId)}
+              <div
+                class="flex items-center justify-between gap-3 px-1"
+                data-testid="asset-row-liquid-other"
+              >
+                <div class="flex items-center gap-2 min-w-0 flex-shrink">
+                  <div
+                    class="w-8 h-8 rounded-full bg-cyan-500/20 flex items-center justify-center flex-shrink-0"
+                  >
+                    <iconify-icon
+                      icon="ph:coins-bold"
+                      class="text-cyan-300"
+                      width="16"
+                    ></iconify-icon>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate">{asset.ticker}</p>
+                    <p class="text-xs opacity-60 truncate">
+                      {asset.networkLabel}
+                    </p>
+                  </div>
+                </div>
+                <div class="text-right flex-shrink-0">
+                  <p class="font-bold text-cyan-300 text-sm sm:text-base">
+                    {asset.formattedAmount}
+                    {asset.ticker}
+                  </p>
+                </div>
+              </div>
+            {/each}
           </div>
         </div>
       {/if}

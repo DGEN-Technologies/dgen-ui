@@ -75,6 +75,10 @@
     ) {
       detectedType = "liquid";
     }
+    // Cross-chain USDT/USDC address (EVM, Tron, Solana)
+    else if (looksLikeCrossChainAddress(text)) {
+      detectedType = "crosschain";
+    }
     // Lightning address (email format)
     else if (lower.includes("@") && !lower.includes(" ")) {
       detectedType = "lnurl";
@@ -255,6 +259,13 @@
                   <iconify-icon icon="ph:drop-fill" width="18"></iconify-icon>
                   <span>Liquid</span>
                 </span>
+              {:else if detectedType === "crosschain"}
+                <span
+                  class="flex items-center gap-1.5 text-emerald-400 text-sm font-semibold"
+                >
+                  <iconify-icon icon="ph:globe-bold" width="18"></iconify-icon>
+                  <span>USDT / USDC</span>
+                </span>
               {:else if detectedType === "lnurl"}
                 <span
                   class="flex items-center gap-1.5 text-green-400 text-sm font-semibold"
@@ -358,6 +369,15 @@
         ></iconify-icon>
         <span class="relative z-10 font-bold">{$t("user.send.next")}</span>
       </button>
+
+      <a
+        href="/send/stablecoin"
+        class="btn btn-outline w-full border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/20 rounded-2xl"
+        data-testid="send-cross-chain-link"
+      >
+        <iconify-icon icon="ph:globe-bold" width="20"></iconify-icon>
+        Send USDT or USDC (Tron, Solana, Base, Arbitrum, Ethereum)
+      </a>
 
       <!-- Create a fund button - moved to settings for advanced users -->
       <!-- <a href="/send/fund" class="block">
