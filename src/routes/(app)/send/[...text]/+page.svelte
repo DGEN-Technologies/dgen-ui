@@ -10,6 +10,7 @@
   import Icon from "$comp/Icon.svelte";
   import Spinner from "$comp/Spinner.svelte";
   import { back, get, post, fail, focus } from "$lib/utils";
+  import { detectSendInputType } from "$lib/sendDetect";
 
   let { data = $bindable(), form } = $props();
 
@@ -40,51 +41,7 @@
   };
 
   let detectPaymentType = () => {
-    if (!text) {
-      detectedType = null;
-      return;
-    }
-
-    const lower = text.toLowerCase().trim();
-
-    // Lightning invoice
-    if (
-      lower.startsWith("lnbc") ||
-      lower.startsWith("lntb") ||
-      lower.startsWith("lightning:")
-    ) {
-      detectedType = "lightning";
-    }
-    // Bitcoin address
-    else if (
-      lower.startsWith("bitcoin:") ||
-      lower.startsWith("bc1") ||
-      lower.startsWith("tb1") ||
-      lower.startsWith("bcrt1")
-    ) {
-      detectedType = "bitcoin";
-    }
-    // Liquid address (Bech32: lq1, ex1, ert1 OR Base58 confidential: V, CT, etc.)
-    else if (
-      lower.startsWith("liquidnetwork:") ||
-      lower.startsWith("lq1") ||
-      lower.startsWith("ex1") ||
-      lower.startsWith("ert1") ||
-      /^[VCT][A-Za-z0-9]{50,}$/.test(text.trim()) ||
-      /^[2][A-Za-z0-9]{33,}$/.test(text.trim())
-    ) {
-      detectedType = "liquid";
-    }
-    // Cross-chain USDT/USDC address (EVM, Tron, Solana)
-    else if (looksLikeCrossChainAddress(text)) {
-      detectedType = "crosschain";
-    }
-    // Lightning address (email format)
-    else if (lower.includes("@") && !lower.includes(" ")) {
-      detectedType = "lnurl";
-    } else {
-      detectedType = null;
-    }
+    detectedType = detectSendInputType(text);
   };
 
   let pin = async (e, { id, pinned }) => {
