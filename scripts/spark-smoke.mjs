@@ -101,7 +101,7 @@ try {
   const r = await sdk.receivePayment({
     paymentMethod: {
       type: "bolt11Invoice",
-      description: "spark smoke test",
+      description: { type: "memo", memo: "spark smoke test" },
       amountSats: 1000,
     },
   });

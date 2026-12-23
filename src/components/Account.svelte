@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import BalancePlaceholder from "./BalancePlaceholder.svelte";
   import DepositClaims from "$comp/DepositClaims.svelte";
+  import SparkTokenBalances from "$comp/SparkTokenBalances.svelte";
   import { sparkAvailable } from "$lib/stores/rails";
   import {
     walletBalance,
@@ -214,6 +215,10 @@
 
         <!-- Bitcoin deposits awaiting manual claim (fees above the auto ceiling) -->
         <div class="mt-4 text-left"><DepositClaims /></div>
+
+        <!-- Spark tokens (for example USDB) held by a restored phrase.
+             Hidden unless the Spark rail reports a non-zero token balance. -->
+        <SparkTokenBalances />
 
         <!-- Beautiful Toggle for Fiat/BTC/Sats (3 options) -->
         <div class="dg-unit-row flex items-center justify-center mt-4">

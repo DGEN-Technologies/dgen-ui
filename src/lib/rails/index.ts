@@ -316,7 +316,9 @@ export async function createReceiveRequest(
         ? ({ type: "bitcoinAddress", newAddress: true } as const)
         : ({
             type: "bolt11Invoice",
-            description: opts.description ?? "",
+            // Spark SDK 0.30 and later take a typed description. A plain
+            // string is rejected, which would break every Lightning receive.
+            description: { type: "memo", memo: opts.description ?? "" },
             amountSats: opts.amountSat,
           } as const);
 

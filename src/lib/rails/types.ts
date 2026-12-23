@@ -6,6 +6,10 @@
  * and read `raw`.
  */
 
+import type { SparkTokenBalance } from "./sparkTokens";
+
+export type { SparkTokenBalance } from "./sparkTokens";
+
 export type Rail = "spark" | "liquid";
 
 export type RailPaymentStatus = "pending" | "complete" | "failed";
@@ -51,6 +55,12 @@ export interface RailBalance {
   rail: Rail;
   /** Integer sats. For Liquid this is the L-BTC balance. */
   balanceSat: number;
+  /**
+   * Spark only: non-zero Spark token balances (for example USDB) found in
+   * getInfo().tokenBalances, so a restored phrase that holds tokens shows
+   * them instead of looking empty.
+   */
+  tokens?: SparkTokenBalance[];
   /** Liquid only: per-asset balances, including USDT. */
   assets?: Array<{
     assetId: string;
