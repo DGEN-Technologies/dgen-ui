@@ -788,11 +788,6 @@
       display: none;
     }
 
-    /* Password reset pages: hide the launcher on desktop and phones alike. */
-    .chat-hide-always {
-      display: none;
-    }
-
     /* Get-started sits in the page flow; hide the launcher so it cannot
        cover that card's Buy / Receive buttons on a short phone screen. */
     :global(body.dgen-get-started-open) .floating-button,
@@ -806,6 +801,11 @@
     :global(body.dgen-swap-open) .prompt-bubble {
       display: none;
     }
+  }
+
+  /* Password reset pages: hide the launcher on desktop and phones alike. */
+  .chat-hide-always {
+    display: none;
   }
 
   /* Short phones: the bottom corner launcher overlaps the landing page
