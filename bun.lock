@@ -6,7 +6,7 @@
       "name": "dgen-ui",
       "dependencies": {
         "@breeztech/breez-sdk-liquid": "^0.11.7",
-        "@breeztech/breez-sdk-spark": "0.29.0",
+        "@breeztech/breez-sdk-spark": "0.32.0",
         "@capacitor/status-bar": "^7.0.3",
         "@sveltejs/adapter-netlify": "^5.2.4",
         "bip39": "^3.1.0",
@@ -116,7 +116,7 @@
 
     "@breeztech/breez-sdk-liquid": ["@breeztech/breez-sdk-liquid@0.11.7", "", {}, "sha512-4lXN/6BMGQTz5T6fyww0ggUrjWtIlM6X/kSg++ICHYa6Rqk3vq2UWtwuKjAbH0Y+Ob372vrO4GvgzKEoGy4Y/A=="],
 
-    "@breeztech/breez-sdk-spark": ["@breeztech/breez-sdk-spark@0.29.0", "", { "optionalDependencies": { "better-sqlite3": "^12.2.0", "pg": "^8.18.0" } }, "sha512-7KOTVQstmWqZVhUOgLoSvwWT6SB2gV4hCdgZQ05ldMvyVrxKq1nJg8YdGhgM7SpuQ12i+1IwIJcPiHbFKFBCCg=="],
+    "@breeztech/breez-sdk-spark": ["@breeztech/breez-sdk-spark@0.32.0", "", { "optionalDependencies": { "better-sqlite3": "^12.2.0", "pg": "^8.18.0" } }, "sha512-mxMDGE+/4dUEhOKlBzX1VymKy5zgI4mNUnkNAPpZ8s6yMLbZMbhZzopo+w8ZxSWYdSy2FqJ0C/U06pErE0mrqQ=="],
 
     "@capacitor/android": ["@capacitor/android@7.6.11", "", { "peerDependencies": { "@capacitor/core": "^7.6.0" } }, "sha512-ukNpc4yWUAn6p69kL6PbhtdyCc0bhA5+0RJ2P1wb+6HsBl0/p/YH3qI7bfjNLorSxPUm5eyqO80w/c4ylvkH6w=="],
 

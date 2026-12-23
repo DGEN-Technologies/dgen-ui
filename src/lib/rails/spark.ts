@@ -3,6 +3,7 @@ import init from "@breeztech/breez-sdk-spark/web";
 import { sdkLogger } from "$lib/logger";
 import type { RailAdapter, RailBalance, RailEvent, RailPayment } from "./types";
 import type { RailPaymentStatus, RailPaymentMethod } from "./types";
+import { parseSparkTokenBalances, type SparkTokenBalance } from "./sparkTokens";
 
 let sdk: sparkSdk.BreezSdk | null = null;
 let wasmReady = false;
@@ -255,7 +256,17 @@ export const sparkAdapter: RailAdapter = {
   async getBalance(): Promise<RailBalance> {
     if (!sdk) return { rail: "spark", balanceSat: 0 };
     const info = await sdk.getInfo({});
-    return { rail: "spark", balanceSat: Number(info.balanceSats ?? 0) };
+    // Token balances ride along on the same getInfo() call. A parsing
+    // problem must never hide the Bitcoin balance, so fall back to none.
+    let tokens: SparkTokenBalance[] = [];
+    try {
+      tokens = parseSparkTokenBalances(
+        (info as { tokenBalances?: unknown }).tokenBalances,
+      );
+    } catch (error) {
+      sdkLogger.warn("[rails/spark] token balance parse failed:", error);
+    }
+    return { rail: "spark", balanceSat: Number(info.balanceSats ?? 0), tokens };
   },
 
   async listPayments(limit = 100): Promise<RailPayment[]> {
