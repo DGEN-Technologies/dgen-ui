@@ -1991,7 +1991,7 @@
   /* Cross-chain receive: keep the inner card heading clear of the outer
      card edge on phones. */
   .dg-receive-card-cross-chain {
-    overflow: visible;
+    overflow: hidden;
   }
 
   @media (max-width: 425px) {
