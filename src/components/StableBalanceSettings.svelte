@@ -3,7 +3,6 @@
   import {
     getStableBalanceSettings,
     setStableBalanceEnabled,
-    fetchUsdbConversionLimits,
     refundPendingConversions,
     summarizeMultiRailBalances,
     allPayments,
@@ -26,7 +25,6 @@
   let saving = $state(false);
   let refunding = $state(false);
   let enabled = $state(false);
-  let minFromSats = $state<number | undefined>(undefined);
   let statusError = $state<string | null>(null);
   let history = $state<StableBalanceHistoryEntry[]>([]);
   let historyLoaded = $state(false);
@@ -45,13 +43,9 @@
       enabled = $stableBalanceEnabled;
     }
     try {
-      const [settings, limits] = await Promise.all([
-        getStableBalanceSettings(),
-        fetchUsdbConversionLimits(),
-      ]);
+      const settings = await getStableBalanceSettings();
       enabled = settings.enabled;
       setStableBalanceEnabledStore(settings.enabled);
-      minFromSats = limits.minFromSats;
     } catch (e) {
       statusError = (e as Error)?.message || "Could not load USDB setting";
     } finally {
@@ -193,7 +187,7 @@
     >
       <input
         type="checkbox"
-        class="toggle toggle-success"
+        class="usdb-switch"
         data-testid="stable-balance-toggle"
         checked={pendingChange ?? enabled}
         disabled={loading || saving || !$sparkAvailable}
@@ -242,11 +236,7 @@
   >
     <div class="flex items-center justify-between gap-2">
       <span>Minimum conversion amount</span>
-      <span class="font-semibold text-white/90">
-        {minFromSats
-          ? `~${minFromSats.toLocaleString("en-US")} sats (about $0.80 USD)`
-          : "About $0.80 USD"}
-      </span>
+      <span class="font-semibold text-white/90"> About $0.80 USD </span>
     </div>
     <div class="flex items-start justify-between gap-2">
       <span>Conversion slippage</span>
@@ -332,17 +322,60 @@
 </div>
 
 <style>
-  /* Off state: keep the thumb and border clearly visible on dark cards. */
-  .toggle {
-    border-color: rgba(255, 255, 255, 0.55);
+  /* The global input styles (input-lg, w-full) turned the DaisyUI toggle into
+     a tall 50x64 box. Draw it as a fixed horizontal pill switch instead,
+     matching the small switches on Swap. */
+  .usdb-switch {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 44px !important;
+    min-width: 44px !important;
+    max-width: 44px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
+    padding: 0 !important;
+    margin: 0;
+    border-radius: 9999px !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
     background-color: rgba(255, 255, 255, 0.14);
-    color: #f4f7fb;
-    --tglbg: rgba(255, 255, 255, 0.14);
+    background-image: none !important;
+    box-shadow: none;
+    position: relative;
+    flex: 0 0 auto;
+    align-self: center;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
   }
-  .toggle:checked {
-    color: #06201b;
+  .usdb-switch::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background-color: #f4f7fb;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    transform: translateY(-50%);
+    transition: left 0.15s;
   }
-  .toggle:disabled {
+  .usdb-switch:checked {
+    background-color: #74ebd5;
+    border-color: #74ebd5;
+  }
+  .usdb-switch:checked::before {
+    left: calc(100% - 16px - 3px);
+    background-color: #06201b;
+  }
+  .usdb-switch:focus-visible {
+    outline: 2px solid #74ebd5;
+    outline-offset: 2px;
+  }
+  .usdb-switch:disabled {
     opacity: 0.6;
+    cursor: default;
   }
 </style>
