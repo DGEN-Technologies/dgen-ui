@@ -6,6 +6,10 @@
     fetchUsdbConversionLimits,
     refundPendingConversions,
     summarizeMultiRailBalances,
+    allPayments,
+    selectStableBalanceHistory,
+    formatHistoryTime,
+    type StableBalanceHistoryEntry,
   } from "$lib/rails";
   import {
     sparkAvailable,
@@ -24,6 +28,8 @@
   let enabled = $state(false);
   let minFromSats = $state<number | undefined>(undefined);
   let statusError = $state<string | null>(null);
+  let history = $state<StableBalanceHistoryEntry[]>([]);
+  let historyLoaded = $state(false);
   // The change the user asked for, waiting for an explicit Confirm or Cancel.
   let pendingChange = $state<boolean | null>(null);
 
@@ -91,6 +97,22 @@
     }
   }
 
+  async function loadHistory() {
+    if (!$sparkAvailable) return;
+    try {
+      const payments = await allPayments(100);
+      history = selectStableBalanceHistory(payments, 10);
+    } catch {
+      history = [];
+    } finally {
+      historyLoaded = true;
+    }
+  }
+
+  $effect(() => {
+    if ($sparkAvailable && !historyLoaded) void loadHistory();
+  });
+
   async function handleCheckRefunds() {
     if (refunding || !$sparkAvailable) return;
     refunding = true;
@@ -99,6 +121,7 @@
       const res = await refundPendingConversions();
       setStableBalanceConversionError(null);
       await refreshBalances();
+      await loadHistory();
       if (res.refunded > 0) {
         success(`Recovered ${res.refunded} pending conversion(s).`);
       } else if (res.failed > 0) {
@@ -257,20 +280,53 @@
     </p>
   {/if}
 
+  <div
+    class="rounded-xl border border-white/10 bg-black/20 p-2.5 text-xs text-white/75 space-y-1.5"
+    data-testid="stable-balance-history"
+  >
+    <p class="font-semibold text-white/90">Conversion history</p>
+    {#if history.length === 0}
+      <p class="text-white/60">No USDB conversions yet.</p>
+    {:else}
+      <ul class="space-y-1">
+        {#each history as item (item.id)}
+          <li class="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
+            <span class="min-w-0 break-words">{item.summary}</span>
+            <span class="text-white/60">
+              {item.status}{item.feeLabel
+                ? ", fee " + item.feeLabel
+                : ""}{formatHistoryTime(item.timestamp)
+                ? ", " + formatHistoryTime(item.timestamp)
+                : ""}
+            </span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </div>
+
   {#if $stableBalanceConversionError || statusError}
     <div
       class="rounded-xl border border-amber-400/40 bg-amber-500/10 p-2.5 text-xs text-amber-200 space-y-2"
       role="alert"
     >
       <p>{statusError || $stableBalanceConversionError}</p>
-      <button
-        type="button"
-        class="btn btn-xs btn-outline border-amber-300/50 text-amber-200 hover:bg-amber-400/20"
-        disabled={refunding || !$sparkAvailable}
-        onclick={handleCheckRefunds}
-      >
-        {refunding ? "Checking..." : "Check pending conversions"}
-      </button>
     </div>
   {/if}
+
+  <div
+    class="text-xs text-white/75 space-y-1.5"
+    data-testid="stable-balance-refunds"
+  >
+    <p>Having trouble with a conversion? Check pending refunds</p>
+    <button
+      type="button"
+      class="btn btn-xs btn-outline border-white/30 text-white/90"
+      disabled={refunding || !$sparkAvailable}
+      onclick={handleCheckRefunds}
+      data-testid="stable-balance-refunds-btn"
+    >
+      {refunding ? "Checking..." : "Check pending refunds"}
+    </button>
+  </div>
 </div>

@@ -3,6 +3,8 @@ import {
   extractConversionSummary,
   extractSparkTokenInfo,
   formatConversionStatusLabel,
+  selectStableBalanceHistory,
+  formatHistoryTime,
 } from "./paymentFormat";
 import { USDB_TOKEN_IDENTIFIER } from "./balances";
 
@@ -114,5 +116,53 @@ describe("formatConversionStatusLabel", () => {
     });
     expect(summary?.status).toBe("Refund needed");
     expect(summary?.needsRefund).toBe(true);
+  });
+});
+
+describe("selectStableBalanceHistory", () => {
+  const amm = {
+    id: "a",
+    timestamp: 200,
+    conversionSummary: {
+      status: "Completed",
+      provider: "amm",
+      fromLabel: "1,000 sats",
+      toLabel: "0.45 USDB",
+      summary: "Converted 1,000 sats to 0.45 USDB",
+      feeLabel: "10 sats",
+      needsRefund: false,
+    },
+  };
+  const orchestra = {
+    id: "b",
+    timestamp: 300,
+    conversionSummary: {
+      status: "Completed",
+      provider: "orchestra",
+      fromLabel: "Spark",
+      toLabel: "25 USDT (USDT on Tron)",
+      summary: "Cross-chain USDT on Tron (TRC20): 25 USDT",
+      needsRefund: false,
+    },
+  };
+  const plain = { id: "c", timestamp: 400 };
+
+  it("keeps only USDB stable balance conversions, newest first", () => {
+    const older = { ...amm, id: "d", timestamp: 100 };
+    const out = selectStableBalanceHistory([older, orchestra, plain, amm]);
+    expect(out.map((e) => e.id)).toEqual(["a", "d"]);
+    expect(out[0].summary).toBe("Converted 1,000 sats to 0.45 USDB");
+    expect(out[0].feeLabel).toBe("10 sats");
+  });
+
+  it("limits the list and formats times", () => {
+    const many = Array.from({ length: 15 }, (_, i) => ({
+      ...amm,
+      id: "p" + i,
+      timestamp: 1000 + i,
+    }));
+    expect(selectStableBalanceHistory(many, 10)).toHaveLength(10);
+    expect(formatHistoryTime(0)).toBe("");
+    expect(formatHistoryTime(1_700_000_000)).toMatch(/Nov 1[45]/);
   });
 });

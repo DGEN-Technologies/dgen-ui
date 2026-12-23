@@ -13,6 +13,11 @@ import type { Rail, RailAdapter, RailEvent, RailPayment } from "./types";
 import { toSparkPayRequest, type ResolvedPayRequest } from "$lib/lnurlPay";
 
 export * from "./types";
+export {
+  selectStableBalanceHistory,
+  formatHistoryTime,
+  type StableBalanceHistoryEntry,
+} from "./paymentFormat";
 export { railForDestination, railForReceiveMethod } from "./router";
 export type { SparkLightningAddress } from "./spark";
 export { LNURL_DOMAIN } from "./spark";
