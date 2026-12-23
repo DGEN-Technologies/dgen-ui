@@ -1,66 +1,10 @@
 import { error } from "@sveltejs/kit";
-import { isAllowedLnurlHost } from "$lib/server/lnurlSecurity";
-
-const isAbortError = (err: unknown): boolean => {
-  return (
-    !!err &&
-    typeof err === "object" &&
-    "name" in err &&
-    (err as { name?: string }).name === "AbortError"
-  );
-};
-
-const fetchWithTimeout = async (
-  fetchFn: typeof fetch,
-  input: RequestInfo | URL,
-  init: RequestInit | undefined,
-  timeoutMs: number,
-): Promise<Response> => {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetchFn(input, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timeoutId);
-  }
-};
-
-const fetchWithRedirectValidation = async (
-  fetchFn: typeof fetch,
-  startUrl: URL,
-  timeoutMs: number,
-  maxRedirects = 3,
-): Promise<Response> => {
-  let currentUrl = startUrl;
-  for (let i = 0; i <= maxRedirects; i += 1) {
-    const response = await fetchWithTimeout(
-      fetchFn,
-      currentUrl.toString(),
-      {
-        headers: { accept: "application/json" },
-        redirect: "manual",
-      },
-      timeoutMs,
-    );
-
-    if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get("location");
-      if (!location) {
-        throw new Error("Redirect missing location header");
-      }
-      const nextUrl = new URL(location, currentUrl);
-      if (!(await isAllowedLnurlHost(nextUrl, fetchFn))) {
-        throw new Error("Redirected LNURL callback URL not allowed");
-      }
-      currentUrl = nextUrl;
-      continue;
-    }
-
-    return response;
-  }
-
-  throw new Error("Too many redirects");
-};
+import {
+  fetchWithRedirectValidation,
+  isAllowedLnurlHost,
+  isLnurlAbortError,
+  LNURL_FETCH_TIMEOUT_MS,
+} from "$lib/server/lnurlSecurity";
 
 export const GET = async ({ url, fetch }) => {
   const target = url.searchParams.get("url");
@@ -86,9 +30,13 @@ export const GET = async ({ url, fetch }) => {
 
   let response: Response;
   try {
-    response = await fetchWithRedirectValidation(fetch, callbackUrl, 8000);
+    response = await fetchWithRedirectValidation(
+      fetch,
+      callbackUrl,
+      LNURL_FETCH_TIMEOUT_MS,
+    );
   } catch (err) {
-    if (isAbortError(err)) {
+    if (isLnurlAbortError(err)) {
       throw error(504, "LNURL callback timed out");
     }
     throw error(502, "LNURL callback request failed");

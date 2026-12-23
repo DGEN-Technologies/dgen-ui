@@ -1,5 +1,9 @@
 import { TERMS_VERSION } from "$lib/termsVersion";
 import { fd, register } from "$lib/utils";
+import {
+  isPasswordLongEnough,
+  PASSWORD_TOO_SHORT_MESSAGE,
+} from "$lib/passwordPolicy";
 import { redirect } from "@sveltejs/kit";
 
 export const load = async ({ parent, fetch, url }) => {
@@ -39,6 +43,10 @@ export const actions = {
     } = form;
     let { loginRedirect } = form;
     if (loginRedirect === "undefined") loginRedirect = undefined;
+
+    if (!isPasswordLongEnough(password)) {
+      return { status: 400, error: PASSWORD_TOO_SHORT_MESSAGE };
+    }
 
     // Server-side password confirmation validation
     if (password !== confirm) {

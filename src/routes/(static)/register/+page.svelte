@@ -19,6 +19,10 @@
   import TermsContent from "$comp/TermsContent.svelte";
 
   import { focus, fail } from "$lib/utils";
+  import {
+    isPasswordLongEnough,
+    PASSWORD_TOO_SHORT_MESSAGE,
+  } from "$lib/passwordPolicy";
   import { avatar, signer, password, pin, loginRedirect } from "$lib/store";
   import { t } from "$lib/translations";
   import { page } from "$app/stores";
@@ -260,6 +264,13 @@
     class="space-y-5"
     method="POST"
     use:enhance={({ cancel }) => {
+      // Check the password length before sending it to the server
+      if (!isPasswordLongEnough($password)) {
+        fail(PASSWORD_TOO_SHORT_MESSAGE);
+        cancel();
+        return;
+      }
+
       // Validate password confirmation
       if ($password !== confirmPassword) {
         fail($t("accounts.passwordMismatch"));
@@ -339,6 +350,9 @@
           required
         />
       </div>
+      <p class="text-xs text-secondary mt-2 px-1">
+        Use at least 10 characters.
+      </p>
     </div>
 
     <div class="relative group">

@@ -36,10 +36,11 @@ const lnurlDomain = process.env.VITE_LNURL_DOMAIN || "breez.tips";
 
 const connectSrc = [
   "self",
-  "https://*.railway.app",
-  "https://*.up.railway.app",
-  "wss://*.railway.app",
-  "wss://*.up.railway.app",
+  // Only the two DGEN backend hosts, not every Railway app (security audit M-5).
+  "https://dgen-server-staging-21ee.up.railway.app",
+  "wss://dgen-server-staging-21ee.up.railway.app",
+  "https://dgen-server-dev.up.railway.app",
+  "wss://dgen-server-dev.up.railway.app",
   "https://mempool.space",
   "https://liquid.network",
   "https://blockstream.info",
