@@ -16,7 +16,11 @@
 </script>
 
 {#snippet cp(something)}
-  <button type="button" class="ml-auto" onclick={() => copy(something)}>
+  <button
+    type="button"
+    class="ml-auto shrink-0"
+    onclick={() => copy(something)}
+  >
     <iconify-icon noobserver icon="ph:copy-bold" width="42"></iconify-icon>
   </button>
 {/snippet}
@@ -39,9 +43,9 @@
 
   <h2 class="text-2xl">API Base URL</h2>
   <div
-    class="bg-primary text-primary-content rounded-lg p-4 flex gap-4 items-center"
+    class="bg-primary text-primary-content rounded-lg p-4 flex gap-4 items-center min-w-0 max-w-full"
   >
-    <div>{api}</div>
+    <div class="min-w-0 break-all">{api}</div>
     {@render cp(api)}
   </div>
 

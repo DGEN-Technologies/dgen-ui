@@ -46,7 +46,7 @@
       {/if}
 
       <form class="space-y-5" method="POST" onsubmit={checkPassword}>
-        <div>
+        <div class="reset-password">
           <PasswordInput
             bind:value={$password}
             placeholder={$t("login.password")}
@@ -76,8 +76,8 @@
 
         <div class="text-secondary">
           A new seed phrase will be generated for your account. You'll need to
-          import your old seed phrase if you want to use the same nostr profile
-          and savings account as before.
+          import your old 12-word recovery phrase if you want to restore your
+          previous wallet.
         </div>
 
         <button
@@ -95,3 +95,20 @@
     </div>
   </div>
 </div>
+
+<style>
+  /* Match the password field to the rounded translucent authenticator input. */
+  .reset-password :global(label.input) {
+    height: 54px;
+    min-height: 54px;
+    border-radius: 16px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: none !important;
+  }
+  .reset-password :global(label.input:focus-within) {
+    outline: none;
+    border-color: rgba(125, 227, 207, 0.55) !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+  }
+</style>

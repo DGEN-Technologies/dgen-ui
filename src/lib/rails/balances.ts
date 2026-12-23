@@ -28,6 +28,10 @@ export interface MultiRailBalanceInput {
   liquidAssets?: LiquidAssetEntry[];
   /** Current BTC price in the user's fiat currency (e.g. USD per 1 BTC). */
   btcFiatRate?: number;
+  /** The user's display currency code, for example "USD" or "CAD". Defaults to USD. */
+  fiatCurrency?: string;
+  /** Current BTC price in USD, used to convert USDB into a non-USD currency. */
+  btcUsdRate?: number;
   unclaimedDepositsCount?: number;
   recoverableFundsSats?: number;
 }
@@ -60,8 +64,17 @@ export interface MultiRailBalanceSummary {
   liquidUsdtUnits: number;
   liquidUsdtUsd: number;
   otherLiquidAssets: LiquidAssetSummary[];
-  /** Combined Spark balance in USD/fiat: BTC (in fiat) + USDB (1:1 USD). */
+  /**
+   * Combined Spark balance in the user's display currency: BTC plus USDB
+   * converted into that currency. When USDB cannot be converted (no USD rate
+   * for a non-USD currency) this is the BTC value alone, and USDB is shown
+   * separately labelled USD so currencies are never mixed.
+   */
   combinedSparkFiat: number;
+  /** USDB value expressed in the user's display currency, or null if it cannot be converted. */
+  usdbInUserFiat: number | null;
+  /** True when USDB was converted and added into combinedSparkFiat. */
+  usdbIncludedInTotal: boolean;
   /** True when any rail holds non-zero funds, tokens, or unclaimed/recoverable BTC. */
   hasAnyBalance: boolean;
   /** True when the user holds any asset besides plain Spark BTC (triggers the breakdown list). */
@@ -164,7 +177,31 @@ export function summarizeMultiRailBalances(
 
   const liquidUsdtUsd = liquidUsdtUnits / SATS_PER_BTC;
   const usdbUsd = usdb?.amountUsd ?? 0;
-  const combinedSparkFiat = btcFiatValue + usdbUsd;
+  const currencyCode = String(input.fiatCurrency || "USD")
+    .trim()
+    .toUpperCase();
+  const usdRate =
+    Number.isFinite(input.btcUsdRate) && (input.btcUsdRate ?? 0) > 0
+      ? (input.btcUsdRate as number)
+      : currencyCode === "USD"
+        ? rate
+        : 0;
+
+  // 1 USDB is 1 USD. Add it to a USD total directly. For any other display
+  // currency, convert through the BTC/USD and BTC/user-currency rates. If the
+  // USD rate is missing, leave USDB out of the total instead of adding USD to
+  // another currency.
+  let usdbInUserFiat: number | null = null;
+  if (usdbUsd > 0) {
+    if (currencyCode === "USD") {
+      usdbInUserFiat = usdbUsd;
+    } else if (rate > 0 && usdRate > 0) {
+      usdbInUserFiat = usdbUsd * (rate / usdRate);
+    }
+  }
+  const usdbIncludedInTotal = usdbInUserFiat !== null;
+  const combinedSparkFiat =
+    btcFiatValue + (usdbIncludedInTotal ? (usdbInUserFiat as number) : 0);
 
   const unclaimedDepositsCount = Math.max(
     0,
@@ -198,6 +235,8 @@ export function summarizeMultiRailBalances(
     liquidUsdtUsd,
     otherLiquidAssets,
     combinedSparkFiat,
+    usdbInUserFiat,
+    usdbIncludedInTotal,
     hasAnyBalance,
     hasMultiAssetBreakdown,
     unclaimedDepositsCount,

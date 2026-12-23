@@ -1944,8 +1944,8 @@
 
   @media (max-width: 425px) {
     .dg-deposit-row {
-      flex-wrap: nowrap;
-      gap: 0.25rem;
+      flex-wrap: wrap;
+      gap: 0.375rem;
       padding-left: 0;
       padding-right: 0;
     }
@@ -1979,7 +1979,7 @@
       padding-top: 0.25rem;
     }
     .dg-deposit-row {
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       padding-left: 0;
       padding-right: 0;
     }

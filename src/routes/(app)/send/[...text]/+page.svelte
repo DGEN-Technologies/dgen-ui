@@ -376,7 +376,7 @@
         data-testid="send-cross-chain-link"
       >
         <iconify-icon icon="ph:globe-bold" width="20"></iconify-icon>
-        Send USDT or USDC (Tron, Solana, Base, Arbitrum, Ethereum)
+        Send USDT or USDC to supported external networks
       </a>
 
       <!-- Create a fund button - moved to settings for advanced users -->

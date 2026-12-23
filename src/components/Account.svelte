@@ -28,6 +28,7 @@
   let {
     user,
     rate,
+    usdRate = undefined,
     account,
     last = false,
     showBuyBitcoin = $bindable(false),
@@ -74,6 +75,8 @@
       sparkTokens: $sparkTokenBalances ?? [],
       liquidAssets: balances,
       btcFiatRate: rate,
+      fiatCurrency: currency,
+      btcUsdRate: usdRate,
       unclaimedDepositsCount: $unclaimedDepositCount,
       recoverableFundsSats: $sparkRecoverableFundsSats,
     }),
@@ -135,7 +138,12 @@
 
   let displayBalance = $derived.by(() => {
     if (balanceUnavailable) return "—";
-    if (unit === currency && usdbBalance && usdbBalance.amountUsd > 0) {
+    if (
+      unit === currency &&
+      usdbBalance &&
+      usdbBalance.amountUsd > 0 &&
+      multiRail.usdbIncludedInTotal
+    ) {
       return f(multiRail.combinedSparkFiat, currency);
     }
     return formatSats(headlineSats);
@@ -243,7 +251,7 @@
             <span>BTC: {formatSats(headlineSats)}</span>
             <span class="opacity-40">•</span>
             <span class="text-emerald-300 font-semibold">
-              USD balance (USDB): ${usdbBalance.amountUsd.toFixed(2)}
+              USD balance (USDB): ${usdbBalance.amountUsd.toFixed(2)} USD
             </span>
           </div>
         {/if}
@@ -545,7 +553,7 @@
                       USD balance (USDB)
                     </p>
                     <p class="text-xs opacity-60 truncate">
-                      Dollar-pegged stablecoin on Spark
+                      US dollar stablecoin on Spark, not a bank deposit
                     </p>
                   </div>
                 </div>
