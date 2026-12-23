@@ -28,6 +28,8 @@
   let isBitcoinPayment = $derived(details?.type === "bitcoin");
   let isLightningPayment = $derived(details?.type === "lightning");
   let isLiquidPayment = $derived(details?.type === "liquid");
+  let tokenInfo = $derived(payment?.tokenInfo || null);
+  let conversionSummary = $derived(payment?.conversionSummary || null);
 
   // Check if this is a USDT payment
   let isUSDT = $derived(
@@ -184,6 +186,43 @@
 </script>
 
 <div class="space-y-6">
+  {#if tokenInfo || conversionSummary}
+    <div
+      class="card bg-emerald-500/10 border border-emerald-400/30"
+      data-testid="payment-conversion-details"
+    >
+      <div class="card-body p-4 space-y-2 text-sm">
+        {#if tokenInfo}
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-white/70">Token amount</span>
+            <span class="font-bold text-emerald-300">
+              {tokenInfo.formattedAmount}
+              {tokenInfo.ticker}
+            </span>
+          </div>
+        {/if}
+        {#if conversionSummary}
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-white/70">Conversion</span>
+            <span class="font-semibold text-white text-right">
+              {conversionSummary.summary}
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-white/60">Conversion status</span>
+            <span class="text-white/90">{conversionSummary.status}</span>
+          </div>
+          {#if conversionSummary.feeLabel}
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-white/60">Conversion fee</span>
+              <span class="text-white/90">{conversionSummary.feeLabel}</span>
+            </div>
+          {/if}
+        {/if}
+      </div>
+    </div>
+  {/if}
+
   <!-- Status Section -->
   <div class="card bg-base-200/50 border border-white/10">
     <div class="card-body p-4">

@@ -91,6 +91,9 @@ export const liquidAdapter: RailAdapter = {
         balanceSat: Number(a.balanceSat ?? 0),
         name: a.name,
         ticker: a.ticker,
+        ...(typeof a.balance === "number" && Number.isFinite(a.balance)
+          ? { balance: a.balance }
+          : {}),
       })),
     };
   },

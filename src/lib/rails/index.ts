@@ -13,6 +13,11 @@ import type { Rail, RailAdapter, RailEvent, RailPayment } from "./types";
 import { toSparkPayRequest, type ResolvedPayRequest } from "$lib/lnurlPay";
 
 export * from "./types";
+export {
+  selectStableBalanceHistory,
+  formatHistoryTime,
+  type StableBalanceHistoryEntry,
+} from "./paymentFormat";
 export { railForDestination, railForReceiveMethod } from "./router";
 export type { SparkLightningAddress } from "./spark";
 export { LNURL_DOMAIN } from "./spark";
@@ -444,3 +449,59 @@ export function mergePayments(
   }
   return [...seen.values()].sort((x, y) => y.timestamp - x.timestamp);
 }
+
+export {
+  listUnclaimedDeposits,
+  getStableBalanceSettings,
+  setStableBalanceEnabled,
+  fetchUsdbConversionLimits,
+  refundPendingConversions,
+} from "./spark";
+export type { StableBalanceSettingsState, UsdbConversionLimits } from "./spark";
+export {
+  USDB_TOKEN_IDENTIFIER,
+  USDB_STABLE_LABEL,
+  isUsdbToken,
+  summarizeMultiRailBalances,
+} from "./balances";
+export type {
+  MultiRailBalanceSummary,
+  UsdbBalanceSummary,
+  LiquidAssetSummary,
+} from "./balances";
+export {
+  DEFAULT_CROSS_CHAIN_SLIPPAGE_BPS,
+  formatCrossChainNetworkLabel,
+  formatCrossChainAssetLabel,
+  routeKey,
+  filterStablecoinRoutes,
+  decimalToBaseUnits,
+  formatBaseUnits,
+  looksLikeCrossChainAddress,
+  validateCrossChainAmount,
+  friendlyCrossChainAddressError,
+  USDB_ISSUER_DISCLOSURE,
+  CROSS_CHAIN_SCREENING_DISCLOSURE,
+  stablecoinBaseUnitsToSats,
+  scaleSourceAmountForTarget,
+  isQuoteCloseToTarget,
+  rescaleBaseUnits,
+  formatCrossChainServiceFee,
+  listCrossChainReceiveRoutes,
+  createCrossChainReceiveQuote,
+  parseCrossChainSendAddress,
+  listCrossChainSendRoutes,
+  prepareCrossChainSend,
+  executeCrossChainSend,
+  shouldShowUsdbReceiveDisclosure,
+  parseQuoteExpiryMs,
+  isQuoteExpired,
+  formatQuoteExpiry,
+  formatQuoteCountdown,
+  minimumReceivedBaseUnits,
+  USDB_RISK_DISCLOSURE,
+} from "./crossChain";
+export type {
+  CrossChainReceiveQuote,
+  PreparedCrossChainSend,
+} from "./crossChain";

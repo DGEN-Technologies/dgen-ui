@@ -1,6 +1,7 @@
 import parse from "$lib/parse";
 import { auth, fd, g } from "$lib/utils";
 import { fail, redirect } from "@sveltejs/kit";
+import { looksLikeCrossChainAddress } from "$lib/rails/crossChain";
 
 const limit = 10;
 export async function load({ cookies, depends, params, parent, url, fetch }) {
@@ -58,6 +59,8 @@ export const actions = {
     ) {
       // Liquid: Bech32 (lq1, ex1, ert1) or Base58 confidential (V, CT, 2)
       paymentType = "liquid";
+    } else if (looksLikeCrossChainAddress(text)) {
+      redirect(303, `/send/stablecoin?address=${encodeURIComponent(text)}`);
     } else if (
       lower.startsWith("lnurl") ||
       lower.startsWith("lnurlp://") ||

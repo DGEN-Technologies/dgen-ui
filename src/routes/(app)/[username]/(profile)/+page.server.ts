@@ -17,5 +17,12 @@ export async function load({ depends, parent, fetch }) {
 
   // Profile page will get accounts data from browser SDK
   // Server no longer provides wallet data
-  return { rate: rates[subject.currency] };
+  // usdRate lets the home balance convert a USD balance (USDB) into the
+  // user's own display currency without mixing currencies.
+  const rateFor = (code: string) =>
+    rates?.[code] ?? rates?.[code.toLowerCase()] ?? rates?.[code.toUpperCase()];
+  return {
+    rate: rateFor(String(subject.currency || "USD")),
+    usdRate: rateFor("USD"),
+  };
 }
