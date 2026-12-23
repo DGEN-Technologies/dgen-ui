@@ -5,7 +5,7 @@
   import Spinner from "$comp/Spinner.svelte";
   import { pin } from "$lib/store";
   import handler from "$lib/handler";
-  import { loc } from "$lib/utils";
+  import { loc, focus } from "$lib/utils";
 
   let { data, form } = $props();
   let { amount, user } = $state(data);
