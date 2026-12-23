@@ -1294,6 +1294,7 @@
     <!-- Main content card with glassmorphism -->
     <div
       class="dg-receive-card premium-card backdrop-blur-xl bg-white/5 border-2 border-white/10 hover:border-dgen-aqua/40 transition-all duration-500 space-y-4 animate-scaleIn"
+      class:dg-receive-card-cross-chain={showCrossChainReceive}
     >
       {#if showCrossChainReceive}
         <CrossChainReceive />
@@ -1985,6 +1986,17 @@
     }
     .dg-deposit-btn {
       padding: 0.375rem 0.625rem;
+    }
+  }
+  /* Cross-chain receive: keep the inner card heading clear of the outer
+     card edge on phones. */
+  .dg-receive-card-cross-chain {
+    overflow: visible;
+  }
+
+  @media (max-width: 425px) {
+    .dg-receive-card-cross-chain {
+      padding-top: 1rem;
     }
   }
 </style>

@@ -1,7 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { page } from "$app/stores";
-  import { isChatHiddenPath } from "$lib/chatVisibility";
+  import {
+    isChatHiddenPath,
+    isChatHiddenOnAllViewports,
+  } from "$lib/chatVisibility";
   import { renderSafeMarkdown } from "$lib/safeMarkdown";
   import {
     chatErrorCodeForStatus,
@@ -34,6 +37,9 @@
   let { apiBase, userId }: Props = $props();
 
   const formPath = $derived(isChatHiddenPath($page.url.pathname));
+  const hideChatEverywhere = $derived(
+    isChatHiddenOnAllViewports($page.url.pathname),
+  );
 
   // Landing page: on short phones the launcher moves up to the right side,
   // because its usual bottom corner covers Create Account or Sign In.
@@ -460,7 +466,7 @@
 </script>
 
 <!-- Floating button -->
-{#if showPrompt && !formPath}
+{#if showPrompt && !formPath && !hideChatEverywhere}
   <div class="prompt-bubble" role="status" aria-live="polite">
     Ask me anything
   </div>
@@ -468,6 +474,7 @@
 <button
   class="floating-button"
   class:chat-hide-on-phone-form={formPath && !isOpen}
+  class:chat-hide-always={hideChatEverywhere && !isOpen}
   class:chat-landing-short={landingPath && !isOpen && !pageScrolled}
   onclick={() => {
     toggleOpen();
@@ -794,6 +801,11 @@
     :global(body.dgen-swap-open) .prompt-bubble {
       display: none;
     }
+  }
+
+  /* Password reset pages: hide the launcher on desktop and phones alike. */
+  .chat-hide-always {
+    display: none;
   }
 
   /* Short phones: the bottom corner launcher overlaps the landing page

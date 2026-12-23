@@ -151,12 +151,14 @@
 </script>
 
 <div
-  class="glass rounded-2xl p-4 sm:p-5 border border-emerald-400/30 space-y-4 text-left"
+  class="glass rounded-2xl p-4 pt-5 sm:p-5 sm:pt-6 border border-emerald-400/30 space-y-4 text-left"
   data-testid="cross-chain-receive"
 >
   <div class="flex items-start justify-between gap-2">
     <div>
-      <h2 class="text-lg font-bold text-white flex items-center gap-2">
+      <h2
+        class="text-lg font-bold text-white flex items-center gap-2 leading-normal pt-0.5"
+      >
         <iconify-icon icon="ph:globe-bold" width="20" class="text-emerald-400"
         ></iconify-icon>
         Receive USDT or USDC
@@ -245,7 +247,17 @@
         </div>
         <div class="flex justify-between gap-2">
           <span class="text-white/60">Service fee</span>
-          <span class="text-white/90">{quote.serviceFeeFormatted}</span>
+          <span class="text-white/90 text-right"
+            >{#if quote.serviceFeeFormatted.includes(" (")}{quote.serviceFeeFormatted.slice(
+                0,
+                quote.serviceFeeFormatted.indexOf(" ("),
+              )}
+              <span class="whitespace-nowrap"
+                >{quote.serviceFeeFormatted.slice(
+                  quote.serviceFeeFormatted.indexOf(" (") + 1,
+                )}</span
+              >{:else}{quote.serviceFeeFormatted}{/if}</span
+          >
         </div>
         <div class="flex justify-between gap-2">
           <span class="text-white/60">Max slippage</span>

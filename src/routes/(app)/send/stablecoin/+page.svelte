@@ -325,7 +325,17 @@
             </div>
             <div class="flex justify-between gap-2">
               <span class="text-white/60">Service fee</span>
-              <span class="text-white/90">{prepared.feeFormatted}</span>
+              <span class="text-white/90 text-right"
+                >{#if prepared.feeFormatted.includes(" (")}{prepared.feeFormatted.slice(
+                    0,
+                    prepared.feeFormatted.indexOf(" ("),
+                  )}
+                  <span class="whitespace-nowrap"
+                    >{prepared.feeFormatted.slice(
+                      prepared.feeFormatted.indexOf(" (") + 1,
+                    )}</span
+                  >{:else}{prepared.feeFormatted}{/if}</span
+              >
             </div>
             {#if prepared.sourceTransferFeeSats > 0}
               <div class="flex justify-between gap-2">
