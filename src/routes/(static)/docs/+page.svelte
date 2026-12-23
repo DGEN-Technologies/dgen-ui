@@ -46,7 +46,7 @@
     class="bg-primary text-primary-content rounded-lg p-4 flex gap-4 items-center min-w-0 max-w-full"
   >
     <div
-      class="min-w-0 overflow-x-auto whitespace-nowrap text-sm sm:text-lg lg:text-xl"
+      class="min-w-0 overflow-x-auto whitespace-nowrap text-[13px] sm:text-lg lg:text-xl"
     >
       {api}
     </div>
