@@ -4,6 +4,7 @@
   import { t } from "$lib/translations";
   import { page } from "$app/stores";
   import PasswordInput from "$comp/PasswordInput.svelte";
+  import PasswordStrength from "$comp/PasswordStrength.svelte";
   import Qr from "$comp/Qr.svelte";
   import ImageCropModal from "$comp/ImageCropModal.svelte";
   import StableBalanceSettings from "$comp/StableBalanceSettings.svelte";
@@ -150,7 +151,13 @@
       placeholder="Leave blank to keep"
       class="glass rounded-xl md:rounded-2xl border border-white/20 md:border-2 focus:border-pink-500/50 bg-white/5"
     />
-    <p class="text-xs text-secondary mt-2 px-1">Use at least 10 characters.</p>
+    {#if password}
+      <PasswordStrength value={password} />
+    {:else}
+      <p class="text-xs text-secondary mt-2 px-1">
+        Leave blank to keep your current password, or use at least 6 characters.
+      </p>
+    {/if}
   </div>
 
   <!-- Display Name Field -->

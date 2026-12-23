@@ -16,6 +16,7 @@
   import Pin from "$comp/Pin.svelte";
   import Spinner from "$comp/Spinner.svelte";
   import PasswordInput from "$comp/PasswordInput.svelte";
+  import PasswordStrength from "$comp/PasswordStrength.svelte";
   import TermsContent from "$comp/TermsContent.svelte";
 
   import { focus, fail } from "$lib/utils";
@@ -244,9 +245,7 @@
   <h1 class="text-4xl font-bold text-center mb-2">
     <span class="dg-auth-brand">Join DGEN</span>
   </h1>
-  <p class="text-center opacity-60 mb-6">
-    Create your Bitcoin wallet: Lightning, on-chain and Liquid
-  </p>
+  <p class="text-center opacity-60 mb-6">Create Your Crypto Wallet</p>
   <SecurityCheck action="register" />
 
   {#if form?.error}
@@ -350,9 +349,7 @@
           required
         />
       </div>
-      <p class="text-xs text-secondary mt-2 px-1">
-        Use at least 10 characters.
-      </p>
+      <PasswordStrength value={$password} />
     </div>
 
     <div class="relative group">
