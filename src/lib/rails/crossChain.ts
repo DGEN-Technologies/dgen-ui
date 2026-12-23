@@ -315,7 +315,13 @@ export async function createCrossChainReceiveQuote(options: {
     expectedReceivedFormatted,
     destinationAsset:
       options.destination === "usdb" ? "USD balance (USDB)" : "Bitcoin (sats)",
-    serviceFeeFormatted: `${formatBaseUnits(info.serviceFeeAmount, serviceFeeDecimals)} ${serviceFeeAsset}`,
+    serviceFeeFormatted: formatCrossChainServiceFee(
+      info.serviceFeeAmount,
+      info.serviceFeeAsset,
+      info.serviceFeeAssetDecimals,
+      options.route.asset,
+      options.route.decimals,
+    ),
     slippagePercent: `${(slippageBps / 100).toFixed(2)}%`,
     expiresAt: info.expiresAt,
     quoteId: info.quoteId,
@@ -452,6 +458,120 @@ export function minimumReceivedBaseUnits(
   return (estimatedOut * BigInt(10000 - bps)) / 10000n;
 }
 
+/**
+ * Cross-chain send amounts: the SDK documents that the amount on
+ * prepareSendPayment for a cross-chain payment request is denominated in the
+ * SOURCE asset base units (sats for a BTC source, USDB base units for a USDB
+ * source), not in the destination stablecoin units. The send screen asks for
+ * the destination amount the recipient should receive, so convert it first.
+ */
+export const USDB_DECIMALS = 6;
+
+export function rescaleBaseUnits(
+  amount: bigint,
+  fromDecimals: number,
+  toDecimals: number,
+): bigint {
+  if (fromDecimals === toDecimals) return amount;
+  if (fromDecimals > toDecimals) {
+    return amount / 10n ** BigInt(fromDecimals - toDecimals);
+  }
+  return amount * 10n ** BigInt(toDecimals - fromDecimals);
+}
+
+/** Convert a USD stablecoin amount (about 1 USD each) into sats at the BTC/USD rate. */
+export function stablecoinBaseUnitsToSats(
+  targetBaseUnits: bigint,
+  decimals: number,
+  btcUsd: number,
+): bigint {
+  if (!(btcUsd > 0) || !Number.isFinite(btcUsd)) {
+    throw new Error("Bitcoin price is unavailable. Try again in a moment.");
+  }
+  if (targetBaseUnits <= 0n) throw new Error("Amount must be greater than 0");
+  const usdScaled = targetBaseUnits; // target * 10^decimals USD
+  // sats = usd * 1e8 / btcUsd. Use integer math with the rate scaled by 1e6.
+  const rateScaled = BigInt(Math.round(btcUsd * 1_000_000));
+  if (rateScaled <= 0n) {
+    throw new Error("Bitcoin price is unavailable. Try again in a moment.");
+  }
+  const numerator = usdScaled * 100_000_000n * 1_000_000n;
+  const denominator = 10n ** BigInt(decimals) * rateScaled;
+  const sats = (numerator + denominator / 2n) / denominator;
+  if (sats <= 0n) throw new Error("Amount is too small");
+  return sats;
+}
+
+/** Scale a source amount so the quoted destination output moves toward the target. */
+export function scaleSourceAmountForTarget(
+  sourceAmount: bigint,
+  targetOut: bigint,
+  estimatedOut: bigint,
+): bigint {
+  if (sourceAmount <= 0n || targetOut <= 0n || estimatedOut <= 0n) {
+    return sourceAmount;
+  }
+  const scaled = (sourceAmount * targetOut + estimatedOut / 2n) / estimatedOut;
+  return scaled > 0n ? scaled : 1n;
+}
+
+/** True when the quoted output is within toleranceBps of the requested target. */
+export function isQuoteCloseToTarget(
+  estimatedOut: bigint,
+  targetOut: bigint,
+  toleranceBps = 50,
+): boolean {
+  if (targetOut <= 0n) return false;
+  const diff =
+    estimatedOut > targetOut
+      ? estimatedOut - targetOut
+      : targetOut - estimatedOut;
+  return diff * 10000n <= targetOut * BigInt(toleranceBps);
+}
+
+/** Plain English message for raw SDK input errors on the cross-chain send screen. */
+export function friendlyCrossChainAddressError(
+  message: string | undefined,
+): string {
+  const msg = (message ?? "").trim();
+  if (!msg || /invalid input/i.test(msg) || /invalid address/i.test(msg)) {
+    return "Please enter a valid address for the selected network.";
+  }
+  return msg;
+}
+
+/**
+ * Format the provider service fee with the asset the SDK says it is charged in.
+ * Orchestra charges its service fee in USDC even on USDT routes, so label the
+ * fee with serviceFeeAsset when present and note when it differs from the route.
+ */
+export function formatCrossChainServiceFee(
+  amount: bigint,
+  feeAsset: string | undefined,
+  feeDecimals: number | undefined,
+  routeAsset: string,
+  routeDecimals: number,
+): string {
+  const route = routeAsset.toUpperCase();
+  const asset = feeAsset?.trim() ? feeAsset.trim().toUpperCase() : route;
+  const decimals = feeDecimals ?? routeDecimals;
+  const base = formatBaseUnits(amount, decimals) + " " + asset;
+  return asset !== route
+    ? base + " (provider fee charged in " + asset + ")"
+    : base;
+}
+
+async function getBtcUsdRateFromSdk(sdk: sparkSdk.BreezSdk): Promise<number> {
+  try {
+    const { rates } = await sdk.listFiatRates();
+    const usd = rates.find((r) => r.coin?.toUpperCase() === "USD");
+    if (usd && usd.value > 0) return usd.value;
+  } catch {
+    // fall through to the clear error below
+  }
+  throw new Error("Bitcoin price is unavailable. Try again in a moment.");
+}
+
 export async function prepareCrossChainSend(options: {
   address: string;
   route: sparkSdk.CrossChainRoutePair;
@@ -463,17 +583,72 @@ export async function prepareCrossChainSend(options: {
 
   const slippageBps =
     options.maxSlippageBps ?? DEFAULT_CROSS_CHAIN_SLIPPAGE_BPS;
-  const amount = decimalToBaseUnits(options.amountStr, options.route.decimals);
+  // The user typed the destination amount (for example 25 USDT). The SDK
+  // expects the source amount: sats from BTC, or USDB base units from USDB.
+  const targetOut = decimalToBaseUnits(
+    options.amountStr,
+    options.route.decimals,
+  );
 
-  const prepareResponse = await sdk.prepareSendPayment({
-    paymentRequest: {
-      type: "crossChain",
-      address: options.address.trim(),
-      route: options.route,
-      maxSlippageBps: slippageBps,
-    },
-    amount,
-  });
+  let payFromUsdb = false;
+  try {
+    const settings = await sdk.getUserSettings();
+    payFromUsdb = Boolean(settings.stableBalanceActiveLabel);
+  } catch {
+    payFromUsdb = false;
+  }
+
+  let amount: bigint;
+  let tokenIdentifier: string | undefined;
+  if (payFromUsdb) {
+    amount = rescaleBaseUnits(targetOut, options.route.decimals, USDB_DECIMALS);
+    tokenIdentifier = USDB_TOKEN_IDENTIFIER;
+  } else {
+    const btcUsd = await getBtcUsdRateFromSdk(sdk);
+    amount = stablecoinBaseUnitsToSats(
+      targetOut,
+      options.route.decimals,
+      btcUsd,
+    );
+  }
+  if (amount <= 0n) amount = 1n;
+
+  const requestQuote = (sourceAmount: bigint) =>
+    sdk.prepareSendPayment({
+      paymentRequest: {
+        type: "crossChain",
+        address: options.address.trim(),
+        route: options.route,
+        maxSlippageBps: slippageBps,
+      },
+      amount: sourceAmount,
+      ...(tokenIdentifier ? { tokenIdentifier } : {}),
+    });
+
+  let prepareResponse = await requestQuote(amount);
+
+  // Fees are added on top and prices move, so adjust the source amount a few
+  // times until the recipient receives about the amount the user entered.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (prepareResponse.paymentMethod.type !== "crossChainAddress") break;
+    const out = prepareResponse.paymentMethod.estimatedOut;
+    if (out <= 0n || isQuoteCloseToTarget(out, targetOut)) break;
+    const next = scaleSourceAmountForTarget(amount, targetOut, out);
+    if (next === amount) break;
+    amount = next;
+    prepareResponse = await requestQuote(amount);
+  }
+
+  if (prepareResponse.paymentMethod.type === "crossChainAddress") {
+    const out = prepareResponse.paymentMethod.estimatedOut;
+    // Safety guard: never show a quote that is wildly different from what was
+    // typed (the old bug quoted about 11,796 USDT for a 25 USDT entry).
+    if (out > 0n && (out * 2n < targetOut || out > targetOut * 2n)) {
+      throw new Error(
+        "Could not get a quote close to the amount you entered. Please try again.",
+      );
+    }
+  }
 
   if (prepareResponse.paymentMethod.type !== "crossChainAddress") {
     throw new Error("Unexpected payment method returned for cross-chain quote");
@@ -500,7 +675,13 @@ export async function prepareCrossChainSend(options: {
   const expiresAtMs = parseQuoteExpiryMs(m.expiresAt);
   const feeFormatted =
     m.serviceFeeAmount > 0n
-      ? `${formatBaseUnits(m.serviceFeeAmount, serviceFeeDecimals)} ${serviceFeeAsset}`
+      ? formatCrossChainServiceFee(
+          m.serviceFeeAmount,
+          m.serviceFeeAsset,
+          m.serviceFeeAssetDecimals,
+          options.route.asset,
+          options.route.decimals,
+        )
       : `${formatBaseUnits(m.feeAmount, options.route.decimals)} ${ticker}`;
 
   return {

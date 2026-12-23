@@ -206,14 +206,14 @@
           <p class="text-xs text-white/60">
             Deposit address ({quote.networkLabel})
           </p>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2">
             <code
-              class="flex-1 text-xs bg-black/40 border border-white/15 rounded-xl p-2.5 break-all text-white/95"
+              class="w-full sm:flex-1 min-w-0 text-xs bg-black/40 border border-white/15 rounded-xl p-2.5 break-all text-white/95"
               >{quote.depositAddress}</code
             >
             <button
               type="button"
-              class="btn btn-sm btn-accent"
+              class="btn btn-sm btn-accent w-full sm:w-auto shrink-0"
               onclick={copyAddress}
             >
               Copy
@@ -347,7 +347,8 @@
           <div class="grid grid-cols-2 gap-2">
             <button
               type="button"
-              class="btn btn-sm {destination === 'usdb'
+              class="btn btn-sm h-auto min-h-[2.5rem] py-2 px-2 whitespace-normal leading-tight text-center {destination ===
+              'usdb'
                 ? 'btn-success'
                 : 'btn-outline border-white/20 text-white/80'}"
               onclick={() => (destination = "usdb")}
@@ -357,7 +358,8 @@
             </button>
             <button
               type="button"
-              class="btn btn-sm {destination === 'bitcoin'
+              class="btn btn-sm h-auto min-h-[2.5rem] py-2 px-2 whitespace-normal leading-tight text-center {destination ===
+              'bitcoin'
                 ? 'btn-warning'
                 : 'btn-outline border-white/20 text-white/80'}"
               onclick={() => (destination = "bitcoin")}

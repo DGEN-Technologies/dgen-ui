@@ -14,6 +14,7 @@
     formatQuoteExpiry,
     formatQuoteCountdown,
     validateCrossChainAmount,
+    friendlyCrossChainAddressError,
     routeKey,
     type PreparedCrossChainSend,
   } from "$lib/rails";
@@ -94,8 +95,9 @@
           "No USDT or USDC send routes are available for that address right now.";
       }
     } catch (e) {
-      errorMsg =
-        (e as Error)?.message || "Could not recognize that destination address";
+      errorMsg = friendlyCrossChainAddressError(
+        (e as Error)?.message || "Could not recognize that destination address",
+      );
     } finally {
       parsing = false;
     }
@@ -171,7 +173,7 @@
   class="max-w-lg mx-auto px-4 py-6 space-y-5"
   data-testid="cross-chain-send"
 >
-  <div class="flex items-center justify-between gap-2">
+  <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
     <button
       type="button"
       class="btn btn-ghost btn-sm"
@@ -180,7 +182,9 @@
       <iconify-icon icon="ph:arrow-left-bold" width="16"></iconify-icon>
       Back
     </button>
-    <span class="text-xs text-white/60">Separate from USDT on Liquid</span>
+    <span class="text-xs text-white/60 break-words max-w-full"
+      >Separate from USDT on Liquid</span
+    >
   </div>
 
   <div class="text-center space-y-1">
@@ -208,18 +212,18 @@
         >
           Recipient address
         </label>
-        <div class="flex gap-2">
+        <div class="flex flex-col sm:flex-row gap-2">
           <input
             id="cc-send-address"
             type="text"
-            class="input input-bordered flex-1 bg-black/40 border-white/20 text-white text-sm"
+            class="input input-bordered w-full min-w-0 sm:flex-1 bg-black/40 border-white/20 text-white text-sm"
             placeholder="0x..., T..., or Solana address"
             bind:value={address}
             data-testid="cross-chain-send-address"
           />
           <button
             type="button"
-            class="btn btn-accent btn-sm sm:btn-md"
+            class="btn btn-accent btn-sm sm:btn-md w-full sm:w-auto shrink-0"
             disabled={parsing || !address.trim()}
             onclick={inspectAddress}
             data-testid="cross-chain-send-check"

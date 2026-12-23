@@ -15,6 +15,12 @@ import {
   shouldShowUsdbReceiveDisclosure,
   USDB_RISK_DISCLOSURE,
   validateCrossChainAmount,
+  friendlyCrossChainAddressError,
+  stablecoinBaseUnitsToSats,
+  scaleSourceAmountForTarget,
+  isQuoteCloseToTarget,
+  rescaleBaseUnits,
+  formatCrossChainServiceFee,
 } from "./crossChain";
 
 function makeRoute(
@@ -175,5 +181,81 @@ describe("USDB receive disclosure", () => {
     expect(USDB_RISK_DISCLOSURE).toBe(
       "USDB is a US dollar stablecoin issued by a third party on Spark. It is not cash or a bank deposit, it is not CDIC or FDIC insured, and it can lose value.",
     );
+  });
+});
+
+describe("cross-chain send source amount units", () => {
+  const BTC_USD = 100_000;
+
+  it("converts 25 USDT into about 25 USD worth of sats, not micro-USDT", () => {
+    const target = decimalToBaseUnits("25", 6);
+    expect(target).toBe(25_000_000n);
+    const sats = stablecoinBaseUnitsToSats(target, 6, BTC_USD);
+    expect(sats).toBe(25_000n);
+    // The old bug passed 25_000_000 as sats.
+    expect(sats).not.toBe(target);
+  });
+
+  it("converts 100 USDC into the matching sats amount", () => {
+    const target = decimalToBaseUnits("100", 6);
+    expect(stablecoinBaseUnitsToSats(target, 6, BTC_USD)).toBe(100_000n);
+  });
+
+  it("handles decimal stablecoin amounts", () => {
+    expect(
+      stablecoinBaseUnitsToSats(decimalToBaseUnits("12.5", 6), 6, BTC_USD),
+    ).toBe(12_500n);
+    expect(
+      stablecoinBaseUnitsToSats(decimalToBaseUnits("0.75", 6), 6, 50_000),
+    ).toBe(1_500n);
+    expect(
+      stablecoinBaseUnitsToSats(decimalToBaseUnits("25.123456", 6), 6, BTC_USD),
+    ).toBe(25_123n);
+  });
+
+  it("rejects a missing Bitcoin price instead of guessing units", () => {
+    expect(() => stablecoinBaseUnitsToSats(25_000_000n, 6, 0)).toThrow(
+      /Bitcoin price/,
+    );
+  });
+
+  it("keeps USDB source amounts in 6 decimal base units", () => {
+    expect(rescaleBaseUnits(decimalToBaseUnits("25", 6), 6, 6)).toBe(
+      25_000_000n,
+    );
+    expect(rescaleBaseUnits(1_000_000n, 6, 8)).toBe(100_000_000n);
+  });
+
+  it("scales the source amount toward the requested destination amount", () => {
+    // Probe quote: 25,000 sats delivered 24.50 USDT, target 25 USDT.
+    const next = scaleSourceAmountForTarget(25_000n, 25_000_000n, 24_500_000n);
+    expect(next).toBe(25_510n);
+    expect(isQuoteCloseToTarget(24_500_000n, 25_000_000n)).toBe(false);
+    expect(isQuoteCloseToTarget(25_050_000n, 25_000_000n)).toBe(true);
+    // Old bug output must never be treated as close.
+    expect(isQuoteCloseToTarget(11_796_120_000n, 25_000_000n)).toBe(false);
+  });
+});
+
+describe("cross-chain error and fee wording", () => {
+  it("replaces raw SDK invalid input errors with plain English", () => {
+    expect(friendlyCrossChainAddressError("Invalid input: invalid input")).toBe(
+      "Please enter a valid address for the selected network.",
+    );
+    expect(friendlyCrossChainAddressError(undefined)).toBe(
+      "Please enter a valid address for the selected network.",
+    );
+  });
+
+  it("labels the service fee with the asset it is charged in", () => {
+    expect(formatCrossChainServiceFee(23_640_543n, "USDC", 6, "usdt", 6)).toBe(
+      "23.640543 USDC (provider fee charged in USDC)",
+    );
+    expect(formatCrossChainServiceFee(50_385n, "USDC", 6, "USDC", 6)).toBe(
+      "0.050385 USDC",
+    );
+    expect(
+      formatCrossChainServiceFee(50_385n, undefined, undefined, "usdt", 6),
+    ).toBe("0.050385 USDT");
   });
 });
