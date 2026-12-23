@@ -480,6 +480,13 @@ export {
   listCrossChainSendRoutes,
   prepareCrossChainSend,
   executeCrossChainSend,
+  shouldShowUsdbReceiveDisclosure,
+  parseQuoteExpiryMs,
+  isQuoteExpired,
+  formatQuoteExpiry,
+  formatQuoteCountdown,
+  minimumReceivedBaseUnits,
+  USDB_RISK_DISCLOSURE,
 } from "./crossChain";
 export type {
   CrossChainReceiveQuote,

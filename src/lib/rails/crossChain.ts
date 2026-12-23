@@ -358,8 +358,98 @@ export interface PreparedCrossChainSend {
   feeFormatted: string;
   sourceTransferFeeSats: number;
   slippagePercent: string;
+  /** Max slippage used for this quote, in basis points (50 = 0.5%). */
+  slippageBps: number;
+  /** Lowest amount the recipient should receive after max slippage. */
+  minimumReceivedFormatted: string;
+  /** Quote expiry as ISO string or epoch value from the SDK. */
   expiresAt: string;
+  /** Quote expiry in milliseconds since epoch, or null if it cannot be read. */
+  expiresAtMs: number | null;
   raw: sparkSdk.PrepareSendPaymentResponse;
+}
+
+/**
+ * Shared risk wording for USDB.
+ */
+export const USDB_RISK_DISCLOSURE =
+  "USDB is a US dollar stablecoin issued by a third party on Spark. It is not cash or a bank deposit, it is not CDIC or FDIC insured, and it can lose value.";
+
+/**
+ * Show the USDB risk disclosure under the USDB receive option whenever the
+ * opt-in USD Stable Balance is off (or not yet known).
+ */
+export function shouldShowUsdbReceiveDisclosure(
+  stableBalanceEnabled: boolean | null | undefined,
+): boolean {
+  return stableBalanceEnabled !== true;
+}
+
+/**
+ * Read a quote expiry (ISO string, epoch seconds, or epoch milliseconds)
+ * into milliseconds since epoch. Returns null when it cannot be read.
+ */
+export function parseQuoteExpiryMs(
+  expiresAt: string | number | null | undefined,
+): number | null {
+  if (expiresAt === null || expiresAt === undefined) return null;
+  if (typeof expiresAt === "number") {
+    if (!Number.isFinite(expiresAt) || expiresAt <= 0) return null;
+    return expiresAt < 1e12
+      ? Math.round(expiresAt * 1000)
+      : Math.round(expiresAt);
+  }
+  const text = String(expiresAt).trim();
+  if (!text) return null;
+  if (/^\d+$/.test(text)) return parseQuoteExpiryMs(Number(text));
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function isQuoteExpired(
+  expiresAtMs: number | null,
+  nowMs: number,
+): boolean {
+  return expiresAtMs !== null && nowMs >= expiresAtMs;
+}
+
+/**
+ * "Quote expires: 3:05:09 PM" (local time), or "Quote expires: unknown" when
+ * the SDK did not return a readable expiry.
+ */
+export function formatQuoteExpiry(expiresAtMs: number | null): string {
+  if (expiresAtMs === null) return "Quote expires: unknown";
+  return "Quote expires: " + new Date(expiresAtMs).toLocaleTimeString();
+}
+
+/**
+ * Countdown text such as "Expires in 1:05", "Expires in 0:09", or "Expired".
+ */
+export function formatQuoteCountdown(
+  expiresAtMs: number | null,
+  nowMs: number,
+): string {
+  if (expiresAtMs === null) return "";
+  const remaining = Math.max(0, Math.ceil((expiresAtMs - nowMs) / 1000));
+  if (remaining <= 0) return "Expired";
+  const minutes = Math.floor(remaining / 60);
+  const seconds = remaining % 60;
+  return "Expires in " + minutes + ":" + String(seconds).padStart(2, "0");
+}
+
+/**
+ * Minimum the recipient should receive: estimatedOut reduced by the max
+ * slippage, rounded down in the asset's base units.
+ */
+export function minimumReceivedBaseUnits(
+  estimatedOut: bigint,
+  slippageBps: number,
+): bigint {
+  const bps = Number.isFinite(slippageBps)
+    ? Math.min(10000, Math.max(0, Math.round(slippageBps)))
+    : 0;
+  if (estimatedOut <= 0n) return 0n;
+  return (estimatedOut * BigInt(10000 - bps)) / 10000n;
 }
 
 export async function prepareCrossChainSend(options: {
@@ -399,6 +489,15 @@ export async function prepareCrossChainSend(options: {
   const serviceFeeAsset = m.serviceFeeAsset || ticker;
   const serviceFeeDecimals =
     m.serviceFeeAssetDecimals ?? options.route.decimals;
+  const providerSlippage =
+    m.providerContext && m.providerContext.type === "boltz"
+      ? m.providerContext.maxSlippageBps
+      : undefined;
+  const effectiveSlippageBps =
+    typeof providerSlippage === "number" && Number.isFinite(providerSlippage)
+      ? providerSlippage
+      : slippageBps;
+  const expiresAtMs = parseQuoteExpiryMs(m.expiresAt);
   const feeFormatted =
     m.serviceFeeAmount > 0n
       ? `${formatBaseUnits(m.serviceFeeAmount, serviceFeeDecimals)} ${serviceFeeAsset}`
@@ -416,8 +515,14 @@ export async function prepareCrossChainSend(options: {
     recipientReceivesFormatted: `${formatBaseUnits(m.estimatedOut, options.route.decimals)} ${ticker}`,
     feeFormatted,
     sourceTransferFeeSats: m.sourceTransferFeeSats ?? 0,
-    slippagePercent: `${(slippageBps / 100).toFixed(2)}%`,
+    slippagePercent: `${(effectiveSlippageBps / 100).toFixed(2)}%`,
+    slippageBps: effectiveSlippageBps,
+    minimumReceivedFormatted: `${formatBaseUnits(
+      minimumReceivedBaseUnits(m.estimatedOut, effectiveSlippageBps),
+      options.route.decimals,
+    )} ${ticker}`,
     expiresAt: m.expiresAt,
+    expiresAtMs,
     raw: prepareResponse,
   };
 }

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   extractConversionSummary,
   extractSparkTokenInfo,
+  formatConversionStatusLabel,
 } from "./paymentFormat";
 import { USDB_TOKEN_IDENTIFIER } from "./balances";
 
@@ -66,7 +67,7 @@ describe("extractConversionSummary", () => {
         ],
       },
     });
-    expect(summary?.status).toBe("completed");
+    expect(summary?.status).toBe("Completed");
     expect(summary?.summary).toBe("Converted 10,000 sats to 9.85 USDB");
     expect(summary?.feeLabel).toBe("25 sats");
     expect(summary?.needsRefund).toBe(false);
@@ -91,6 +92,27 @@ describe("extractConversionSummary", () => {
     });
     expect(summary?.summary).toContain("USDT on Tron (TRC20)");
     expect(summary?.summary).toContain("50 USDT");
+    expect(summary?.needsRefund).toBe(true);
+  });
+});
+
+describe("formatConversionStatusLabel", () => {
+  it("maps raw SDK statuses to plain English", () => {
+    expect(formatConversionStatusLabel("refundNeeded")).toBe("Refund needed");
+    expect(formatConversionStatusLabel("refund_needed")).toBe("Refund needed");
+    expect(formatConversionStatusLabel("REFUNDNEEDED")).toBe("Refund needed");
+    expect(formatConversionStatusLabel("refunded")).toBe("Refunded");
+    expect(formatConversionStatusLabel("failed")).toBe("Failed");
+    expect(formatConversionStatusLabel("pending")).toBe("Pending");
+    expect(formatConversionStatusLabel("completed")).toBe("Completed");
+    expect(formatConversionStatusLabel("")).toBe("Pending");
+  });
+
+  it("shows plain English status in conversion summaries", () => {
+    const summary = extractConversionSummary({
+      conversionDetails: { status: "refundNeeded", conversions: [] },
+    });
+    expect(summary?.status).toBe("Refund needed");
     expect(summary?.needsRefund).toBe(true);
   });
 });

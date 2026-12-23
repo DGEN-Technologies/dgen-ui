@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, onDestroy } from "svelte";
   import { page } from "$app/stores";
   import { goto } from "$app/navigation";
   import type * as sparkSdk from "@breeztech/breez-sdk-spark/web";
@@ -10,6 +10,9 @@
     executeCrossChainSend,
     refundPendingConversions,
     formatCrossChainAssetLabel,
+    isQuoteExpired,
+    formatQuoteExpiry,
+    formatQuoteCountdown,
     validateCrossChainAmount,
     routeKey,
     type PreparedCrossChainSend,
@@ -30,6 +33,15 @@
   let routes = $state<sparkSdk.CrossChainRoutePair[]>([]);
   let selectedRouteKey = $state("");
   let prepared = $state<PreparedCrossChainSend | null>(null);
+  let refundMessage = $state<string | null>(null);
+  let nowMs = $state(Date.now());
+  let clock: ReturnType<typeof setInterval> | null = null;
+
+  // Track the current time while the confirm screen is open so an expired
+  // quote disables Confirm without the user needing to refresh.
+  let quoteExpired = $derived(
+    prepared ? isQuoteExpired(prepared.expiresAtMs, nowMs) : false,
+  );
 
   let selectedRoute = $derived(
     routes.find((r) => routeKey(r) === selectedRouteKey) ?? routes[0] ?? null,
@@ -42,6 +54,9 @@
   );
 
   onMount(() => {
+    clock = setInterval(() => {
+      nowMs = Date.now();
+    }, 1000);
     const initialAddress = $page.url.searchParams.get("address");
     if (initialAddress) {
       address = initialAddress.trim();
@@ -51,10 +66,15 @@
     }
   });
 
+  onDestroy(() => {
+    if (clock) clearInterval(clock);
+    clock = null;
+  });
+
   async function inspectAddress() {
     const trimmed = address.trim();
     if (!trimmed) {
-      errorMsg = "Enter a Tron, Solana, Base, Arbitrum, or Ethereum address.";
+      errorMsg = "Enter an address on a supported external network.";
       return;
     }
     parsing = true;
@@ -91,6 +111,7 @@
         route: selectedRoute,
         amountStr,
       });
+      nowMs = Date.now();
     } catch (e) {
       const msg = (e as Error)?.message || "Could not get cross-chain quote";
       errorMsg = msg;
@@ -102,6 +123,11 @@
 
   async function confirmSend() {
     if (!prepared || sending) return;
+    nowMs = Date.now();
+    if (isQuoteExpired(prepared.expiresAtMs, nowMs)) {
+      errorMsg = "This quote has expired. Get a new quote to continue.";
+      return;
+    }
     sending = true;
     errorMsg = null;
     try {
@@ -121,16 +147,20 @@
   async function handleRefundCheck() {
     if (refunding || !$sparkAvailable) return;
     refunding = true;
+    refundMessage = null;
     try {
       const res = await refundPendingConversions();
       await refreshBalances();
       if (res.refunded > 0) {
-        success(`Refunded ${res.refunded} pending conversion(s).`);
+        refundMessage = `Refunded ${res.refunded} pending transfer(s).`;
+      } else if (res.failed > 0) {
+        refundMessage = `Could not refund ${res.failed} transfer(s) yet. Please try again shortly.`;
       } else {
-        success("No refundable pending conversions found.");
+        refundMessage = "No pending refunds found.";
       }
     } catch (e) {
-      fail((e as Error)?.message || "Could not check pending refunds");
+      refundMessage =
+        (e as Error)?.message || "Could not check pending refunds";
     } finally {
       refunding = false;
     }
@@ -158,8 +188,8 @@
       Send USDT or USDC
     </h1>
     <p class="text-xs sm:text-sm text-white/70">
-      Send to Tron (TRC20), Solana, Base, Arbitrum, or Ethereum. Fees and
-      slippage are shown upfront before you confirm.
+      Send to supported external networks. Pick the asset and network below.
+      Fees and slippage are shown upfront before you confirm.
     </p>
   </div>
 
@@ -301,9 +331,28 @@
               </div>
             {/if}
             <div class="flex justify-between gap-2">
+              <span class="text-white/60">Minimum recipient receives</span>
+              <span class="text-white/90" data-testid="cross-chain-send-minimum"
+                >{prepared.minimumReceivedFormatted}</span
+              >
+            </div>
+            <div class="flex justify-between gap-2">
               <span class="text-white/60">Max slippage</span>
               <span class="text-white/90">{prepared.slippagePercent}</span>
             </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-white/90" data-testid="cross-chain-send-expiry"
+                >{formatQuoteExpiry(prepared.expiresAtMs)}</span
+              >
+              <span
+                class={quoteExpired
+                  ? "text-red-300 font-semibold"
+                  : "text-white/90"}
+                data-testid="cross-chain-send-countdown"
+                >{formatQuoteCountdown(prepared.expiresAtMs, nowMs)}</span
+              >
+            </div>
+            <p class="text-white/60">Amount is estimated until delivery.</p>
             <div class="pt-1 border-t border-white/10">
               <span class="text-white/60 block mb-0.5">To address</span>
               <code class="text-xs break-all text-white/90"
@@ -311,6 +360,16 @@
               >
             </div>
           </div>
+
+          {#if quoteExpired}
+            <div
+              class="rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-xs text-red-200"
+              role="alert"
+              data-testid="cross-chain-send-expired"
+            >
+              This quote has expired. Get a new quote to continue.
+            </div>
+          {/if}
 
           <div class="flex gap-2">
             <button
@@ -321,20 +380,32 @@
             >
               Edit
             </button>
-            <button
-              type="button"
-              class="btn btn-success flex-1"
-              disabled={sending}
-              onclick={confirmSend}
-              data-testid="cross-chain-send-confirm"
-            >
-              {#if sending}
-                <span class="loading loading-spinner loading-xs"></span>
-                Sending...
-              {:else}
-                Confirm and send
-              {/if}
-            </button>
+            {#if quoteExpired}
+              <button
+                type="button"
+                class="btn btn-accent flex-1"
+                disabled={quoting}
+                onclick={getQuote}
+                data-testid="cross-chain-send-refresh-quote"
+              >
+                {quoting ? "Getting quote..." : "Get a new quote"}
+              </button>
+            {:else}
+              <button
+                type="button"
+                class="btn btn-success flex-1"
+                disabled={sending || quoteExpired}
+                onclick={confirmSend}
+                data-testid="cross-chain-send-confirm"
+              >
+                {#if sending}
+                  <span class="loading loading-spinner loading-xs"></span>
+                  Sending...
+                {:else}
+                  Confirm and send
+                {/if}
+              </button>
+            {/if}
           </div>
         </div>
       {/if}
@@ -345,16 +416,29 @@
           role="alert"
         >
           <p>{errorMsg}</p>
-          <button
-            type="button"
-            class="btn btn-xs btn-outline border-red-300/40 text-red-200"
-            disabled={refunding}
-            onclick={handleRefundCheck}
-          >
-            {refunding ? "Checking..." : "Check pending refunds"}
-          </button>
         </div>
       {/if}
     </div>
   {/if}
+
+  <div
+    class="glass rounded-2xl p-4 border border-white/15 text-xs text-white/75 space-y-2"
+    data-testid="cross-chain-send-refunds"
+  >
+    <p>Having trouble with a transfer? Check pending refunds</p>
+    <button
+      type="button"
+      class="btn btn-xs btn-outline border-white/30 text-white/90"
+      disabled={refunding || !$sparkAvailable}
+      onclick={handleRefundCheck}
+      data-testid="cross-chain-send-refunds-btn"
+    >
+      {refunding ? "Checking..." : "Check pending refunds"}
+    </button>
+    {#if refundMessage}
+      <p role="status" data-testid="cross-chain-send-refunds-result">
+        {refundMessage}
+      </p>
+    {/if}
+  </div>
 </div>

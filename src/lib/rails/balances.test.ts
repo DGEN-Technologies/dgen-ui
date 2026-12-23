@@ -145,4 +145,79 @@ describe("summarizeMultiRailBalances", () => {
       }),
     ).toBe(true);
   });
+
+  describe("USDB conversion into the user's display currency", () => {
+    const usdb = (formatted: string) => ({
+      identifier: USDB_TOKEN_IDENTIFIER,
+      ticker: "USDB",
+      name: "USDB",
+      decimals: 6,
+      rawBalance: String(Math.round(Number(formatted) * 1_000_000)),
+      formattedBalance: formatted,
+    });
+
+    it("adds USDB 1:1 when the display currency is USD", () => {
+      const res = summarizeMultiRailBalances({
+        sparkSats: 50_000,
+        sparkTokens: [usdb("25.5")],
+        btcFiatRate: 100_000,
+        fiatCurrency: "USD",
+      });
+      expect(res.usdbIncludedInTotal).toBe(true);
+      expect(res.usdbInUserFiat).toBeCloseTo(25.5, 5);
+      expect(res.combinedSparkFiat).toBeCloseTo(75.5, 5);
+    });
+
+    it("converts USDB into CAD using BTC/CAD and BTC/USD rates", () => {
+      // 0.0005 BTC at 140,000 CAD/BTC = 70 CAD. 10 USDB = 10 USD.
+      // 10 * (140,000 / 100,000) = 14 CAD. Total 84 CAD.
+      const res = summarizeMultiRailBalances({
+        sparkSats: 50_000,
+        sparkTokens: [usdb("10")],
+        btcFiatRate: 140_000,
+        btcUsdRate: 100_000,
+        fiatCurrency: "CAD",
+      });
+      expect(res.btcFiatValue).toBeCloseTo(70, 5);
+      expect(res.usdbInUserFiat).toBeCloseTo(14, 5);
+      expect(res.usdbIncludedInTotal).toBe(true);
+      expect(res.combinedSparkFiat).toBeCloseTo(84, 5);
+    });
+
+    it("converts USDB into EUR using BTC/EUR and BTC/USD rates", () => {
+      const res = summarizeMultiRailBalances({
+        sparkSats: 100_000,
+        sparkTokens: [usdb("20")],
+        btcFiatRate: 90_000,
+        btcUsdRate: 100_000,
+        fiatCurrency: "eur",
+      });
+      expect(res.usdbInUserFiat).toBeCloseTo(18, 5);
+      expect(res.combinedSparkFiat).toBeCloseTo(108, 5);
+    });
+
+    it("keeps USDB out of a non-USD total when the USD rate is missing", () => {
+      const res = summarizeMultiRailBalances({
+        sparkSats: 50_000,
+        sparkTokens: [usdb("10")],
+        btcFiatRate: 140_000,
+        fiatCurrency: "CAD",
+      });
+      expect(res.usdb?.amountUsd).toBeCloseTo(10, 5);
+      expect(res.usdbInUserFiat).toBeNull();
+      expect(res.usdbIncludedInTotal).toBe(false);
+      expect(res.combinedSparkFiat).toBeCloseTo(70, 5);
+    });
+
+    it("keeps USDB out of a non-USD total when the user currency rate is missing", () => {
+      const res = summarizeMultiRailBalances({
+        sparkSats: 50_000,
+        sparkTokens: [usdb("10")],
+        btcUsdRate: 100_000,
+        fiatCurrency: "CAD",
+      });
+      expect(res.usdbIncludedInTotal).toBe(false);
+      expect(res.combinedSparkFiat).toBe(0);
+    });
+  });
 });

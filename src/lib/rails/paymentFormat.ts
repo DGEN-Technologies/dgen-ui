@@ -26,6 +26,39 @@ export interface SparkConversionSummary {
 
 type AnyRec = Record<string, any>;
 
+/**
+ * Plain English label for a conversion status. Accepts camelCase, lowercase,
+ * snake_case, or spaced variants, and falls back to the raw value.
+ */
+export function formatConversionStatusLabel(status: unknown): string {
+  const raw = String(status ?? "").trim();
+  if (!raw) return "Pending";
+  const key = raw.toLowerCase().replace(/[\s_-]+/g, "");
+  switch (key) {
+    case "pending":
+      return "Pending";
+    case "completed":
+    case "complete":
+      return "Completed";
+    case "failed":
+      return "Failed";
+    case "refundneeded":
+      return "Refund needed";
+    case "refunded":
+      return "Refunded";
+    default:
+      return raw;
+  }
+}
+
+function isRefundNeeded(status: unknown): boolean {
+  return (
+    String(status ?? "")
+      .toLowerCase()
+      .replace(/[\s_-]+/g, "") === "refundneeded"
+  );
+}
+
 function toBigIntSafe(value: unknown): bigint | null {
   try {
     if (typeof value === "bigint") return value;
@@ -112,7 +145,9 @@ export function extractConversionSummary(
   const cd = p.conversionDetails as AnyRec | undefined;
   if (cd && typeof cd === "object") {
     const first = Array.isArray(cd.conversions) ? cd.conversions[0] : undefined;
-    const status = String(cd.status ?? first?.status ?? "pending");
+    const status = formatConversionStatusLabel(
+      cd.status ?? first?.status ?? "pending",
+    );
     const fromLabel = formatConversionSide(first?.from);
     const toLabel = formatConversionSide(first?.to);
     const summary =
@@ -139,13 +174,13 @@ export function extractConversionSummary(
       toLabel,
       summary,
       feeLabel,
-      needsRefund: status === "refundNeeded",
+      needsRefund: isRefundNeeded(status),
     };
   }
 
   const info = p.details?.conversionInfo as AnyRec | undefined;
   if (info && typeof info === "object") {
-    const status = String(info.status ?? "pending");
+    const status = formatConversionStatusLabel(info.status ?? "pending");
     const provider = typeof info.type === "string" ? info.type : undefined;
     if (info.type === "orchestra" || info.type === "boltz") {
       const asset = String(info.asset ?? "Stablecoin").toUpperCase();
@@ -165,7 +200,7 @@ export function extractConversionSummary(
         fromLabel: "Spark",
         toLabel: `${outText} (${label})`,
         summary: `Cross-chain ${label}: ${outText}`,
-        needsRefund: status === "refundNeeded",
+        needsRefund: isRefundNeeded(status),
         externalTxHash:
           typeof info.externalTxHash === "string"
             ? info.externalTxHash
@@ -181,7 +216,7 @@ export function extractConversionSummary(
       fromLabel: "BTC",
       toLabel: "USDB",
       summary: `Stable balance conversion (${status})`,
-      needsRefund: status === "refundNeeded",
+      needsRefund: isRefundNeeded(status),
     };
   }
 

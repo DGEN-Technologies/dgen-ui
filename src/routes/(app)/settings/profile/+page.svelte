@@ -110,6 +110,9 @@
 </script>
 
 <div class="space-y-2.5 md:space-y-4">
+  <!-- Opt-in USD Stable Balance (USDB) toggle and disclosures -->
+  <StableBalanceSettings />
+
   <!-- Username Field -->
   <div
     class="premium-card backdrop-blur-xl bg-white/5 border border-white/10 md:border-2 hover:border-purple-500/40 transition-all duration-500 animate-scaleIn"

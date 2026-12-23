@@ -54,7 +54,7 @@
     }
   });
 
-  let { subject, rate, user } = $derived(data);
+  let { subject, rate, usdRate, user } = $derived(data);
   let { locked } = $derived(user);
 
   // The backup banner stays until the user has passed the backup check
@@ -289,6 +289,7 @@
               <Account
                 {user}
                 {rate}
+                {usdRate}
                 {account}
                 last={i === accounts.length - 1}
                 bind:showBuyBitcoin
