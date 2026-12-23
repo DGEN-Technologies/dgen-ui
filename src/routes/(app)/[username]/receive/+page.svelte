@@ -872,7 +872,6 @@
               hash = "";
               id = undefined;
             }}
-            style="transform: scale(0.7);"
           >
             <div
               class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-400 to-cyan-500 flex items-center justify-center"
@@ -914,7 +913,6 @@
               amount = undefined;
               setType(types.bitcoin);
             }}
-            style="transform: scale(0.7);"
           >
             <div
               class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center"
@@ -948,7 +946,6 @@
               hash = "";
               id = undefined;
             }}
-            style="transform: scale(0.7);"
           >
             <div
               class="w-8 h-8 rounded-lg bg-gradient-to-br from-yellow-300 to-amber-500 flex items-center justify-center"
@@ -970,7 +967,6 @@
             class:border-white={!showCrossChainReceive}
             class:border-opacity-20={!showCrossChainReceive}
             onclick={openCrossChain}
-            style="transform: scale(0.7);"
             data-testid="receive-cross-chain-pill"
           >
             <div
@@ -1998,5 +1994,30 @@
     .dg-receive-card-cross-chain {
       padding-top: 1rem;
     }
+  }
+
+  /* These buttons used an inline transform: scale(0.7), but a global rule
+     sets transform: none !important on hover. After a click the pointer
+     stays on the button, so the active Liquid button jumped to full size.
+     Use real sizes instead of a transform so every state is the same. */
+  .dg-deposit-btn {
+    padding: 0.5rem 0.7rem;
+    border-radius: 1rem;
+    gap: 0.4rem;
+  }
+  .dg-deposit-btn > div {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.4rem;
+  }
+  .dg-deposit-btn > div iconify-icon {
+    font-size: 14px;
+  }
+  .dg-deposit-btn > div img {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+  .dg-deposit-btn > span {
+    font-size: 0.75rem;
   }
 </style>

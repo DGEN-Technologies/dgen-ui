@@ -26,6 +26,11 @@
     loadCurrencies,
     quoteWithLimits,
     formatSwapLimit,
+    quoteProblem,
+    rateLine,
+    destinationNoun,
+    isLightningAddress,
+    isLightningCoin,
     readError,
     saveHistory,
     satsToBtc,
@@ -117,6 +122,9 @@
       (refund.trim()
         ? addressOk(refund, refundCoin)
         : !(chosen && chosen.needsRefund)),
+  );
+  const refundNeededHint = $derived(
+    !!refundCoin && !!chosen && chosen.needsRefund && !refund.trim(),
   );
   const balanceOk = $derived(
     mode !== "out" || amountSats <= Number($sparkBalance || 0),
@@ -220,21 +228,7 @@
         quotes = res.quotes;
         limits = res.limits;
       }
-      if (!usable(quotes, amountNum).length) {
-        const code = fromCoin.code;
-        if (limits && limits.min > 0 && amountNum < limits.min) {
-          quoteError = `Minimum swap amount is ${formatSwapLimit(limits.min, code, "up")}`;
-        } else if (limits && limits.max > 0 && amountNum > limits.max) {
-          quoteError = `Maximum swap amount is ${formatSwapLimit(limits.max, code, "down")}`;
-        } else if (limits) {
-          const minText = formatSwapLimit(limits.min, code, "up");
-          quoteError = limits.max
-            ? `Amount must be between ${minText} and ${formatSwapLimit(limits.max, code, "down")}`
-            : `Amount must be at least ${minText}`;
-        } else {
-          quoteError = "No rate available for this pair right now";
-        }
-      }
+      quoteError = quoteProblem(quotes, amountNum, limits, fromCoin.code);
     } catch (e) {
       if (seq !== quoteSeq) return;
       quotes = [];
@@ -689,11 +683,21 @@
               : ""}
           </div>
         {/if}
+        {#if chosen && fromCoin && toCoin}
+          <div class="text-xs opacity-70 mt-1" data-testid="swap-rate-line">
+            {rateLine(
+              chosen,
+              mode === "out" ? "btc" : fromCoin.code,
+              mode === "in" ? "btc" : toCoin.code,
+              amountNum,
+            )}
+          </div>
+        {/if}
         {#if hasFixed && !(chosen?.fixed && usable(quotes, amountNum)[0]?.fixed)}
           <label class="label cursor-pointer justify-start gap-2 mt-1 p-0">
             <input
               type="checkbox"
-              class="checkbox checkbox-xs"
+              class="checkbox checkbox-xs swap-switch"
               bind:checked={lockRate}
             />
             <span class="text-xs">Lock the rate (may give a little less)</span>
@@ -703,7 +707,7 @@
           <label class="label cursor-pointer justify-start gap-2 mt-1 p-0">
             <input
               type="checkbox"
-              class="checkbox checkbox-xs"
+              class="checkbox checkbox-xs swap-switch"
               data-testid="swap-private-toggle"
               bind:checked={privateRoute}
             />
@@ -732,8 +736,12 @@
             >{flavor === "card"
               ? "DGEN Card USDC (Solana) deposit address"
               : flavor === "private"
-                ? `Recipient's ${label(toCoin)} address`
-                : `Your ${label(toCoin)} address`}</label
+                ? isLightningCoin(toCoin)
+                  ? "Recipient's Lightning invoice (lnbc...)"
+                  : `Recipient's ${label(toCoin)} address`
+                : isLightningCoin(toCoin)
+                  ? "Your Lightning invoice (lnbc...)"
+                  : `Your ${label(toCoin)} address`}</label
           >
           <input
             id="swap-dest"
@@ -744,8 +752,22 @@
             bind:value={destination}
           />
           {#if destination && !destOk}
-            <div class="text-error text-xs">
-              This is not a valid {label(toCoin)} address
+            <div
+              class="text-error text-xs"
+              data-testid="swap-destination-error"
+            >
+              {#if isLightningCoin(toCoin)}
+                {isLightningAddress(destination)
+                  ? "Lightning Addresses (name@domain) are not supported here. Paste a Lightning invoice that starts with lnbc."
+                  : "Paste a Lightning invoice that starts with lnbc."}
+              {:else}
+                This is not a valid {label(toCoin)} address
+              {/if}
+            </div>
+          {:else if isLightningCoin(toCoin) && !destination}
+            <div class="text-xs opacity-60" data-testid="swap-destination-hint">
+              Paste a Lightning invoice from the receiving wallet. It starts
+              with lnbc. Lightning Addresses (name@domain) do not work here.
             </div>
           {/if}
           {#if flavor === "card"}
@@ -777,7 +799,9 @@
       {#if mode !== "out" && fromCoin}
         <div class="glass rounded-2xl p-4 flex flex-col gap-2">
           <label class="text-xs opacity-70" for="swap-refund"
-            >Refund address for {label(fromCoin)}{chosen?.needsRefund
+            >{isLightningCoin(fromCoin)
+              ? "Refund Lightning invoice (lnbc...)"
+              : `Refund address for ${label(fromCoin)}`}{chosen?.needsRefund
               ? " (required)"
               : " (recommended)"}</label
           >
@@ -811,6 +835,16 @@
         </div>
       {/if}
 
+      {#if refundNeededHint}
+        <div
+          class="text-warning text-sm text-center"
+          role="status"
+          data-testid="swap-refund-hint"
+        >
+          Continue is off until you add the required refund address for
+          {label(fromCoin)} in the field above.
+        </div>
+      {/if}
       <button
         class="swap-primary btn bg-dgen-aqua text-black hover:bg-dgen-aqua/80 border-0 rounded-xl h-14 text-base font-bold mt-1"
         data-testid="swap-continue"
@@ -1047,5 +1081,51 @@
     color: rgba(6, 20, 18, 0.85) !important;
     opacity: 1 !important;
     border-color: transparent !important;
+  }
+
+  /* "Lock the rate" and "Private route" are checkboxes drawn as small
+     switches. In the off state the thumb and border were nearly invisible
+     on the dark card, so draw a clear track, border and light thumb. */
+  .swap-switch {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 2rem;
+    height: 1.125rem;
+    min-height: 0;
+    min-width: 0;
+    border-radius: 9999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
+    background-color: rgba(255, 255, 255, 0.14);
+    position: relative;
+    flex: 0 0 auto;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  .swap-switch::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 9999px;
+    background-color: #f4f7fb;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    transform: translateY(-50%);
+    transition: left 0.15s;
+  }
+  .swap-switch:checked {
+    background-color: #74ebd5;
+    border-color: #74ebd5;
+  }
+  .swap-switch:checked::before {
+    left: calc(100% - 0.75rem - 2px);
+    background-color: #06201b;
+  }
+  .swap-switch:focus-visible {
+    outline: 2px solid #74ebd5;
+    outline-offset: 2px;
   }
 </style>

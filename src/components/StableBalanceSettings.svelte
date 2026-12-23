@@ -330,3 +330,19 @@
     </button>
   </div>
 </div>
+
+<style>
+  /* Off state: keep the thumb and border clearly visible on dark cards. */
+  .toggle {
+    border-color: rgba(255, 255, 255, 0.55);
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #f4f7fb;
+    --tglbg: rgba(255, 255, 255, 0.14);
+  }
+  .toggle:checked {
+    color: #06201b;
+  }
+  .toggle:disabled {
+    opacity: 0.6;
+  }
+</style>
