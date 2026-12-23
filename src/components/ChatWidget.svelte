@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { page } from "$app/stores";
+  import { isChatHiddenPath } from "$lib/chatVisibility";
   import { renderSafeMarkdown } from "$lib/safeMarkdown";
   import {
     chatErrorCodeForStatus,
@@ -32,16 +33,7 @@
 
   let { apiBase, userId }: Props = $props();
 
-  const formPath = $derived(
-    /^\/(login|register|forgot|docs)(\/|$)/.test($page.url.pathname) ||
-      $page.url.pathname.startsWith("/settings") ||
-      // Send and payment flows: on phones the launcher covered the keypad
-      // backspace, Prepare Payment, Cancel, the address box and history rows.
-      /^\/(send|payments|payment)(\/|$)/.test($page.url.pathname) ||
-      // Receive: on phones the launcher covered the Add amount card and the
-      // corner of the QR code.
-      /^\/[^/]+\/receive(\/|$)/.test($page.url.pathname),
-  );
+  const formPath = $derived(isChatHiddenPath($page.url.pathname));
 
   // Landing page: on short phones the launcher moves up to the right side,
   // because its usual bottom corner covers Create Account or Sign In.

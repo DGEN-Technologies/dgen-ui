@@ -1,0 +1,307 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import type * as sparkSdk from "@breeztech/breez-sdk-spark/web";
+  import Qr from "$comp/Qr.svelte";
+  import {
+    listCrossChainReceiveRoutes,
+    createCrossChainReceiveQuote,
+    formatCrossChainAssetLabel,
+    formatCrossChainNetworkLabel,
+    validateCrossChainAmount,
+    routeKey,
+    type CrossChainReceiveQuote,
+  } from "$lib/rails";
+  import { sparkAvailable, stableBalanceEnabled } from "$lib/stores/rails";
+  import { copy, success, fail } from "$lib/utils";
+
+  let loadingRoutes = $state(true);
+  let routes = $state<sparkSdk.CrossChainRoutePair[]>([]);
+  let selectedRouteKey = $state("");
+  let amountStr = $state("25");
+  let destination = $state<"bitcoin" | "usdb">("usdb");
+  let creating = $state(false);
+  let routeError = $state<string | null>(null);
+  let quote = $state<CrossChainReceiveQuote | null>(null);
+
+  let selectedRoute = $derived(
+    routes.find((r) => routeKey(r) === selectedRouteKey) ?? routes[0] ?? null,
+  );
+
+  let amountValidation = $derived(
+    selectedRoute
+      ? validateCrossChainAmount(amountStr, selectedRoute)
+      : { ok: false, error: "Select a network first" },
+  );
+
+  onMount(async () => {
+    destination = $stableBalanceEnabled ? "usdb" : "bitcoin";
+    await loadRoutes();
+  });
+
+  async function loadRoutes() {
+    loadingRoutes = true;
+    routeError = null;
+    try {
+      routes = await listCrossChainReceiveRoutes();
+      if (routes.length > 0 && !selectedRouteKey) {
+        selectedRouteKey = routeKey(routes[0]);
+      }
+      if (routes.length === 0) {
+        routeError =
+          "No cross-chain USDT or USDC receive routes are available right now.";
+      }
+    } catch (e) {
+      routeError =
+        (e as Error)?.message || "Could not load supported stablecoin networks";
+    } finally {
+      loadingRoutes = false;
+    }
+  }
+
+  async function handleGenerateQuote() {
+    if (!selectedRoute || !amountValidation.ok || creating) return;
+    creating = true;
+    routeError = null;
+    try {
+      quote = await createCrossChainReceiveQuote({
+        route: selectedRoute,
+        amountStr,
+        destination,
+      });
+    } catch (e) {
+      const msg =
+        (e as Error)?.message || "Could not create deposit address and quote";
+      routeError = msg;
+      fail(msg);
+    } finally {
+      creating = false;
+    }
+  }
+
+  function resetQuote() {
+    quote = null;
+    routeError = null;
+  }
+
+  async function copyAddress() {
+    if (!quote?.depositAddress) return;
+    await copy(quote.depositAddress);
+    success("Deposit address copied");
+  }
+</script>
+
+<div
+  class="glass rounded-2xl p-4 sm:p-5 border border-emerald-400/30 space-y-4 text-left"
+  data-testid="cross-chain-receive"
+>
+  <div class="flex items-start justify-between gap-2">
+    <div>
+      <h2 class="text-lg font-bold text-white flex items-center gap-2">
+        <iconify-icon icon="ph:globe-bold" width="20" class="text-emerald-400"
+        ></iconify-icon>
+        Receive USDT or USDC
+      </h2>
+      <p class="text-xs text-white/70 mt-1">
+        Receive from external networks (Tron TRC20, Solana, Base, Arbitrum, or
+        Ethereum). Separate from USDT on Liquid.
+      </p>
+    </div>
+  </div>
+
+  {#if !$sparkAvailable}
+    <p class="text-sm text-amber-300">
+      Spark wallet is still connecting. Please wait a moment.
+    </p>
+  {:else if loadingRoutes}
+    <div
+      class="flex items-center justify-center py-6 gap-2 text-sm text-white/70"
+    >
+      <span class="loading loading-spinner loading-sm"></span>
+      Loading supported networks...
+    </div>
+  {:else if quote}
+    <div class="space-y-4" data-testid="cross-chain-receive-quote">
+      <div
+        class="rounded-xl bg-amber-500/15 border border-amber-400/40 p-3 text-xs text-amber-200"
+      >
+        Send only <strong>{quote.assetLabel}</strong> to this address. Sending a
+        different coin or network may lose your funds.
+      </div>
+
+      <div
+        class="flex justify-center bg-white rounded-2xl p-3 max-w-[240px] mx-auto"
+      >
+        <Qr text={quote.depositAddress} />
+      </div>
+
+      <div class="space-y-1.5">
+        <p class="text-xs text-white/60">
+          Deposit address ({quote.networkLabel})
+        </p>
+        <div class="flex items-center gap-2">
+          <code
+            class="flex-1 text-xs bg-black/40 border border-white/15 rounded-xl p-2.5 break-all text-white/95"
+            >{quote.depositAddress}</code
+          >
+          <button
+            type="button"
+            class="btn btn-sm btn-accent"
+            onclick={copyAddress}
+          >
+            Copy
+          </button>
+        </div>
+      </div>
+
+      <div
+        class="rounded-xl bg-black/30 border border-white/10 p-3 text-xs space-y-1.5"
+      >
+        <div class="flex justify-between gap-2">
+          <span class="text-white/60">Send exact amount</span>
+          <span class="font-bold text-white"
+            >{quote.depositAmountFormatted}</span
+          >
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-white/60">You receive (estimated)</span>
+          <span class="font-bold text-emerald-400"
+            >{quote.expectedReceivedFormatted}</span
+          >
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-white/60">Credit to</span>
+          <span class="text-white/90">{quote.destinationAsset}</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-white/60">Service fee</span>
+          <span class="text-white/90">{quote.serviceFeeFormatted}</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-white/60">Max slippage</span>
+          <span class="text-white/90">{quote.slippagePercent}</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-white/60">Quote expires</span>
+          <span class="text-white/90">
+            {new Date(quote.expiresAt * 1000).toLocaleTimeString()}
+          </span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-outline w-full btn-sm"
+        onclick={resetQuote}
+      >
+        New quote or network
+      </button>
+    </div>
+  {:else}
+    {#if routeError}
+      <div
+        class="rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-xs text-red-200 space-y-2"
+      >
+        <p>{routeError}</p>
+        <button
+          type="button"
+          class="btn btn-xs btn-outline"
+          onclick={loadRoutes}
+        >
+          Retry
+        </button>
+      </div>
+    {/if}
+
+    {#if routes.length > 0}
+      <div class="space-y-3">
+        <div>
+          <label
+            for="cc-receive-route"
+            class="block text-xs font-semibold text-white/75 mb-1.5"
+          >
+            Asset and network
+          </label>
+          <select
+            id="cc-receive-route"
+            class="select select-bordered w-full bg-black/40 border-white/20 text-white"
+            bind:value={selectedRouteKey}
+            data-testid="cross-chain-receive-network"
+          >
+            {#each routes as r (routeKey(r))}
+              <option value={routeKey(r)}>
+                {formatCrossChainAssetLabel(r.asset, r.chain)}
+              </option>
+            {/each}
+          </select>
+        </div>
+
+        <div>
+          <label
+            for="cc-receive-amount"
+            class="block text-xs font-semibold text-white/75 mb-1.5"
+          >
+            Amount ({selectedRoute?.asset.toUpperCase() || "USD"})
+          </label>
+          <input
+            id="cc-receive-amount"
+            type="text"
+            inputmode="decimal"
+            class="input input-bordered w-full bg-black/40 border-white/20 text-white"
+            bind:value={amountStr}
+            placeholder="25.00"
+            data-testid="cross-chain-receive-amount"
+          />
+          {#if !amountValidation.ok && amountValidation.error}
+            <p class="text-xs text-amber-300 mt-1">{amountValidation.error}</p>
+          {/if}
+        </div>
+
+        <div>
+          <span class="block text-xs font-semibold text-white/75 mb-1.5">
+            Receive into
+          </span>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              class="btn btn-sm {destination === 'usdb'
+                ? 'btn-success'
+                : 'btn-outline border-white/20 text-white/80'}"
+              onclick={() => (destination = "usdb")}
+            >
+              USD balance (USDB)
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm {destination === 'bitcoin'
+                ? 'btn-warning'
+                : 'btn-outline border-white/20 text-white/80'}"
+              onclick={() => (destination = "bitcoin")}
+            >
+              Bitcoin (BTC)
+            </button>
+          </div>
+        </div>
+
+        <p class="text-xs text-white/60">
+          Fees and slippage (capped at 0.50%) are shown upfront on the next
+          screen before you send any funds.
+        </p>
+
+        <button
+          type="button"
+          class="btn btn-accent w-full"
+          disabled={!amountValidation.ok || creating}
+          onclick={handleGenerateQuote}
+          data-testid="cross-chain-receive-submit"
+        >
+          {#if creating}
+            <span class="loading loading-spinner loading-xs"></span>
+            Getting quote...
+          {:else}
+            Get deposit address and quote
+          {/if}
+        </button>
+      </div>
+    {/if}
+  {/if}
+</div>

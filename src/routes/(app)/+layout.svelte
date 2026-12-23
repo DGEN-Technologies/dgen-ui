@@ -54,6 +54,7 @@
     setRailState,
     refreshBalances,
     setUnclaimedDeposits,
+    setStableBalanceConversionError,
     railState,
   } from "$lib/stores/rails";
   import { notifyPaymentReceived } from "$lib/stores/paymentEvents";
@@ -389,6 +390,21 @@
           railsUnsubscribe = await subscribeRails((event) => {
             if (event.type === "depositsNeedClaim") {
               setUnclaimedDeposits(event.count);
+              return;
+            }
+            if (event.type === "stableBalanceConversionFailed") {
+              const retryNote = event.retryInSecs
+                ? ` Retrying in about ${event.retryInSecs}s.`
+                : "";
+              const message = `USD Stable Balance conversion could not complete: ${event.error}.${retryNote}`;
+              setStableBalanceConversionError(message);
+              warning(message);
+              void refreshAndBroadcast();
+              return;
+            }
+            if (event.type === "paymentUpdated") {
+              void refreshAndBroadcast();
+              void transactions.refresh();
               return;
             }
             if (event.type === "balanceChanged" || event.type === "synced") {

@@ -257,7 +257,11 @@
           break;
         case "token":
           paymentIcon = "liquid";
-          paymentTypeLabel = "Token";
+          paymentTypeLabel =
+            payment.tokenInfo?.ticker === "USDB"
+              ? "USD balance (USDB)"
+              : payment.tokenInfo?.ticker || "Spark Token";
+          assetType = "spark_token";
           break;
         default:
           paymentIcon = "lightning";
@@ -363,11 +367,19 @@
 
     // For USDT, format amount differently
     let displayValue, fiatValue;
-    if (assetType === "usdt") {
+    if (assetType === "spark_token" && payment.tokenInfo) {
+      const tok = payment.tokenInfo;
+      displayValue = `${tok.formattedAmount} ${tok.ticker}`;
+      const numeric = Number(tok.formattedAmount);
+      fiatValue =
+        tok.ticker === "USDB" && Number.isFinite(numeric)
+          ? `${numeric.toFixed(2)}`
+          : displayValue;
+    } else if (assetType === "usdt") {
       // USDT amounts are in smallest unit (like sats), divide by 10^8
       const usdtAmount = Math.abs(amount) / 100000000;
       displayValue = `${usdtAmount.toFixed(2)} USDT`;
-      fiatValue = `$${usdtAmount.toFixed(2)}`; // USDT is pegged to USD
+      fiatValue = `${usdtAmount.toFixed(2)}`; // USDT is pegged to USD
     } else {
       // Store both BTC and sats formatted values for flexible display
       const btcValue = btc(Math.abs(amount));

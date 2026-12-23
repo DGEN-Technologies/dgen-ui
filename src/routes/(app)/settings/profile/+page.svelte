@@ -6,6 +6,7 @@
   import PasswordInput from "$comp/PasswordInput.svelte";
   import Qr from "$comp/Qr.svelte";
   import ImageCropModal from "$comp/ImageCropModal.svelte";
+  import StableBalanceSettings from "$comp/StableBalanceSettings.svelte";
   import { cropSourceUrl } from "$lib/imageCrop";
   import { PUBLIC_DGEN_URL } from "$env/static/public";
 
