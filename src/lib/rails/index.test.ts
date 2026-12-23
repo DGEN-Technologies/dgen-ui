@@ -53,6 +53,23 @@ describe("createReceiveRequest", () => {
     });
   });
 
+  it("uses an empty memo when no Lightning description is given", async () => {
+    receivePayment.mockResolvedValue({
+      paymentRequest: "lnbc1testinvoice",
+      fee: 0,
+    });
+
+    await createReceiveRequest("lightning");
+
+    expect(receivePayment).toHaveBeenCalledWith({
+      paymentMethod: {
+        type: "bolt11Invoice",
+        description: { type: "memo", memo: "" },
+        amountSats: undefined,
+      },
+    });
+  });
+
   it("does not rotate Lightning invoices or the Lightning address", async () => {
     receivePayment.mockResolvedValue({
       paymentRequest: "lnbc1testinvoice",
@@ -67,7 +84,7 @@ describe("createReceiveRequest", () => {
     expect(receivePayment).toHaveBeenCalledWith({
       paymentMethod: {
         type: "bolt11Invoice",
-        description: "coffee",
+        description: { type: "memo", memo: "coffee" },
         amountSats: 1000,
       },
     });

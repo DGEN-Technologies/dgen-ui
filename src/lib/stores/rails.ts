@@ -1,6 +1,11 @@
 import { writable, derived, get } from "svelte/store";
 import { adapters } from "$lib/rails";
-import type { Rail, RailBalance, RailConnectionState } from "$lib/rails/types";
+import type {
+  Rail,
+  RailBalance,
+  RailConnectionState,
+  SparkTokenBalance,
+} from "$lib/rails/types";
 import { sdkLogger } from "$lib/logger";
 
 interface RailSlice {
@@ -9,6 +14,8 @@ interface RailSlice {
   /** Reuses RailBalance's element type so the two cannot drift. The field
    *  is balanceSat, not balance — the SDK's `balance` is not a sats figure. */
   assets: NonNullable<RailBalance["assets"]>;
+  /** Spark only: non-zero Spark token balances. Empty on Liquid. */
+  tokens: SparkTokenBalance[];
 }
 
 interface RailsState {
@@ -18,8 +25,8 @@ interface RailsState {
 }
 
 const initial: RailsState = {
-  spark: { state: "connecting", balanceSat: 0, assets: [] },
-  liquid: { state: "connecting", balanceSat: 0, assets: [] },
+  spark: { state: "connecting", balanceSat: 0, assets: [], tokens: [] },
+  liquid: { state: "connecting", balanceSat: 0, assets: [], tokens: [] },
   unclaimedDeposits: 0,
 };
 
@@ -62,6 +69,7 @@ export async function refreshBalances(): Promise<void> {
           state: "connected",
           balanceSat: balance.balanceSat,
           assets: balance.assets ?? [],
+          tokens: balance.tokens ?? [],
         },
       }));
     } catch (error) {
@@ -73,6 +81,7 @@ export async function refreshBalances(): Promise<void> {
 export const sparkBalance = derived(railState, ($s) => $s.spark.balanceSat);
 export const liquidBalance = derived(railState, ($s) => $s.liquid.balanceSat);
 export const liquidAssets = derived(railState, ($s) => $s.liquid.assets);
+export const sparkTokenBalances = derived(railState, ($s) => $s.spark.tokens);
 export const sparkAvailable = derived(
   railState,
   ($s) => $s.spark.state === "connected",
