@@ -51,7 +51,7 @@
       time: "",
       description: "Buy Bitcoin and explore more features as you learn.",
       mobileDescription: "Buy Bitcoin and explore more features.",
-      icon: "ph:trending-up-bold",
+      icon: "ph:trend-up-bold",
       action: "Explore advanced features",
       visual: "📈",
     },

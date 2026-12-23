@@ -13,6 +13,15 @@
  * - "any":  any coin to any coin, both sides outside the wallet.
  */
 import { get as httpGet, post as httpPost } from "$lib/utils";
+import { swapAddressOk } from "$lib/swapAddress";
+
+export {
+  destinationNoun,
+  isLightningAddress,
+  isLightningCoin,
+  isLightningInvoice,
+  isLiquidAddress,
+} from "$lib/swapAddress";
 
 export type SwapMode = "out" | "in" | "any";
 
@@ -249,16 +258,9 @@ export const satsToBtc = (sats: number) => Number((sats / 1e8).toFixed(8));
 /** Same check the server does, so mistakes show before a round trip. */
 export function addressOk(
   address: string,
-  c?: Pick<SwapCurrency, "validationRegexp">,
+  c?: Pick<SwapCurrency, "validationRegexp" | "code" | "network">,
 ) {
-  const a = address.trim();
-  if (!a || a.length > 600 || /\s/.test(a)) return false;
-  if (!c?.validationRegexp) return true;
-  try {
-    return new RegExp(c.validationRegexp).test(a);
-  } catch {
-    return true;
-  }
+  return swapAddressOk(address, c);
 }
 
 export function normalizeNetworkName(
@@ -355,6 +357,57 @@ export async function quote(
 /** Quotes the amount fits, best first. */
 export const usable = (quotes: SwapQuote[], amount: number) =>
   quotes.filter((q) => amount >= q.min && (q.max === 0 || amount <= q.max));
+
+/**
+ * Message to show when no quote fits the amount. Returns "" when a quote
+ * fits. Below the minimum it names the minimum when the pair limits are
+ * known, otherwise it says the amount is below the minimum.
+ */
+export function quoteProblem(
+  quotes: SwapQuote[],
+  amount: number,
+  limits: { min: number; max: number } | null,
+  code: string,
+): string {
+  if (usable(quotes, amount).length) return "";
+  if (limits && limits.min > 0 && amount < limits.min) {
+    return `Minimum swap amount is ${formatSwapLimit(limits.min, code, "up")}`;
+  }
+  if (limits && limits.max > 0 && amount > limits.max) {
+    return `Maximum swap amount is ${formatSwapLimit(limits.max, code, "down")}`;
+  }
+  if (limits && limits.min > 0) {
+    const minText = formatSwapLimit(limits.min, code, "up");
+    return limits.max
+      ? `Amount must be between ${minText} and ${formatSwapLimit(limits.max, code, "down")}`
+      : `Amount must be at least ${minText}`;
+  }
+  if (quotes.length === 0 && !limits) {
+    return "No rate available for this pair right now. Try another coin or network, or try again later.";
+  }
+  return "Amount is below the minimum for this pair. Try a larger amount.";
+}
+
+/**
+ * Rate line for the chosen quote, for example "1 BTC = 794.31 SOL".
+ * The quote already includes the exchange partner fees.
+ */
+export function rateLine(
+  q: Pick<SwapQuote, "fromAmount" | "toAmount"> | null,
+  fromCode: string,
+  toCode: string,
+  amount: number,
+): string {
+  if (!q || !(q.toAmount > 0)) return "";
+  const from = q.fromAmount > 0 ? q.fromAmount : amount;
+  if (!(from > 0)) return "";
+  const r = q.toAmount / from;
+  const digits = r >= 1000 ? 2 : r >= 1 ? 4 : 8;
+  const text = Number(r.toFixed(digits)).toLocaleString("en-US", {
+    maximumFractionDigits: digits,
+  });
+  return `Rate: 1 ${fromCode.toUpperCase()} = ${text} ${toCode.toUpperCase()} (fees included)`;
+}
 
 /**
  * Pick the deposit route for paying out of the DGEN balance: Lightning when a
