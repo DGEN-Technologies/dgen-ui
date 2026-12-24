@@ -51,6 +51,7 @@ export const resolveLightningAddress = async (
 // Private SDK instance - not exposed outside this module
 let sdk: breezSdk.BindingLiquidSdk | null = null;
 let wasmInitialized = false;
+let wasmInitPromise: Promise<void> | null = null;
 let eventListeners: Map<string, string> = new Map(); // Track listener IDs
 let currentUserId: string | null = null;
 let isConnecting = false; // Prevent concurrent connections
@@ -200,24 +201,35 @@ async function getFromDB(db: IDBDatabase, key: string): Promise<string | null> {
   });
 }
 
-// Initialize WASM module once
+// Initialize WASM module once (deduplicated so background preload and connect share one load)
 export const initWasm = async (): Promise<void> => {
   if (wasmInitialized) {
     return;
   }
-
-  try {
-    await init();
-    wasmInitialized = true;
-
-    // Initialize Breez SDK logger
-    initBreezLogger();
-    sdkLogger.info("WASM module initialized successfully");
-  } catch (error) {
-    sdkLogger.error("Failed to initialize WASM module:", error);
-    throw error;
+  if (wasmInitPromise) {
+    return wasmInitPromise;
   }
+
+  wasmInitPromise = (async () => {
+    try {
+      await init();
+      wasmInitialized = true;
+
+      // Initialize Breez SDK logger
+      initBreezLogger();
+      sdkLogger.info("WASM module initialized successfully");
+    } catch (error) {
+      wasmInitPromise = null;
+      sdkLogger.error("Failed to initialize WASM module:", error);
+      throw error;
+    }
+  })();
+
+  return wasmInitPromise;
 };
+
+/** Preload and compile the Liquid WASM binary in the background (e.g. during PIN entry). */
+export const preloadLiquidWasm = (): Promise<void> => initWasm();
 
 // Check if SDK is connected
 export const isConnected = (): boolean => {

@@ -70,6 +70,12 @@ export async function lockWalletSession(
     } catch {
       // continue locking remaining layers
     }
+    try {
+      const railsMod = await import("$lib/stores/rails");
+      railsMod.resetRailState?.();
+    } catch {
+      // continue locking remaining layers
+    }
     markLocked();
   })().finally(() => {
     lockInFlight = null;

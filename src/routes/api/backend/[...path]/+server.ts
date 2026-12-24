@@ -50,6 +50,10 @@ async function handleRequest(
     const cfIp = request.headers.get("cf-connecting-ip");
     if (cfIp) headers["cf-connecting-ip"] = cfIp;
 
+    // Forward conditional cache validation header so 304 responses work through the proxy
+    const ifNoneMatch = request.headers.get("if-none-match");
+    if (ifNoneMatch) headers["if-none-match"] = ifNoneMatch;
+
     // Swaps: the provider needs the visitor's own IP (country checks). Only
     // sent on swap calls; the backend never uses it for access or limits.
     if (path.startsWith("swap/") && clientIp) {
@@ -117,30 +121,32 @@ async function handleRequest(
       });
     }
 
+    const outHeaders: Record<string, string> = {};
+    const cacheControl = response.headers.get("cache-control");
+    if (cacheControl) outHeaders["cache-control"] = cacheControl;
+    const etag = response.headers.get("etag");
+    if (etag) outHeaders["etag"] = etag;
+    const vary = response.headers.get("vary");
+    if (vary) outHeaders["vary"] = vary;
+
+    if (response.status === 204 || response.status === 304) {
+      return new Response(null, {
+        status: response.status,
+        headers: outHeaders,
+      });
+    }
+
     const responseText = await response.text();
 
     // Never log request or response bodies: they hold passwords and tokens.
 
-    // Try to parse as JSON, otherwise return as text
-    let responseData;
-    try {
-      responseData = JSON.parse(responseText);
-    } catch {
-      responseData = responseText;
-    }
+    outHeaders["content-type"] =
+      response.headers.get("content-type") || "application/json";
 
-    return new Response(
-      typeof responseData === "string"
-        ? responseData
-        : JSON.stringify(responseData),
-      {
-        status: response.status,
-        headers: {
-          "content-type":
-            response.headers.get("content-type") || "application/json",
-        },
-      },
-    );
+    return new Response(responseText, {
+      status: response.status,
+      headers: outHeaders,
+    });
   } catch (err) {
     console.error(`Backend proxy error for ${path}:`, err);
     throw error(500, `Backend request failed: ${err.message}`);

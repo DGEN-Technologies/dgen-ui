@@ -306,13 +306,55 @@ export function searchCurrencies(list: SwapCurrency[], q: string, limit = 60) {
     .slice(0, limit);
 }
 
+const CURRENCY_CACHE_KEY = "dgen_swap_currencies_v1";
+const CURRENCY_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function readSessionCurrencies(): SwapCurrency[] | null {
+  if (typeof sessionStorage === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(CURRENCY_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed.at !== "number" ||
+      Date.now() - parsed.at > CURRENCY_CACHE_TTL_MS ||
+      !Array.isArray(parsed.list)
+    ) {
+      return null;
+    }
+    return parsed.list;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCurrencies(list: SwapCurrency[]): void {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.setItem(
+      CURRENCY_CACHE_KEY,
+      JSON.stringify({ at: Date.now(), list }),
+    );
+  } catch {
+    // Ignore storage quota errors.
+  }
+}
+
 let currencyPromise: Promise<SwapCurrency[]> | null = null;
 export function loadCurrencies(): Promise<SwapCurrency[]> {
   if (!currencyPromise) {
+    const cached = readSessionCurrencies();
+    if (cached && cached.length > 0) {
+      currencyPromise = Promise.resolve(cached);
+      return currencyPromise;
+    }
     currencyPromise = httpGet("/swap/currencies")
       .then((list) => {
         if (!Array.isArray(list)) throw new Error(readError(list));
-        return sortCurrencies(list.map(normalizeCurrency));
+        const sorted = sortCurrencies(list.map(normalizeCurrency));
+        writeSessionCurrencies(sorted);
+        return sorted;
       })
       .catch((e) => {
         currencyPromise = null;
@@ -345,8 +387,18 @@ export async function quote(
     amount: String(amount),
     routingType,
   });
+  const startedAt =
+    typeof performance !== "undefined" ? performance.now() : Date.now();
   try {
     const res = await httpGet(`/swap/quote?${params}`);
+    const elapsed =
+      (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+      startedAt;
+    if (elapsed > 2500) {
+      void import("$lib/perf/rum")
+        .then((m) => m.reportRumMetric("swap_quote_slow", elapsed, "/swap"))
+        .catch(() => {});
+    }
     if (!Array.isArray(res)) throw new Error(readError(res));
     return res;
   } catch (e) {

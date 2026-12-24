@@ -12,6 +12,8 @@
     sparkRecoverableFundsSats,
     unclaimedDepositCount,
     stableBalanceConversionError,
+    sparkBalanceSynced,
+    showingCachedBalance,
   } from "$lib/stores/rails";
   import { summarizeMultiRailBalances } from "$lib/rails/balances";
   import {
@@ -44,7 +46,9 @@
   // already fetched. Same Liquid-gates-Spark mistake fixed in the layout and
   // PaymentsList; this was the third instance.
   let isWalletLoading = $derived(
-    !$walletStore?.didCompleteInitialSync && !$sparkAvailable,
+    !$walletStore?.didCompleteInitialSync &&
+      !$sparkAvailable &&
+      !$showingCachedBalance,
   );
   let currency = $derived(user?.currency || "USD");
   let unit = $state(currency); // Default to fiat currency display
@@ -242,6 +246,15 @@
             </span>
           {/if}
         </div>
+
+        {#if !isWalletLoading && $showingCachedBalance && !$sparkBalanceSynced}
+          <div
+            class="text-xs text-white/50 mb-2"
+            data-testid="balance-updating"
+          >
+            Updating...
+          </div>
+        {/if}
 
         {#if !isWalletLoading && !balanceUnavailable && usdbBalance && usdbBalance.amountUsd > 0}
           <div
