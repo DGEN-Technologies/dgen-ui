@@ -1,7 +1,6 @@
 // Matches the server minimum (dgen-server MIN_PASSWORD_LENGTH) so
 // people get friendly feedback before the server rejects a short password.
-// Note: as of December 2026 dgen-server still requires 10 characters.
-export const MIN_PASSWORD_LENGTH = 6;
+export const MIN_PASSWORD_LENGTH = 8;
 
 export const PASSWORD_TOO_SHORT_MESSAGE = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
 
@@ -23,7 +22,7 @@ const hasLetter = (value: string) => /[a-z]/i.test(value);
 const hasNumber = (value: string) => /[0-9]/.test(value);
 
 // Strong: 10+ characters with both letters and numbers.
-// Medium: allowed length (6+) and either 10+ characters or both letters and numbers.
+// Medium: allowed length (8+) and either 10+ characters or both letters and numbers.
 // Weak: everything else, including anything shorter than the minimum.
 export const getPasswordStrength = (
   password: unknown,

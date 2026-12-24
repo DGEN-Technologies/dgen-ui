@@ -155,7 +155,7 @@
       <PasswordStrength value={password} />
     {:else}
       <p class="text-xs text-secondary mt-2 px-1">
-        Leave blank to keep your current password, or use at least 6 characters.
+        Leave blank to keep your current password, or use at least 8 characters.
       </p>
     {/if}
   </div>

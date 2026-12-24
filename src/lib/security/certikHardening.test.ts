@@ -142,6 +142,9 @@ describe("H-3 bundled icons", () => {
       "logos",
       "mdi",
       "ph",
+      "lucide-lab",
+      "tabler",
+      "uiw",
     ]);
   });
 });
