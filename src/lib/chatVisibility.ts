@@ -14,9 +14,12 @@ export function isChatHiddenPath(pathname: string): boolean {
 
 /**
  * Routes where the chat widget is completely unmounted at every viewport,
- * including desktop (H-2): auth, settings, send, swap, and reset screens.
+ * including desktop (H-2): auth, settings, send, swap, reset, and forgot
+ * screens.
  */
 export function isChatHiddenOnAllViewports(pathname: string): boolean {
   if (!pathname) return false;
-  return /^\/(settings|send|swap|login|register|reset)(\/|$)/.test(pathname);
+  return /^\/(settings|send|swap|login|register|reset|forgot)(\/|$)/.test(
+    pathname,
+  );
 }
