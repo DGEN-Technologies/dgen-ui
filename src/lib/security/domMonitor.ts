@@ -4,8 +4,6 @@
  * Similar patterns were used in the MyAlgo wallet exploit
  */
 
-import { lockWallet } from "$lib/walletService";
-
 interface SecurityEvent {
   type: string;
   timestamp: number;
@@ -223,6 +221,7 @@ class DOMSecurityMonitor {
 
     // Lock wallet immediately
     try {
+      const { lockWallet } = await import("$lib/walletService");
       await lockWallet();
     } catch (error) {
       console.error("[Security Monitor] Failed to lock wallet:", error);

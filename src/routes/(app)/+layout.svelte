@@ -45,7 +45,7 @@
   import { needsTermsAcceptance } from "$lib/termsAcceptance";
   import { warning } from "$lib/utils";
   import { t, locale, loading } from "$lib/translations";
-  import { goto, afterNavigate, preloadData } from "$app/navigation";
+  import { goto, afterNavigate } from "$app/navigation";
   import { PUBLIC_DOMAIN } from "$env/static/public";
   import { lnAddressStore } from "$lib/stores/lightningAddress";
   import { walletStore, transactions } from "$lib/stores/wallet";
@@ -60,6 +60,8 @@
   import {
     setRailState,
     refreshBalances,
+    hydrateCachedBalance,
+    markSparkSynced,
     setUnclaimedDeposits,
     setStableBalanceConversionError,
     railState,
@@ -289,6 +291,12 @@
       }
 
       let mnemonic = stored.mnemonic;
+      const unlockStartedAt =
+        typeof performance !== "undefined" ? performance.now() : Date.now();
+
+      // Immediately hydrate this user's last-known balance snapshot (after PIN unlock)
+      // so Home renders the real balance right away instead of flashing $0.00.
+      hydrateCachedBalance(userId);
 
       // Initialize wallet with mnemonic
       await connectRails(mnemonic, userId);
@@ -300,7 +308,32 @@
         "liquid",
         adapters.liquid.isConnected() ? "connected" : "unavailable",
       );
-      await refreshBalances();
+      await refreshBalances({ userId });
+
+      const unlockElapsed =
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+        unlockStartedAt;
+      void import("$lib/perf/rum")
+        .then((m) => m.reportRumMetric("unlock_ms", unlockElapsed, "/"))
+        .catch(() => {});
+
+      // Eagerly request a synced Spark balance in the background so the live
+      // balance arrives immediately instead of waiting for a background poll.
+      if (adapters.spark.isConnected()) {
+        void refreshBalances({ ensureSynced: true, userId })
+          .then(() => {
+            const readyElapsed =
+              (typeof performance !== "undefined"
+                ? performance.now()
+                : Date.now()) - unlockStartedAt;
+            void import("$lib/perf/rum")
+              .then((m) =>
+                m.reportRumMetric("home_balance_ready", readyElapsed, "/"),
+              )
+              .catch(() => {});
+          })
+          .catch(() => {});
+      }
 
       // connectRails degrades the rails independently and throws only when
       // BOTH fail, so this must not abort on Liquid alone. It used to test
@@ -415,7 +448,9 @@
               return;
             }
             if (event.type === "balanceChanged" || event.type === "synced") {
-              void refreshAndBroadcast();
+              void refreshAndBroadcast().then(() => {
+                if (event.type === "synced") markSparkSynced(userId);
+              });
               if (event.type === "synced") scheduleReceiveCatchUp();
               return;
             }
@@ -691,12 +726,6 @@
   afterNavigate(() => {
     if (page?.url?.pathname) {
       document.cookie = `pathname=${page.url.pathname}; path=/; max-age=86400`;
-    }
-    if (user) {
-      preloadData(`/${user.username}`);
-      preloadData(`/${user.username}/receive`);
-      preloadData("/payments");
-      preloadData("/send");
     }
   });
 

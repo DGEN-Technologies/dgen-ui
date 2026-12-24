@@ -59,6 +59,21 @@
     # Server rendered pages get the same header from src/hooks.server.ts.
     X-Robots-Tag = "noindex, nofollow, noarchive, nosnippet, noimageindex, nocache"
 
+[[headers]]
+  for = "/favicon.ico.png"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, immutable"
+
+[[headers]]
+  for = "/favicon.ico"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, immutable"
+
+[[headers]]
+  for = "/favicon.svg"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, immutable"
+
 # Basic auth for password protection
 [context.production]
   environment = { NODE_ENV = "production" }
