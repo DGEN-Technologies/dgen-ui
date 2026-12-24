@@ -676,8 +676,10 @@
     top: 46px;
     right: 0;
     z-index: 70;
-    width: 272px;
-    max-width: calc(100vw - 16px);
+    /* Grow to fit the Lightning Address on one line, never past the screen. */
+    width: max-content;
+    min-width: 272px;
+    max-width: calc(100vw - 32px);
     padding: 10px 12px;
     border-radius: 16px;
     border: 1px solid rgba(255, 255, 255, 0.18);
@@ -701,11 +703,18 @@
     gap: 6px;
   }
   .dg-acct-addr {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     font-size: 13px;
     font-weight: 600;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    /* Very long addresses scroll sideways inside the card instead of
+       wrapping or pushing the card off the screen. */
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .dg-acct-addr::-webkit-scrollbar {
+    display: none;
   }
   .dg-acct-icon {
     flex: none;
