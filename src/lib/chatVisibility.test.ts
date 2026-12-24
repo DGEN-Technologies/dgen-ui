@@ -33,9 +33,16 @@ describe("isChatHiddenOnAllViewports", () => {
     expect(isChatHiddenOnAllViewports("/reset/abc123")).toBe(true);
   });
 
+  it("hides the chat launcher on /forgot at every viewport", () => {
+    expect(isChatHiddenOnAllViewports("/forgot")).toBe(true);
+    expect(isChatHiddenOnAllViewports("/forgot/reset")).toBe(true);
+    expect(isChatHiddenPath("/forgot")).toBe(true);
+    expect(isChatHiddenOnAllViewports("/forgotfoo")).toBe(false);
+  });
+
   it("does not hide the desktop launcher on other routes", () => {
     expect(isChatHiddenOnAllViewports("/")).toBe(false);
-    expect(isChatHiddenOnAllViewports("/login")).toBe(false);
+    expect(isChatHiddenOnAllViewports("/login")).toBe(true);
     expect(isChatHiddenOnAllViewports("/docs")).toBe(false);
     expect(isChatHiddenOnAllViewports("/resetfoo")).toBe(false);
     expect(isChatHiddenOnAllViewports("")).toBe(false);

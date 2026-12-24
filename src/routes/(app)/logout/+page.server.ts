@@ -1,5 +1,6 @@
 import { redirect } from "@sveltejs/kit";
 import { dev } from "$app/environment";
+import { env as publicEnv } from "$env/dynamic/public";
 
 // Use secure settings in production, relaxed settings in development
 const opts = {
@@ -12,6 +13,28 @@ const opts = {
 
 export async function load({ cookies, fetch }) {
   const lang = cookies.get("lang");
+  const token = cookies.get("token");
+  const apiBase = (publicEnv.PUBLIC_DGEN_URL || "").replace(/\/+$/, "");
+
+  // Best-effort server-side JWT revocation (H-4) before clearing local cookies.
+  if (token && apiBase) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3000);
+      await fetch(`${apiBase}/logout`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeout));
+    } catch {
+      // Proceed with local cookie clearing even if backend is unreachable.
+    }
+  }
+
   cookies.set("aid", "", opts);
   cookies.set("lang", "", opts);
   cookies.set("username", "", opts);

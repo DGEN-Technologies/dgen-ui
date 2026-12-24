@@ -755,10 +755,10 @@ export const disconnect = async (): Promise<void> => {
   }
 };
 
-// Lock wallet (clear session but keep mnemonic in secure storage)
+// Lock wallet (disconnect all rails, clear unlock secret and PIN, lock vault)
 export const lockWallet = async (): Promise<void> => {
-  await disconnect();
-  await secureStorage.lock();
+  const { lockWalletSession } = await import("$lib/security/sessionLock");
+  await lockWalletSession();
 };
 
 // Unlock wallet (restore session)
@@ -1217,7 +1217,9 @@ export const registerLightningAddress = async (
         let candidate = "";
         let tries = 0;
         do {
-          suffix = 10 + Math.floor(Math.random() * 991);
+          const randBuf = new Uint32Array(1);
+          crypto.getRandomValues(randBuf);
+          suffix = 10 + (randBuf[0] % 991);
           candidate = `${username}${suffix}`;
           tries += 1;
         } while (attemptedUsernames.has(candidate) && tries < 5);

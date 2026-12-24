@@ -36,7 +36,7 @@
     # Prevent MIME type sniffing
     X-Content-Type-Options = "nosniff"
     # Force HTTPS (only in production)
-    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains; preload"
     # Referrer policy
     Referrer-Policy = "no-referrer"
     # Permissions policy - disable unnecessary browser features.
@@ -46,13 +46,14 @@
     # while the browser setting still said "ask". (self) allows this origin
     # and nobody else. geolocation and microphone stay closed; nothing uses
     # them, and the QR scanner requests video only.
-    Permissions-Policy = "geolocation=(), microphone=(), camera=(self)"
+    Permissions-Policy = "geolocation=(), microphone=(), camera=(self), usb=(), bluetooth=(), hid=(), payment=()"
     # Cross-Origin policies for additional isolation.
     # NOT Cross-Origin-Embedder-Policy: require-corp. It demands that every
     # cross-origin resource opt in via CORP/COEP. Its only real benefit is
     # cross-origin isolation for SharedArrayBuffer, and neither Breez SDK uses
     # SAB, so it would only add risk of breaking third-party resources.
     Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Embedder-Policy = "credentialless"
     Cross-Origin-Resource-Policy = "same-origin"
     # Keep the wallet out of search engines and scrapers (static files).
     # Server rendered pages get the same header from src/hooks.server.ts.
