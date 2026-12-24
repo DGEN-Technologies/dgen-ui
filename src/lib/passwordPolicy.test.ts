@@ -9,17 +9,17 @@ import {
 } from "./passwordPolicy";
 
 describe("password length policy", () => {
-  it("requires at least 6 characters", () => {
-    expect(MIN_PASSWORD_LENGTH).toBe(6);
-    expect(isPasswordLongEnough("12345")).toBe(false);
-    expect(isPasswordLongEnough("123456")).toBe(true);
+  it("requires at least 8 characters", () => {
+    expect(MIN_PASSWORD_LENGTH).toBe(8);
+    expect(isPasswordLongEnough("1234567")).toBe(false);
+    expect(isPasswordLongEnough("12345678")).toBe(true);
     expect(isPasswordLongEnough("")).toBe(false);
     expect(isPasswordLongEnough(undefined)).toBe(false);
   });
 
   it("has a friendly message", () => {
     expect(PASSWORD_TOO_SHORT_MESSAGE).toBe(
-      "Password must be at least 6 characters.",
+      "Password must be at least 8 characters.",
     );
   });
 });
@@ -30,18 +30,21 @@ describe("password strength", () => {
     expect(getPasswordStrength(undefined)).toBeNull();
   });
 
-  it("is weak below the 6 character minimum", () => {
+  it("is weak below the 8 character minimum", () => {
     expect(getPasswordStrength("ab1")).toBe("weak");
     expect(getPasswordStrength("abc12")).toBe("weak");
+    expect(getPasswordStrength("abc123")).toBe("weak");
+    expect(getPasswordStrength("abcd123")).toBe("weak");
   });
 
-  it("is weak from 6 to 9 characters without letters and numbers", () => {
+  it("is weak from 8 to 9 characters without letters and numbers", () => {
     expect(getPasswordStrength("abcdef")).toBe("weak");
+    expect(getPasswordStrength("abcdefgh")).toBe("weak");
     expect(getPasswordStrength("123456789")).toBe("weak");
   });
 
-  it("is medium from 6 to 9 characters with letters and numbers", () => {
-    expect(getPasswordStrength("abc123")).toBe("medium");
+  it("is medium from 8 to 9 characters with letters and numbers", () => {
+    expect(getPasswordStrength("abcd1234")).toBe("medium");
     expect(getPasswordStrength("abcd12345")).toBe("medium");
   });
 
