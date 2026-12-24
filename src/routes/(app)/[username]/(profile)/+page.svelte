@@ -15,19 +15,14 @@
     syncBackupConfirmed,
   } from "$lib/backupStatus";
   import GetStartedCard from "$comp/GetStartedCard.svelte";
-  import { afterNavigate, preloadData } from "$app/navigation";
   import { page } from "$app/stores";
   import { walletInfo, walletBalance, transactions } from "$lib/stores/wallet";
+  import { sparkBalanceSynced } from "$lib/stores/rails";
 
   let { data } = $props();
 
   // Buy Bitcoin modal state
   let showBuyBitcoin = $state(false);
-
-  afterNavigate(() => {
-    if (user) preloadData(`/${user.username}/receive`);
-    preloadData("/send");
-  });
 
   // Refresh wallet data on mount to ensure latest balance
   onMount(async () => {
@@ -298,7 +293,7 @@
                   <GetStartedCard
                     userId={userKey}
                     username={user.username}
-                    balanceKnown={!!browserWalletInfo}
+                    balanceKnown={$sparkBalanceSynced}
                     balanceSat={balance || 0}
                     {backupConfirmed}
                     backupBannerVisible={showBackupBanner}

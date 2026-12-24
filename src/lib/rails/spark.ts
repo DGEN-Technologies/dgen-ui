@@ -12,6 +12,7 @@ import {
 
 let sdk: sparkSdk.BreezSdk | null = null;
 let wasmReady = false;
+let wasmInitPromise: Promise<void> | null = null;
 /**
  * Which user the live `sdk` belongs to.
  *
@@ -28,9 +29,23 @@ const STORAGE_DIR = "./spark_data";
 
 async function initWasm(): Promise<void> {
   if (wasmReady) return;
-  await init();
-  wasmReady = true;
-  sdkLogger.info("[rails/spark] wasm initialised");
+  if (!wasmInitPromise) {
+    wasmInitPromise = init()
+      .then(() => {
+        wasmReady = true;
+        sdkLogger.info("[rails/spark] wasm initialised");
+      })
+      .catch((err) => {
+        wasmInitPromise = null;
+        throw err;
+      });
+  }
+  return wasmInitPromise;
+}
+
+/** Preload and compile the Spark WASM binary in the background (e.g. during PIN entry). */
+export function preloadSparkWasm(): Promise<void> {
+  return initWasm();
 }
 
 /**
@@ -217,6 +232,38 @@ export function toRailPayment(payment: unknown): RailPayment {
   };
 }
 
+async function readSparkBalance(ensureSynced: boolean): Promise<RailBalance> {
+  if (!sdk) return { rail: "spark", balanceSat: 0 };
+  const info = await sdk.getInfo(ensureSynced ? { ensureSynced: true } : {});
+  // Token balances ride along on the same getInfo() call. A parsing
+  // problem must never hide the Bitcoin balance, so fall back to none.
+  let tokens: SparkTokenBalance[] = [];
+  try {
+    tokens = parseSparkTokenBalances(
+      (info as { tokenBalances?: unknown }).tokenBalances,
+    );
+  } catch (error) {
+    sdkLogger.warn("[rails/spark] token balance parse failed:", error);
+  }
+  const recoverableFundsSats = Number(
+    (info as { recoverableFundsSats?: number }).recoverableFundsSats ?? 0,
+  );
+  return {
+    rail: "spark",
+    balanceSat: Number(info.balanceSats ?? 0),
+    tokens,
+    recoverableFundsSats:
+      Number.isFinite(recoverableFundsSats) && recoverableFundsSats > 0
+        ? recoverableFundsSats
+        : 0,
+  };
+}
+
+/** Eagerly fetch Spark balance after ensuring an initial sync has completed. */
+export async function getSyncedSparkBalance(): Promise<RailBalance> {
+  return readSparkBalance(true);
+}
+
 export const sparkAdapter: RailAdapter = {
   rail: "spark",
 
@@ -275,30 +322,7 @@ export const sparkAdapter: RailAdapter = {
   },
 
   async getBalance(): Promise<RailBalance> {
-    if (!sdk) return { rail: "spark", balanceSat: 0 };
-    const info = await sdk.getInfo({});
-    // Token balances ride along on the same getInfo() call. A parsing
-    // problem must never hide the Bitcoin balance, so fall back to none.
-    let tokens: SparkTokenBalance[] = [];
-    try {
-      tokens = parseSparkTokenBalances(
-        (info as { tokenBalances?: unknown }).tokenBalances,
-      );
-    } catch (error) {
-      sdkLogger.warn("[rails/spark] token balance parse failed:", error);
-    }
-    const recoverableFundsSats = Number(
-      (info as { recoverableFundsSats?: number }).recoverableFundsSats ?? 0,
-    );
-    return {
-      rail: "spark",
-      balanceSat: Number(info.balanceSats ?? 0),
-      tokens,
-      recoverableFundsSats:
-        Number.isFinite(recoverableFundsSats) && recoverableFundsSats > 0
-          ? recoverableFundsSats
-          : 0,
-    };
+    return readSparkBalance(false);
   },
 
   async listPayments(limit = 100): Promise<RailPayment[]> {

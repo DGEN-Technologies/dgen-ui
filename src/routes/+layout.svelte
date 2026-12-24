@@ -87,15 +87,17 @@
 
     // Load chat widget only when the browser is idle for better performance.
     // This avoids arbitrary timing and reduces layout shift during first render.
+    const startIdleFeatures = () => {
+      showChatWidget = true;
+      void import("$lib/perf/rum")
+        .then((m) => m.initRumObserver())
+        .catch(() => {});
+    };
     if ("requestIdleCallback" in window) {
-      requestIdleCallback(() => {
-        showChatWidget = true;
-      });
+      requestIdleCallback(startIdleFeatures);
     } else {
       // Fallback for older browsers
-      setTimeout(() => {
-        showChatWidget = true;
-      }, 500);
+      setTimeout(startIdleFeatures, 500);
     }
 
     // Start security monitoring for suspicious DOM access

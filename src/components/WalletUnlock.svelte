@@ -12,7 +12,8 @@
    *
    * The PIN and the secret are never stored on the device.
    */
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount } from "svelte";
+  import { clearCachedBalance } from "$lib/perf/balanceCache";
   import { pin as pinStore } from "$lib/store";
 
   let {
@@ -58,6 +59,24 @@
       }
     }, 1000);
   };
+
+  onMount(() => {
+    // Preload and compile Spark + Liquid WASM while the user enters their PIN
+    // so cold-start downloads overlap typing instead of blocking post-PIN load.
+    const warmWasm = () => {
+      void import("$lib/rails/spark")
+        .then((m) => m.preloadSparkWasm?.())
+        .catch(() => {});
+      void import("$lib/walletService")
+        .then((m) => m.preloadLiquidWasm?.())
+        .catch(() => {});
+    };
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      window.requestIdleCallback(warmWasm, { timeout: 300 });
+    } else {
+      setTimeout(warmWasm, 50);
+    }
+  });
 
   onDestroy(() => tick && clearInterval(tick));
 
@@ -184,6 +203,7 @@
   };
 
   const logout = () => {
+    clearCachedBalance();
     window.location.href = "/logout";
   };
 </script>
