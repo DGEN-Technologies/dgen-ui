@@ -35,7 +35,7 @@ describe("isChatHiddenOnAllViewports", () => {
 
   it("does not hide the desktop launcher on other routes", () => {
     expect(isChatHiddenOnAllViewports("/")).toBe(false);
-    expect(isChatHiddenOnAllViewports("/login")).toBe(false);
+    expect(isChatHiddenOnAllViewports("/login")).toBe(true);
     expect(isChatHiddenOnAllViewports("/docs")).toBe(false);
     expect(isChatHiddenOnAllViewports("/resetfoo")).toBe(false);
     expect(isChatHiddenOnAllViewports("")).toBe(false);

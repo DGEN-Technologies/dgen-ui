@@ -1,6 +1,5 @@
 import { writable, derived, get } from "svelte/store";
 import * as walletService from "../walletService";
-import { sessionManager } from "../security/sessionManager";
 import {
   startPolling,
   stopPolling,
@@ -308,11 +307,6 @@ const createWalletState = (mnemonicStore?: any, passwordStore?: any) => {
         let password = userPassword;
         if (!password && passwordStore) {
           password = get(passwordStore);
-        }
-
-        // Try to get from secure session manager if still not available
-        if (!password && typeof window !== "undefined") {
-          password = sessionManager.getPassword(userId);
         }
 
         if (!password) {

@@ -34,6 +34,13 @@
     watchOnlyRegistration,
   } from "$lib/walletSetupPolicy";
   import WalletUnlock from "$comp/WalletUnlock.svelte";
+  import { secureStorage } from "$lib/secureStorage";
+  import {
+    lockWalletSession,
+    startVisibilityAutoLock,
+    walletLockGateActive,
+    walletSessionLocked,
+  } from "$lib/security/sessionLock";
   import TermsReacceptModal from "$comp/TermsReacceptModal.svelte";
   import { needsTermsAcceptance } from "$lib/termsAcceptance";
   import { warning } from "$lib/utils";
@@ -693,6 +700,21 @@
     }
   });
 
+  let unsubSecureLock = null;
+  let stopVisibilityAutoLock = null;
+
+  $effect(() => {
+    walletLockGateActive.set(Boolean(needsUnlock || walletSetup));
+  });
+
+  $effect(() => {
+    if ($walletSessionLocked) {
+      needsUnlock = true;
+      walletInitialized = false;
+      walletSessionLocked.set(false);
+    }
+  });
+
   onMount(async () => {
     if (browser) {
       // Initialize tab sync service first
@@ -705,6 +727,10 @@
 
       checkSocket();
       document.addEventListener("visibilitychange", handleVisibilityForSdk);
+      unsubSecureLock = secureStorage.onLock(() => {
+        void lockWalletSession();
+      });
+      stopVisibilityAutoLock = startVisibilityAutoLock();
 
       // Count real use as activity so the auto-lock timer restarts while the
       // person is working in the wallet (throttled to once every 5 seconds).
@@ -970,6 +996,15 @@
       }
 
       document.removeEventListener("visibilitychange", handleVisibilityForSdk);
+      if (unsubSecureLock) {
+        unsubSecureLock();
+        unsubSecureLock = null;
+      }
+      if (stopVisibilityAutoLock) {
+        stopVisibilityAutoLock();
+        stopVisibilityAutoLock = null;
+      }
+      walletLockGateActive.set(false);
       if (activityListener) {
         for (const evt of ["pointerdown", "keydown", "touchstart", "scroll"]) {
           window.removeEventListener(evt, activityListener);

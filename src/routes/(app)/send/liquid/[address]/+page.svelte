@@ -9,6 +9,10 @@
   import { assetBalances } from "$lib/stores/wallet";
   import { ASSET_IDS } from "$lib/assets";
   import {
+    parseLiquidBaseUnits,
+    parsePositiveIntBaseUnits,
+  } from "$lib/security/liquidAmount";
+  import {
     isValidAddressFormat,
     normalizeAddressInput,
   } from "$lib/esplora/EsploraClient";
@@ -79,11 +83,18 @@
           addr?.receiverAmountSat;
         console.log("[Send Liquid] Possible amount found:", possibleAmount);
 
-        if (possibleAmount) {
-          autoAmount =
-            typeof possibleAmount === "number"
-              ? possibleAmount
-              : possibleAmount * 100000000;
+        if (
+          possibleAmount !== undefined &&
+          possibleAmount !== null &&
+          possibleAmount !== ""
+        ) {
+          try {
+            autoAmount = addr?.amountSat
+              ? parsePositiveIntBaseUnits(addr.amountSat)
+              : parseLiquidBaseUnits(possibleAmount, 8);
+          } catch {
+            autoAmount = 0;
+          }
           console.log("[Send Liquid] Auto-navigating with amount:", autoAmount);
 
           // Auto-navigate to confirmation if amount is present

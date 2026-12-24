@@ -1,11 +1,28 @@
+export const MIN_LOCK_TIMEOUT_MS = 60_000;
+export const MAX_LOCK_TIMEOUT_MS = 86_400_000;
+export const DEFAULT_LOCK_TIMEOUT_MS = 15 * 60 * 1000;
+export const PBKDF2_ITERATIONS_V2 = 100_000;
+export const PBKDF2_ITERATIONS_V3 = 600_000;
+
+export function clampLockTimeout(milliseconds: number): number {
+  if (!Number.isFinite(milliseconds)) return DEFAULT_LOCK_TIMEOUT_MS;
+  return Math.min(
+    MAX_LOCK_TIMEOUT_MS,
+    Math.max(MIN_LOCK_TIMEOUT_MS, Math.round(milliseconds)),
+  );
+}
+
 export class SecureStorage {
   private static instance: SecureStorage;
   private db: IDBDatabase | null = null;
   private encryptionKey: CryptoKey | null = null;
+  private legacyV2Key: CryptoKey | null = null;
   private lockTimer: number | null = null;
+  private locking = false;
+  private lockListeners = new Set<() => void>();
   private readonly DB_NAME = "dgen_secure";
   private readonly STORE_NAME = "vault";
-  private lockTimeout: number = 15 * 60 * 1000; // Default: 15 minutes
+  private lockTimeout: number = DEFAULT_LOCK_TIMEOUT_MS;
 
   private static readonly TIMEOUT_KEY = "dgen_lock_timeout_ms";
 
@@ -15,7 +32,11 @@ export class SecureStorage {
     try {
       if (typeof localStorage !== "undefined") {
         const saved = Number(localStorage.getItem(SecureStorage.TIMEOUT_KEY));
-        if (Number.isFinite(saved) && saved >= 60_000 && saved <= 86_400_000) {
+        if (
+          Number.isFinite(saved) &&
+          saved >= MIN_LOCK_TIMEOUT_MS &&
+          saved <= MAX_LOCK_TIMEOUT_MS
+        ) {
           this.lockTimeout = saved;
         }
       }
@@ -29,6 +50,12 @@ export class SecureStorage {
       SecureStorage.instance = new SecureStorage();
     }
     return SecureStorage.instance;
+  }
+
+  /** Register a callback invoked whenever storage locks (including idle timeout). */
+  onLock(listener: () => void): () => void {
+    this.lockListeners.add(listener);
+    return () => this.lockListeners.delete(listener);
   }
 
   async init(): Promise<void> {
@@ -71,22 +98,48 @@ export class SecureStorage {
     // Use user-specific salt for better isolation
     const saltKey = userId ? `salt_${userId}` : "salt";
     const salt = await this.getSalt(saltKey);
-    this.encryptionKey = await this.deriveKey(password, salt);
+    const [v3Key, v2Key] = await Promise.all([
+      this.deriveKey(password, salt, PBKDF2_ITERATIONS_V3),
+      this.deriveKey(password, salt, PBKDF2_ITERATIONS_V2),
+    ]);
+    this.encryptionKey = v3Key;
+    this.legacyV2Key = v2Key;
     this.resetLockTimer();
     return true;
   }
 
-  async lock(): void {
+  async lock(): Promise<void> {
+    const wasUnlocked =
+      this.encryptionKey !== null || this.legacyV2Key !== null;
     this.encryptionKey = null;
+    this.legacyV2Key = null;
     if (this.lockTimer) {
       clearTimeout(this.lockTimer);
       this.lockTimer = null;
     }
     this.clearMemory();
+
+    if (wasUnlocked && !this.locking) {
+      this.locking = true;
+      try {
+        for (const listener of this.lockListeners) {
+          try {
+            listener();
+          } catch {
+            // ignore listener errors
+          }
+        }
+      } finally {
+        this.locking = false;
+      }
+    }
   }
 
   private clearMemory(): void {
-    if (typeof (window as any).gc === "function") {
+    if (
+      typeof window !== "undefined" &&
+      typeof (window as any).gc === "function"
+    ) {
       (window as any).gc();
     }
   }
@@ -95,15 +148,19 @@ export class SecureStorage {
     // Only an unlocked vault has a timer to restart.
     if (!this.encryptionKey) return;
     if (this.lockTimer) clearTimeout(this.lockTimer);
-    this.lockTimer = window.setTimeout(() => this.lock(), this.lockTimeout);
+    if (typeof window === "undefined") return;
+    this.lockTimer = window.setTimeout(() => {
+      void this.lock();
+    }, this.lockTimeout);
   }
 
-  // Set lock timeout (in milliseconds)
+  // Set lock timeout (in milliseconds), clamped to [1 minute, 24 hours]
   setLockTimeout(milliseconds: number): void {
-    this.lockTimeout = milliseconds;
+    const clamped = clampLockTimeout(milliseconds);
+    this.lockTimeout = clamped;
     try {
       if (typeof localStorage !== "undefined") {
-        localStorage.setItem(SecureStorage.TIMEOUT_KEY, String(milliseconds));
+        localStorage.setItem(SecureStorage.TIMEOUT_KEY, String(clamped));
       }
     } catch {
       // storage unavailable: the choice lasts until reload
@@ -162,6 +219,7 @@ export class SecureStorage {
   private async deriveKey(
     password: string,
     salt: Uint8Array,
+    iterations: number = PBKDF2_ITERATIONS_V3,
   ): Promise<CryptoKey> {
     const cryptoObj =
       typeof window !== "undefined" ? window.crypto : globalThis.crypto;
@@ -178,7 +236,7 @@ export class SecureStorage {
       {
         name: "PBKDF2",
         salt,
-        iterations: 100000,
+        iterations,
         hash: "SHA-256",
       },
       keyMaterial,
@@ -206,6 +264,8 @@ export class SecureStorage {
     );
 
     const data = {
+      version: 3,
+      iterations: PBKDF2_ITERATIONS_V3,
       iv: Array.from(iv),
       data: Array.from(new Uint8Array(encrypted)),
     };
@@ -237,23 +297,34 @@ export class SecureStorage {
           return;
         }
 
-        try {
-          const cryptoObj =
-            typeof window !== "undefined" ? window.crypto : globalThis.crypto;
-          const decrypted = await cryptoObj.subtle.decrypt(
-            {
-              name: "AES-GCM",
-              iv: new Uint8Array(request.result.iv),
-            },
-            this.encryptionKey!,
-            new Uint8Array(request.result.data),
-          );
+        const cryptoObj =
+          typeof window !== "undefined" ? window.crypto : globalThis.crypto;
+        const iv = new Uint8Array(request.result.iv);
+        const ciphertext = new Uint8Array(request.result.data);
+        const isV3 =
+          request.result.version === 3 ||
+          request.result.iterations === PBKDF2_ITERATIONS_V3;
 
-          const decoder = new TextDecoder();
-          resolve(decoder.decode(decrypted));
-        } catch {
-          resolve(null);
+        const keysToTry = isV3
+          ? [this.encryptionKey, this.legacyV2Key]
+          : [this.legacyV2Key, this.encryptionKey];
+
+        for (const candidateKey of keysToTry) {
+          if (!candidateKey) continue;
+          try {
+            const decrypted = await cryptoObj.subtle.decrypt(
+              { name: "AES-GCM", iv },
+              candidateKey,
+              ciphertext,
+            );
+            const decoder = new TextDecoder();
+            resolve(decoder.decode(decrypted));
+            return;
+          } catch {
+            // Try fallback key for legacy V2 / V3 migration compatibility
+          }
         }
+        resolve(null);
       };
 
       request.onerror = () => reject(new Error("Failed to retrieve data"));

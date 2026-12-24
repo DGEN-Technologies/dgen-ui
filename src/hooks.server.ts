@@ -56,10 +56,13 @@ async function filterEnvScript(
 export const SECURITY_HEADERS: Record<string, string> = {
   "X-Frame-Options": "DENY",
   "X-Content-Type-Options": "nosniff",
-  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "Referrer-Policy": "no-referrer",
-  "Permissions-Policy": "geolocation=(), microphone=(), camera=(self)",
+  "Permissions-Policy":
+    "geolocation=(), microphone=(), camera=(self), usb=(), bluetooth=(), hid=(), payment=()",
   "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "credentialless",
+  "Cross-Origin-Resource-Policy": "same-origin",
   // Keep the wallet out of search engines.
   "X-Robots-Tag":
     "noindex, nofollow, noarchive, nosnippet, noimageindex, nocache",

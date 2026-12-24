@@ -21,6 +21,9 @@ const config = {
       $comp: path.resolve("src/components"),
     },
   },
+  build: {
+    target: "es2022",
+  },
   preview: {
     host: "0.0.0.0",
   },
