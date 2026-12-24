@@ -232,7 +232,11 @@ export const messages = (data) => ({
     const { requestId, payload } = data;
     const logWebhook = (message: string, extra?: Record<string, unknown>) => {
       if (import.meta.env.DEV) {
-        console.log(`[WebSocket] ${message}`, extra || "");
+        console.log(
+          "[WebSocket]",
+          String(message ?? "").replace(/[\r\n]+/g, " "),
+          extra || "",
+        );
       }
     };
     logWebhook("Webhook request received", {
@@ -350,7 +354,11 @@ export async function connect(t) {
       typeof window !== "undefined" &&
       window.location?.hostname === "localhost";
     if (import.meta.env.DEV || isLocalhost) {
-      console.log(`[WebSocket] ${message}`, data || "");
+      console.log(
+        "[WebSocket]",
+        String(message ?? "").replace(/[\r\n]+/g, " "),
+        data || "",
+      );
     }
   };
 
@@ -413,7 +421,10 @@ export async function connect(t) {
 
   // Validate WebSocket URL format
   if (!wsUrl.startsWith("ws://") && !wsUrl.startsWith("wss://")) {
-    console.error(`Invalid WebSocket URL format: ${wsUrl}`);
+    console.error(
+      "Invalid WebSocket URL format:",
+      String(wsUrl ?? "").replace(/[\r\n]+/g, " "),
+    );
     throw new Error(
       `Invalid WebSocket URL format. Expected ws:// or wss:// but got: ${wsUrl}`,
     );
@@ -440,7 +451,10 @@ async function onWebsocketMessage(msg) {
   const { type, data } = JSON.parse(msg.data);
   if (get(navigating)) await sleep(2000);
 
-  if (messages(data)[type]) messages(data)[type]();
+  const handlers = messages(data);
+  if (Object.hasOwn(handlers, type) && typeof handlers[type] === "function") {
+    handlers[type]();
+  }
 }
 
 function onWebsocketOpen() {

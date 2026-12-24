@@ -5,18 +5,18 @@
 export function isChatHiddenPath(pathname: string): boolean {
   if (!pathname) return false;
   return (
-    /^\/(login|register|forgot|reset|docs)(\/|$)/.test(pathname) ||
-    pathname.startsWith("/settings") ||
-    /^\/(send|payments|payment)(\/|$)/.test(pathname) ||
+    isChatHiddenOnAllViewports(pathname) ||
+    /^\/(forgot|docs)(\/|$)/.test(pathname) ||
+    /^\/(payments|payment)(\/|$)/.test(pathname) ||
     /^\/[^/]+\/receive(\/|$)/.test(pathname)
   );
 }
 
 /**
- * Routes where the floating chat launcher stays hidden at every viewport,
- * including desktop. Password reset pages never show the chat bubble.
+ * Routes where the chat widget is completely unmounted at every viewport,
+ * including desktop (H-2): auth, settings, send, swap, and reset screens.
  */
 export function isChatHiddenOnAllViewports(pathname: string): boolean {
   if (!pathname) return false;
-  return /^\/reset(\/|$)/.test(pathname);
+  return /^\/(settings|send|swap|login|register|reset)(\/|$)/.test(pathname);
 }

@@ -8,7 +8,11 @@
   import { onMount } from "svelte";
   import { theme as themeStore, proMode } from "$lib/store";
   import { domSecurityMonitor } from "$lib/security/domMonitor";
+  import { page } from "$app/stores";
   import ChatWidget from "$comp/ChatWidget.svelte";
+  import { isChatHiddenOnAllViewports } from "$lib/chatVisibility";
+  import { walletLockGateActive } from "$lib/security/sessionLock";
+  import { registerBundledIcons } from "$lib/icons/bundledIcons";
   import InstallApp from "$comp/InstallApp.svelte";
 
   let { data, children } = $props();
@@ -33,8 +37,16 @@
     if (appReady) hideBootSplash();
   });
 
+  if (browser) registerBundledIcons();
+
   // Chat widget state
   let showChatWidget = $state(false);
+  let currentPathname = $derived($page?.url?.pathname || pathname || "");
+  let chatAllowed = $derived(
+    showChatWidget &&
+      !isChatHiddenOnAllViewports(currentPathname) &&
+      !$walletLockGateActive,
+  );
   let userId = $state<string | undefined>(undefined);
 
   let host = PUBLIC_DOMAIN.includes("localhost")
@@ -164,7 +176,7 @@
 <InstallApp />
 
 <!-- Chat Widget - loads after initial render -->
-{#if showChatWidget && publicEnv.PUBLIC_WIDGET_API_BASE}
+{#if chatAllowed && publicEnv.PUBLIC_WIDGET_API_BASE}
   <ChatWidget apiBase={publicEnv.PUBLIC_WIDGET_API_BASE} {userId} />
 {/if}
 

@@ -11,7 +11,12 @@
   import { prepareSend, sendPayment } from "$lib/rails";
   import { sendGateStore } from "$lib/sendGate";
   import { ASSET_IDS, toAssetUnits } from "$lib/assets";
+  import {
+    parsePositiveIntBaseUnits,
+    formatBaseUnitsDecimal,
+  } from "$lib/security/liquidAmount";
   import { onMount } from "svelte";
+  import { pin } from "$lib/store";
 
   let { data } = $props();
   let { user } = data;
@@ -55,7 +60,7 @@
       console.log("Parsed destination:", parsedDestination);
 
       // Step 2: Prepare the send payment (get fees, validate)
-      const amountSat = parseInt(amount);
+      const amountSat = parsePositiveIntBaseUnits(amount);
 
       // Determine payment type based on parsed input
       if (parsedDestination.type === "liquidAddress") {
@@ -217,7 +222,7 @@
           {#if asset === "usdt"}
             <span class="text-green-400">
               <span class="text-2xl">₮</span>
-              {(parseInt(amount) / 100000000).toFixed(2)} USDT
+              {formatBaseUnitsDecimal(amount, 8, 2)} USDT
             </span>
           {:else}
             <span class="text-cyan-400">
@@ -264,11 +269,12 @@
             <p class="text-xs text-white/40">
               {(parseInt(amount) / 100000000).toFixed(2)} USDT + {prepareResponse.estimatedAssetFees
                 ? `~${prepareResponse.estimatedAssetFees} USDT`
-                : `${(prepareResponse.feesSat / 100000000).toFixed(2)} USDT`} fee
+                : `${formatBaseUnitsDecimal(prepareResponse.feesSat, 8, 2)} USDT`}
+              fee
             </p>
           {:else}
             <div class="text-2xl font-bold text-primary">
-              {sat(parseInt(amount) + prepareResponse.feeSat)}
+              {sat(parsePositiveIntBaseUnits(amount) + prepareResponse.feeSat)}
             </div>
             <p class="text-xs text-white/40">
               {sat(amount)} + {sat(prepareResponse.feeSat)} fee

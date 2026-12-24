@@ -6,6 +6,7 @@
     isChatHiddenOnAllViewports,
   } from "$lib/chatVisibility";
   import { renderSafeMarkdown } from "$lib/safeMarkdown";
+  import { detectSensitiveChatInput } from "$lib/security/chatGuard";
   import {
     chatErrorCodeForStatus,
     chatErrorMessage,
@@ -255,6 +256,13 @@
 
     const text = input.trim();
     if (!text || isSending) return;
+    const guard = detectSensitiveChatInput(text);
+    if (guard.blocked) {
+      error =
+        guard.message ||
+        "For your security, do not enter recovery phrases or PINs in chat.";
+      return;
+    }
     if (text.length > MAX_MESSAGE_LENGTH) {
       error = `Messages are limited to ${MAX_MESSAGE_LENGTH} characters. Please shorten your message.`;
       return;
